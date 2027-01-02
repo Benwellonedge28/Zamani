@@ -718,11 +718,13 @@ mod tests {
         )
     }
 
+    /// The token stream of an empty source: a single end-of-file token,
+    /// built once and shared by every test.
+    static EMPTY_SOURCE_TOKENS: std::sync::LazyLock<[Token<'static>; 1]> =
+        std::sync::LazyLock::new(|| [eof_token("")]);
+
     fn empty_session() -> ParserSession<'static, 'static> {
-        let source = "";
-        let token = eof_token(source);
-        let tokens = Box::leak(vec![token].into_boxed_slice());
-        let cursor = TokenCursor::new(tokens).expect("valid token stream");
+        let cursor = TokenCursor::new(&*EMPTY_SOURCE_TOKENS).expect("valid token stream");
 
         ParserSession::unlimited(SessionId::new(1), cursor)
             .expect("unlimited session should initialize")

@@ -1082,38 +1082,23 @@ mod tests {
         ConstraintPhase, ConstraintSeverity, ConstraintState, SchedulingCandidate,
     };
 
-    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-
-    use crate::quantum::scheduling::constraints::constraint::{
-        ConstraintReservationView, ConstraintResourceClaim,
-    };
-
     use crate::quantum::scheduling::types::{Duration, TimePoint};
 
-    fn test_context<'a>(
-        logical: &'a [QubitId],
-        physical: &'a [PhysicalQubitId],
-        claims: &'a [ConstraintResourceClaim],
-        reservations: &'a [ConstraintReservationView],
-        completed: &'a [OperationId],
-        unavailable: &'a [crate::quantum::ir::core::identity::ResourceId],
-    ) -> ConstraintContext<'a> {
-        let candidate = Box::leak(Box::new(SchedulingCandidate::new(
-            OperationId::new(1),
-            logical,
-            physical,
-            claims,
-            TimePoint::ZERO,
-            Duration::ZERO,
-        )));
+    /// An empty planning-phase candidate with no qubits, claims or history.
+    static EMPTY_CANDIDATE: SchedulingCandidate<'static> = SchedulingCandidate::new(
+        OperationId::new(1),
+        &[],
+        &[],
+        &[],
+        TimePoint::ZERO,
+        Duration::ZERO,
+    );
 
-        let state = Box::leak(Box::new(ConstraintState::new(
-            reservations,
-            completed,
-            unavailable,
-        )));
+    /// An empty scheduling state with no reservations or completed work.
+    static EMPTY_STATE: ConstraintState<'static> = ConstraintState::new(&[], &[], &[]);
 
-        ConstraintContext::new(candidate, state, ConstraintPhase::Planning)
+    fn test_context() -> ConstraintContext<'static> {
+        ConstraintContext::new(&EMPTY_CANDIDATE, &EMPTY_STATE, ConstraintPhase::Planning)
     }
 
     #[test]
@@ -1128,7 +1113,7 @@ mod tests {
         let constraint = CustomConstraint::new(ConstraintId::new(1), "always_valid", |_| Ok(()))
             .expect("constraint should construct");
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         assert!(constraint.evaluate(&context).is_ok());
         assert_eq!(constraint.kind(), ConstraintKind::Custom);
@@ -1141,7 +1126,7 @@ mod tests {
         })
         .expect("constraint should construct");
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         let violation = constraint
             .evaluate(&context)
@@ -1162,7 +1147,7 @@ mod tests {
         .expect("constraint should construct")
         .with_applicability(|_| false);
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         assert_eq!(
             constraint.applies(&context),
@@ -1180,7 +1165,7 @@ mod tests {
         .expect("constraint should construct")
         .with_supported_phases([ConstraintPhase::Planning]);
 
-        let planning = test_context(&[], &[], &[], &[], &[], &[]);
+        let planning = test_context();
 
         assert!(constraint.evaluate(&planning).is_err());
     }
@@ -1193,7 +1178,7 @@ mod tests {
         .expect("constraint should construct")
         .with_enabled(false);
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         assert_eq!(
             constraint.applies(&context),
@@ -1227,7 +1212,7 @@ mod tests {
         let apply = apply_all_predicate();
         let none = apply_none_predicate();
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         assert!(allow(&context).is_ok());
         assert_eq!(reject(&context).expect_err("must reject"), "rejected");
@@ -1245,7 +1230,7 @@ mod tests {
 
         let composed = compose_predicates(predicates, CustomComposition::All);
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         assert_eq!(composed(&context).expect_err("must fail"), "second");
     }
@@ -1261,7 +1246,7 @@ mod tests {
 
         let composed = compose_predicates(predicates, CustomComposition::Any);
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         assert!(composed(&context).is_ok());
     }
@@ -1270,7 +1255,7 @@ mod tests {
     fn any_composition_rejects_empty_predicate_set() {
         let composed = compose_predicates([], CustomComposition::Any);
 
-        let context = test_context(&[], &[], &[], &[], &[], &[]);
+        let context = test_context();
 
         assert!(composed(&context).is_err());
     }

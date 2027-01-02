@@ -260,22 +260,12 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
-    use std::task::{Wake, Waker};
-
-    struct NoopWake;
-
-    impl Wake for NoopWake {
-        fn wake(self: Arc<Self>) {}
-
-        fn wake_by_ref(self: &Arc<Self>) {}
-    }
+    use std::task::Waker;
 
     fn context() -> Context<'static> {
-        // The leaked Waker is test-only and provides a static context lifetime.
-        // It is safe Rust and does not use unsafe code.
-        let waker = Box::leak(Box::new(Waker::from(Arc::new(NoopWake))));
-        Context::from_waker(waker)
+        // The standard library's shared no-op waker lives for the whole
+        // program, so no allocation is needed or leaked.
+        Context::from_waker(Waker::noop())
     }
 
     #[test]

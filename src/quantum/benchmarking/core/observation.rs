@@ -236,6 +236,9 @@ pub enum ObservationError {
     /// A numeric value was not finite.
     NonFiniteValue { field: &'static str },
 
+    /// A caller-named metadata value was not finite.
+    NonFiniteMetadata { field: String },
+
     /// A probability was outside `[0, 1]`.
     InvalidProbability { field: &'static str, value: f64 },
 
@@ -306,6 +309,10 @@ impl fmt::Display for ObservationError {
 
             Self::NonFiniteValue { field } => {
                 write!(f, "{field} must be finite")
+            }
+
+            Self::NonFiniteMetadata { field } => {
+                write!(f, "metadata field {field} must be finite")
             }
 
             Self::InvalidProbability { field, value } => {
@@ -1920,8 +1927,8 @@ impl MetadataValue {
     pub fn validate(&self, field: &str) -> Result<(), ObservationError> {
         if let Self::Float(value) = self {
             if !value.is_finite() {
-                return Err(ObservationError::NonFiniteValue {
-                    field: Box::leak(field.to_owned().into_boxed_str()),
+                return Err(ObservationError::NonFiniteMetadata {
+                    field: field.to_owned(),
                 });
             }
         }
@@ -3239,6 +3246,26 @@ mod tests {
         let value = CustomValue::Float(f64::NAN);
 
         assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn metadata_error_names_the_caller_field_without_leaking() {
+        let error = MetadataValue::Float(f64::INFINITY)
+            .validate("readout_gain")
+            .expect_err("infinite metadata must be rejected");
+
+        assert_eq!(
+            error,
+            ObservationError::NonFiniteMetadata {
+                field: "readout_gain".to_owned()
+            }
+        );
+        assert_eq!(
+            error.to_string(),
+            "metadata field readout_gain must be finite"
+        );
+
+        assert!(MetadataValue::Float(0.5).validate("readout_gain").is_ok());
     }
 
     #[test]

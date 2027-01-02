@@ -858,28 +858,22 @@ impl PlatformCompatibilityEvaluator {
         let (status, explanation) = match (target_value, host_value) {
             (None, _) => (
                 CompatibilityFindingStatus::NotApplicable,
-                "The target does not specify this property.",
+                "The target does not specify this property.".to_owned(),
             ),
 
             (Some(_), None) => (
                 CompatibilityFindingStatus::Unknown,
-                "The host has not supplied evidence for this property.",
+                "The host has not supplied evidence for this property.".to_owned(),
             ),
 
             (Some(expected), Some(actual)) if expected == actual => (
                 CompatibilityFindingStatus::Satisfied,
-                "The target and host properties match.",
+                "The target and host properties match.".to_owned(),
             ),
 
             (Some(expected), Some(actual)) => (
                 CompatibilityFindingStatus::Failed,
-                Box::leak(
-                    format!(
-                        "Target requires `{expected}`, but host reports \
-                         `{actual}`."
-                    )
-                    .into_boxed_str(),
-                ),
+                format!("Target requires `{expected}`, but host reports `{actual}`."),
             ),
         };
 
