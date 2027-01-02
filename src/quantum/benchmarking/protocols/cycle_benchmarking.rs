@@ -252,7 +252,7 @@
 
 #![deny(unsafe_code)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
@@ -274,7 +274,7 @@ pub const CYCLE_BENCHMARK_ID: &str = "cycle_benchmarking";
 pub const CYCLE_BENCHMARK_PROTOCOL_VERSION: &str = "1.0.0";
 
 /// Stable identifier for the canonical CB circuit construction.
-pub const CYCLE_BENCHMARK_CIRCUIT_CONVENTION: &str = "pauli-twirled-cycle-r_m-g-r_m-1-g-r_0-v1";
+pub const CYCLE_BENCHMARK_CIRCUIT_CONVENTION: &str = "pauli-twirled-cycle-r_m-g-r_m-1-g-r_0";
 
 /// Stable identifier for the preferred exponential model.
 pub const CYCLE_BENCHMARK_FIT_MODEL: &str = "A*p^m";
@@ -1600,7 +1600,11 @@ pub fn select_random_paulis<R: RandomSource + ?Sized>(
         });
     }
 
-    let mut selected = BTreeMap::<String, PauliFrame>::new();
+    // Keep the Paulis in the order they were drawn: the draw order is part
+    // of the seeded experiment stream, so two seeds that happen to select the
+    // same set still produce distinguishable experiments.
+    let mut seen = BTreeSet::<String>::new();
+    let mut selected = Vec::<PauliFrame>::with_capacity(count);
     let mut attempts = 0usize;
 
     while selected.len() < count {
@@ -1621,10 +1625,12 @@ pub fn select_random_paulis<R: RandomSource + ?Sized>(
             PauliFrame::random_non_identity(qubits, rng)?
         };
 
-        selected.entry(candidate.label()).or_insert(candidate);
+        if seen.insert(candidate.label()) {
+            selected.push(candidate);
+        }
     }
 
-    Ok(selected.into_values().collect())
+    Ok(selected)
 }
 
 // =============================================================================

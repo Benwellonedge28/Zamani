@@ -1184,7 +1184,7 @@ impl XebResult {
 // =============================================================================
 
 /// Stateless XEB protocol coordinator.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct XebProtocol;
 
 impl XebProtocol {
@@ -1488,6 +1488,16 @@ pub fn linear_xeb_from_counts(
         })?;
 
         validate_probability(&sample.bitstring, probability)?;
+
+        // An observed outcome that the ideal circuit can never produce means
+        // the ideal distribution does not describe the executed circuit (a
+        // simulation or bitstring-order mismatch), so the score would be
+        // meaningless; it is rejected as the logarithmic estimators reject it.
+        if probability == 0.0 && sample.shots > 0 {
+            return Err(XebError::ZeroIdealProbability {
+                bitstring: sample.bitstring.clone(),
+            });
+        }
 
         weighted_probability_sum =
             (sample.shots as f64).mul_add(probability, weighted_probability_sum);

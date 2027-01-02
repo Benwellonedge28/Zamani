@@ -1002,6 +1002,12 @@ pub struct MetricComparison {
 }
 
 impl MetricComparison {
+    /// Returns the kind of the compared metric.
+    #[must_use]
+    pub fn metric_kind(&self) -> MetricKind {
+        self.identity.kind.clone()
+    }
+
     /// Returns the signed percentage change when defined.
     #[must_use]
     pub fn percent_change(&self) -> Option<f64> {

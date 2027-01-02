@@ -119,11 +119,8 @@
 #[cfg(test)]
 mod tests {
     use super::super::super::protocols::randomized_benchmarking::{
-        RandomizedBenchmarkingAnalyzer,
-        RandomizedBenchmarkingConfig,
-        RbAnalysisError,
-        RbErrorRateConvention,
-        RbObservation,
+        RandomizedBenchmarkingAnalyzer, RandomizedBenchmarkingConfig, RbAnalysisError,
+        RbErrorRateConvention, RbObservation,
     };
 
     const EPSILON: f64 = 1.0e-10;
@@ -138,6 +135,18 @@ mod tests {
             .expect("test fixture must contain valid RB observations")
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn observations_from_model(
         depths: &[usize],
         a: f64,
@@ -166,10 +175,8 @@ mod tests {
 
     fn analyze(
         observations: &[RbObservation],
-    ) -> Result<
-        super::super::super::protocols::randomized_benchmarking::RbFitResult,
-        RbAnalysisError,
-    > {
+    ) -> Result<super::super::super::protocols::randomized_benchmarking::RbFitResult, RbAnalysisError>
+    {
         RandomizedBenchmarkingAnalyzer::new(standard_config()).analyze(observations)
     }
 
@@ -193,10 +200,7 @@ mod tests {
             .confidence_level(0.0)
             .build();
 
-        assert!(
-            invalid.is_err(),
-            "zero confidence must be rejected"
-        );
+        assert!(invalid.is_err(), "zero confidence must be rejected");
 
         let invalid = RandomizedBenchmarkingConfig::builder()
             .confidence_level(1.0)
@@ -215,10 +219,7 @@ mod tests {
             .minimum_depths(0)
             .build();
 
-        assert!(
-            result.is_err(),
-            "RB requires at least one usable depth"
-        );
+        assert!(result.is_err(), "RB requires at least one usable depth");
     }
 
     #[test]
@@ -227,17 +228,11 @@ mod tests {
         // conventions are explicit and inspectable.
         let convention = RbErrorRateConvention::EntanglementInfidelity;
 
-        assert_eq!(
-            convention.as_str(),
-            "entanglement_infidelity"
-        );
+        assert_eq!(convention.as_str(), "entanglement_infidelity");
 
         let convention = RbErrorRateConvention::AverageGateInfidelity;
 
-        assert_eq!(
-            convention.as_str(),
-            "average_gate_infidelity"
-        );
+        assert_eq!(convention.as_str(), "average_gate_infidelity");
     }
 
     // ------------------------------------------------------------------------
@@ -258,50 +253,35 @@ mod tests {
     fn probabilities_below_zero_are_rejected() {
         let result = RbObservation::new(1, -0.01, 1000);
 
-        assert!(
-            result.is_err(),
-            "probabilities below zero must be rejected"
-        );
+        assert!(result.is_err(), "probabilities below zero must be rejected");
     }
 
     #[test]
     fn probabilities_above_one_are_rejected() {
         let result = RbObservation::new(1, 1.01, 1000);
 
-        assert!(
-            result.is_err(),
-            "probabilities above one must be rejected"
-        );
+        assert!(result.is_err(), "probabilities above one must be rejected");
     }
 
     #[test]
     fn nan_probability_is_rejected() {
         let result = RbObservation::new(1, f64::NAN, 1000);
 
-        assert!(
-            result.is_err(),
-            "NaN must never enter statistical analysis"
-        );
+        assert!(result.is_err(), "NaN must never enter statistical analysis");
     }
 
     #[test]
     fn positive_infinity_probability_is_rejected() {
         let result = RbObservation::new(1, f64::INFINITY, 1000);
 
-        assert!(
-            result.is_err(),
-            "positive infinity must be rejected"
-        );
+        assert!(result.is_err(), "positive infinity must be rejected");
     }
 
     #[test]
     fn negative_infinity_probability_is_rejected() {
         let result = RbObservation::new(1, f64::NEG_INFINITY, 1000);
 
-        assert!(
-            result.is_err(),
-            "negative infinity must be rejected"
-        );
+        assert!(result.is_err(), "negative infinity must be rejected");
     }
 
     #[test]
@@ -332,16 +312,9 @@ mod tests {
         let expected_b = 0.5_f64;
         let expected_p = 0.97_f64;
 
-        let data = observations_from_model(
-            &depths,
-            expected_a,
-            expected_b,
-            expected_p,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, expected_a, expected_b, expected_p, 1_000_000);
 
-        let result = analyze(&data)
-            .expect("synthetic exponential RB data should fit");
+        let result = analyze(&data).expect("synthetic exponential RB data should fit");
 
         assert!(
             (result.decay_parameter() - expected_p).abs() < LOOSE_EPSILON,
@@ -369,16 +342,9 @@ mod tests {
     fn ideal_single_qubit_data_has_near_zero_error() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            1.0,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 1.0, 100_000);
 
-        let result = analyze(&data)
-            .expect("ideal RB data should be analyzable");
+        let result = analyze(&data).expect("ideal RB data should be analyzable");
 
         assert!(
             result.decay_parameter() <= 1.0 + LOOSE_EPSILON,
@@ -400,27 +366,13 @@ mod tests {
     fn stronger_decay_produces_larger_error_rate() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let low_error = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.99,
-            1_000_000,
-        );
+        let low_error = observations_from_model(&depths, 0.5, 0.5, 0.99, 1_000_000);
 
-        let high_error = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.90,
-            1_000_000,
-        );
+        let high_error = observations_from_model(&depths, 0.5, 0.5, 0.90, 1_000_000);
 
-        let low_result = analyze(&low_error)
-            .expect("low-error RB fixture should fit");
+        let low_result = analyze(&low_error).expect("low-error RB fixture should fit");
 
-        let high_result = analyze(&high_error)
-            .expect("high-error RB fixture should fit");
+        let high_result = analyze(&high_error).expect("high-error RB fixture should fit");
 
         assert!(
             high_result.error_rate() > low_result.error_rate(),
@@ -432,18 +384,11 @@ mod tests {
     fn survival_probability_should_not_increase_for_physical_decay_fixture() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.95,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.95, 100_000);
 
         for pair in data.windows(2) {
             assert!(
-                pair[1].success_probability()
-                    <= pair[0].success_probability() + LOOSE_EPSILON,
+                pair[1].success_probability() <= pair[0].success_probability() + LOOSE_EPSILON,
                 "synthetic RB decay fixture must be monotonically non-increasing"
             );
         }
@@ -457,19 +402,11 @@ mod tests {
     fn entanglement_infidelity_convention_is_explicit() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.97,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.97, 1_000_000);
 
         let config = RandomizedBenchmarkingConfig::builder()
             .confidence_level(0.95)
-            .error_rate_convention(
-                RbErrorRateConvention::EntanglementInfidelity,
-            )
+            .error_rate_convention(RbErrorRateConvention::EntanglementInfidelity)
             .minimum_depths(4)
             .build()
             .expect("configuration must be valid");
@@ -488,19 +425,11 @@ mod tests {
     fn average_gate_infidelity_convention_is_explicit() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.97,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.97, 1_000_000);
 
         let config = RandomizedBenchmarkingConfig::builder()
             .confidence_level(0.95)
-            .error_rate_convention(
-                RbErrorRateConvention::AverageGateInfidelity,
-            )
+            .error_rate_convention(RbErrorRateConvention::AverageGateInfidelity)
             .minimum_depths(4)
             .build()
             .expect("configuration must be valid");
@@ -519,20 +448,12 @@ mod tests {
     fn different_error_rate_conventions_are_not_silently_identical_for_multi_qubit_rb() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.25,
-            0.75,
-            0.97,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.25, 0.75, 0.97, 1_000_000);
 
         let ei_config = RandomizedBenchmarkingConfig::builder()
             .num_qubits(2)
             .confidence_level(0.95)
-            .error_rate_convention(
-                RbErrorRateConvention::EntanglementInfidelity,
-            )
+            .error_rate_convention(RbErrorRateConvention::EntanglementInfidelity)
             .minimum_depths(4)
             .build()
             .expect("EI configuration must be valid");
@@ -540,9 +461,7 @@ mod tests {
         let agi_config = RandomizedBenchmarkingConfig::builder()
             .num_qubits(2)
             .confidence_level(0.95)
-            .error_rate_convention(
-                RbErrorRateConvention::AverageGateInfidelity,
-            )
+            .error_rate_convention(RbErrorRateConvention::AverageGateInfidelity)
             .minimum_depths(4)
             .build()
             .expect("AGI configuration must be valid");
@@ -570,16 +489,9 @@ mod tests {
     fn clean_synthetic_data_has_good_fit_quality() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32, 64];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 1_000_000);
 
-        let result = analyze(&data)
-            .expect("clean synthetic data should fit");
+        let result = analyze(&data).expect("clean synthetic data should fit");
 
         assert!(
             result.fit_quality().r_squared() >= 0.999,
@@ -596,16 +508,9 @@ mod tests {
     fn fit_result_contains_all_required_parameters() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.96,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.96, 100_000);
 
-        let result = analyze(&data)
-            .expect("fixture should fit");
+        let result = analyze(&data).expect("fixture should fit");
 
         assert!(result.decay_parameter().is_finite());
         assert!(result.offset().is_finite());
@@ -627,16 +532,9 @@ mod tests {
     fn confidence_interval_is_present_for_decay_parameter() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.97,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.97, 100_000);
 
-        let result = analyze(&data)
-            .expect("fixture should fit");
+        let result = analyze(&data).expect("fixture should fit");
 
         let interval = result
             .decay_parameter_confidence_interval()
@@ -660,16 +558,9 @@ mod tests {
     fn confidence_interval_is_present_for_error_rate() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.97,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.97, 100_000);
 
-        let result = analyze(&data)
-            .expect("fixture should fit");
+        let result = analyze(&data).expect("fixture should fit");
 
         let interval = result
             .error_rate_confidence_interval()
@@ -678,13 +569,9 @@ mod tests {
         assert!(interval.lower().is_finite());
         assert!(interval.upper().is_finite());
 
-        assert!(
-            interval.lower() <= result.error_rate() + LOOSE_EPSILON
-        );
+        assert!(interval.lower() <= result.error_rate() + LOOSE_EPSILON);
 
-        assert!(
-            result.error_rate() <= interval.upper() + LOOSE_EPSILON
-        );
+        assert!(result.error_rate() <= interval.upper() + LOOSE_EPSILON);
     }
 
     // ------------------------------------------------------------------------
@@ -693,18 +580,12 @@ mod tests {
 
     #[test]
     fn insufficient_depths_are_rejected() {
-        let data = vec![
-            observation(1, 0.9, 1000),
-            observation(2, 0.85, 1000),
-        ];
+        let data = vec![observation(1, 0.9, 1000), observation(2, 0.85, 1000)];
 
         let result = analyze(&data);
 
         assert!(
-            matches!(
-                result,
-                Err(RbAnalysisError::InsufficientDepths { .. })
-            ),
+            matches!(result, Err(RbAnalysisError::InsufficientDepths { .. })),
             "RB must reject statistically insufficient depth coverage"
         );
     }
@@ -716,8 +597,8 @@ mod tests {
         assert!(
             matches!(
                 result,
-                Err(RbAnalysisError::InsufficientObservations { .. })
-                    | Err(RbAnalysisError::InsufficientDepths { .. })
+                Err(RbAnalysisError::InsufficientObservations { .. }
+                    | RbAnalysisError::InsufficientDepths { .. })
             ),
             "empty RB datasets must produce a structured statistical error"
         );
@@ -736,11 +617,12 @@ mod tests {
         let result = analyze(&data);
 
         assert!(
-            result.is_ok() || matches!(
-                result,
-                Err(RbAnalysisError::DuplicateDepth { .. })
-                    | Err(RbAnalysisError::InsufficientDepths { .. })
-            ),
+            result.is_ok()
+                || matches!(
+                    result,
+                    Err(RbAnalysisError::DuplicateDepth { .. }
+                        | RbAnalysisError::InsufficientDepths { .. })
+                ),
             "duplicate-depth handling must be deterministic and explicit"
         );
     }
@@ -758,18 +640,13 @@ mod tests {
 
         let result = analyze(&data);
 
-        match result {
-            Ok(fit) => {
-                assert!(
-                    fit.fit_quality().has_warning(),
-                    "a poor/nonphysical RB fixture must carry a diagnostic"
-                );
-            }
-
-            Err(_) => {
-                // Rejecting the dataset is also acceptable and preferable to
-                // silently repairing it.
-            }
+        // Rejecting the dataset is also acceptable and preferable to
+        // silently repairing it.
+        if let Ok(fit) = result {
+            assert!(
+                fit.fit_quality().has_warning(),
+                "a poor/nonphysical RB fixture must carry a diagnostic"
+            );
         }
     }
 
@@ -781,16 +658,9 @@ mod tests {
     fn decay_parameter_is_finite_for_valid_data() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32, 64];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.999,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.999, 100_000);
 
-        let result = analyze(&data)
-            .expect("near-ideal decay should remain numerically stable");
+        let result = analyze(&data).expect("near-ideal decay should remain numerically stable");
 
         assert!(result.decay_parameter().is_finite());
         assert!(result.error_rate().is_finite());
@@ -798,30 +668,11 @@ mod tests {
 
     #[test]
     fn very_large_depths_do_not_overflow() {
-        let depths = [
-            0usize,
-            1,
-            2,
-            4,
-            8,
-            16,
-            32,
-            64,
-            128,
-            256,
-            512,
-        ];
+        let depths = [0usize, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.99,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.99, 100_000);
 
-        let result = analyze(&data)
-            .expect("large but finite RB depths should remain analyzable");
+        let result = analyze(&data).expect("large but finite RB depths should remain analyzable");
 
         assert!(result.decay_parameter().is_finite());
         assert!(result.error_rate().is_finite());
@@ -831,13 +682,7 @@ mod tests {
     fn pathological_zero_decay_is_handled_without_nan() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.0,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.0, 100_000);
 
         let result = analyze(&data);
 
@@ -855,67 +700,38 @@ mod tests {
     fn analysis_is_deterministic_for_identical_observations() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.97,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.97, 100_000);
 
-        let first = analyze(&data)
-            .expect("first analysis must succeed");
+        let first = analyze(&data).expect("first analysis must succeed");
 
-        let second = analyze(&data)
-            .expect("second analysis must succeed");
+        let second = analyze(&data).expect("second analysis must succeed");
 
-        assert!(
-            (first.decay_parameter() - second.decay_parameter()).abs()
-                < EPSILON
-        );
+        assert!((first.decay_parameter() - second.decay_parameter()).abs() < EPSILON);
 
-        assert!(
-            (first.error_rate() - second.error_rate()).abs()
-                < EPSILON
-        );
+        assert!((first.error_rate() - second.error_rate()).abs() < EPSILON);
 
-        assert!(
-            (first.offset() - second.offset()).abs()
-                < EPSILON
-        );
+        assert!((first.offset() - second.offset()).abs() < EPSILON);
 
-        assert!(
-            (first.amplitude() - second.amplitude()).abs()
-                < EPSILON
-        );
+        assert!((first.amplitude() - second.amplitude()).abs() < EPSILON);
     }
 
     #[test]
     fn analysis_does_not_depend_on_global_random_state() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
-        let first = analyze(&data)
-            .expect("first analysis must succeed");
+        let first = analyze(&data).expect("first analysis must succeed");
 
         // No RNG is deliberately seeded or touched here.
         //
         // If the second result changes, the implementation has hidden
         // process-global/random state and therefore violates the deterministic
         // analysis contract.
-        let second = analyze(&data)
-            .expect("second analysis must succeed");
+        let second = analyze(&data).expect("second analysis must succeed");
 
         assert_eq!(
-            first,
-            second,
+            first, second,
             "RB analysis must not depend on process-global random state"
         );
     }
@@ -928,31 +744,16 @@ mod tests {
     fn more_shots_should_not_change_the_expected_fit_model() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let low_shot = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.97,
-            1_000,
-        );
+        let low_shot = observations_from_model(&depths, 0.5, 0.5, 0.97, 1_000);
 
-        let high_shot = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.97,
-            1_000_000,
-        );
+        let high_shot = observations_from_model(&depths, 0.5, 0.5, 0.97, 1_000_000);
 
-        let low = analyze(&low_shot)
-            .expect("low-shot deterministic fixture must fit");
+        let low = analyze(&low_shot).expect("low-shot deterministic fixture must fit");
 
-        let high = analyze(&high_shot)
-            .expect("high-shot deterministic fixture must fit");
+        let high = analyze(&high_shot).expect("high-shot deterministic fixture must fit");
 
         assert!(
-            (low.decay_parameter() - high.decay_parameter()).abs()
-                < LOOSE_EPSILON,
+            (low.decay_parameter() - high.decay_parameter()).abs() < LOOSE_EPSILON,
             "changing the declared shot count without changing the measured \
              probability should not change the point estimate"
         );
@@ -985,37 +786,20 @@ mod tests {
     fn result_identifies_randomized_benchmarking_protocol() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
-        let result = analyze(&data)
-            .expect("fixture must fit");
+        let result = analyze(&data).expect("fixture must fit");
 
-        assert_eq!(
-            result.protocol_id(),
-            "randomized_benchmarking"
-        );
+        assert_eq!(result.protocol_id(), "randomized_benchmarking");
     }
 
     #[test]
     fn result_contains_statistical_method() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
-        let result = analyze(&data)
-            .expect("fixture must fit");
+        let result = analyze(&data).expect("fixture must fit");
 
         assert!(
             !result.statistical_method().is_empty(),
@@ -1033,13 +817,7 @@ mod tests {
 
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
         let result = RandomizedBenchmarkingAnalyzer::new(config)
             .analyze(&data)
@@ -1059,16 +837,9 @@ mod tests {
     fn regression_fixture_low_error() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32, 64];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.995,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.995, 1_000_000);
 
-        let result = analyze(&data)
-            .expect("low-error regression fixture must fit");
+        let result = analyze(&data).expect("low-error regression fixture must fit");
 
         assert!(
             result.error_rate() >= 0.0,
@@ -1085,16 +856,9 @@ mod tests {
     fn regression_fixture_medium_error() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32, 64];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.95,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.95, 1_000_000);
 
-        let result = analyze(&data)
-            .expect("medium-error regression fixture must fit");
+        let result = analyze(&data).expect("medium-error regression fixture must fit");
 
         assert!(
             result.error_rate() > 0.0,
@@ -1106,16 +870,9 @@ mod tests {
     fn regression_fixture_high_error() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.80,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.80, 1_000_000);
 
-        let result = analyze(&data)
-            .expect("high-error regression fixture must fit");
+        let result = analyze(&data).expect("high-error regression fixture must fit");
 
         assert!(
             result.error_rate() > 0.0,
@@ -1136,16 +893,9 @@ mod tests {
     fn valid_fit_has_decay_parameter_in_expected_range() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.96,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.96, 1_000_000);
 
-        let result = analyze(&data)
-            .expect("fixture must fit");
+        let result = analyze(&data).expect("fixture must fit");
 
         assert!(
             result.decay_parameter() >= 0.0,
@@ -1162,16 +912,9 @@ mod tests {
     fn derived_error_rate_is_finite_and_non_negative() {
         let depths = [0usize, 1, 2, 4, 8, 16, 32];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.94,
-            1_000_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.94, 1_000_000);
 
-        let result = analyze(&data)
-            .expect("fixture must fit");
+        let result = analyze(&data).expect("fixture must fit");
 
         assert!(result.error_rate().is_finite());
 
@@ -1185,22 +928,13 @@ mod tests {
     fn result_does_not_claim_exact_gate_fidelity_without_convention() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
-        let result = analyze(&data)
-            .expect("fixture must fit");
+        let result = analyze(&data).expect("fixture must fit");
 
         assert!(
-            result.error_rate_convention()
-                == RbErrorRateConvention::EntanglementInfidelity
-                || result.error_rate_convention()
-                    == RbErrorRateConvention::AverageGateInfidelity,
+            result.error_rate_convention() == RbErrorRateConvention::EntanglementInfidelity
+                || result.error_rate_convention() == RbErrorRateConvention::AverageGateInfidelity,
             "RB results must explicitly identify the convention"
         );
     }
@@ -1211,22 +945,14 @@ mod tests {
 
     #[test]
     fn analyzer_requires_no_backend() {
-        let analyzer = RandomizedBenchmarkingAnalyzer::new(
-            standard_config()
-        );
+        let analyzer = RandomizedBenchmarkingAnalyzer::new(standard_config());
 
         // The analyzer must be usable entirely from already-collected
         // observations. No hardware backend, simulator, IR, runtime, network,
         // or provider SDK is permitted here.
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
         let result = analyzer
             .analyze(&data)
@@ -1265,10 +991,7 @@ mod tests {
         let result = analyze(&data);
 
         assert!(
-            result.is_ok() || matches!(
-                result,
-                Err(RbAnalysisError::InsufficientDepths { .. })
-            ),
+            result.is_ok() || matches!(result, Err(RbAnalysisError::InsufficientDepths { .. })),
             "repeated observations at each depth must be supported or \
              rejected with a precise statistical error"
         );
@@ -1310,16 +1033,9 @@ mod tests {
     fn rb_result_has_a_stable_schema_version() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
-        let result = analyze(&data)
-            .expect("fixture must fit");
+        let result = analyze(&data).expect("fixture must fit");
 
         assert!(
             result.schema_version() > 0,
@@ -1331,19 +1047,11 @@ mod tests {
     fn rb_result_can_be_fingerprinted_for_regression_testing() {
         let depths = [0usize, 1, 2, 4, 8, 16];
 
-        let data = observations_from_model(
-            &depths,
-            0.5,
-            0.5,
-            0.98,
-            100_000,
-        );
+        let data = observations_from_model(&depths, 0.5, 0.5, 0.98, 100_000);
 
-        let first = analyze(&data)
-            .expect("first analysis must succeed");
+        let first = analyze(&data).expect("first analysis must succeed");
 
-        let second = analyze(&data)
-            .expect("second analysis must succeed");
+        let second = analyze(&data).expect("second analysis must succeed");
 
         assert_eq!(
             first.fingerprint(),

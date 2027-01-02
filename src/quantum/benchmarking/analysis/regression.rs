@@ -385,7 +385,9 @@ use crate::quantum::benchmarking::analysis::baseline::{
     BaselineSetComparison,
 };
 
-use crate::quantum::benchmarking::analysis::compare::{ComparisonConclusion, MetricComparison};
+use crate::quantum::benchmarking::analysis::compare::{
+    ComparisonConclusion, ConfidenceRelationship, MetricComparison,
+};
 
 use crate::quantum::benchmarking::core::metric::MetricDirection;
 
@@ -1361,6 +1363,28 @@ pub fn evaluate_metric_comparison(
             },
         ),
 
+        // Exact point values (no uncertainty and no interval on either side)
+        // carry no statistics to be unresolved about, so their numerical
+        // direction decides, gated by the thresholds like any regression.
+        ComparisonConclusion::DifferenceWithoutStatisticalConclusion
+            if is_exact_comparison(metric) && degradation < 0.0 =>
+        {
+            (RegressionDecision::Improvement, RegressionSeverity::None)
+        }
+
+        ComparisonConclusion::DifferenceWithoutStatisticalConclusion
+            if is_exact_comparison(metric) && degradation > 0.0 =>
+        {
+            if threshold_exceeded {
+                (RegressionDecision::Regression, RegressionSeverity::Error)
+            } else {
+                (
+                    RegressionDecision::BelowThreshold,
+                    RegressionSeverity::Warning,
+                )
+            }
+        }
+
         ComparisonConclusion::DifferenceWithoutStatisticalConclusion => (
             RegressionDecision::StatisticallyUnresolved,
             if policy.fail_on_statistically_unresolved {
@@ -1471,6 +1495,15 @@ fn direction_normalized_relative_degradation(
 }
 
 /// Validates one policy threshold.
+/// Whether neither side of a comparison reported any uncertainty.
+const fn is_exact_comparison(comparison: &MetricComparison) -> bool {
+    matches!(
+        comparison.confidence_relationship,
+        ConfidenceRelationship::Unavailable
+    ) && comparison.baseline_uncertainty.is_none()
+        && comparison.candidate_uncertainty.is_none()
+}
+
 fn validate_threshold(value: f64, field: &'static str) -> Result<(), RegressionError> {
     if !value.is_finite() || !(0.0..=MAX_REGRESSION_THRESHOLD).contains(&value) {
         return Err(RegressionError::InvalidThreshold { field, value });

@@ -606,19 +606,59 @@ impl CustomApplicationDefinition {
             generator_id,
             generator_version,
             max_problem_size,
-            // Circuit and hybrid models always generate a circuit, so they
-            // start out advertising it; callers add the rest.
-            capabilities: if execution_model.requires_circuit() {
-                vec![ApplicationGeneratorCapability::GeneratesCircuit]
-            } else {
-                Vec::new()
-            },
+            // Capabilities are declared explicitly by the caller; `validate`
+            // checks that they agree with the execution model.
+            capabilities: Vec::new(),
             tags: Vec::new(),
         };
 
-        // The verification contract is attached with `with_verification_id`,
-        // so it is checked by `validate` once the definition is complete.
-        definition.validate_structure()?;
+        definition.validate_fields()?;
+        definition.validate_verification_contract()?;
+
+        Ok(definition)
+    }
+
+    /// Builds a definition whose verification contract is named up front,
+    /// so a verifiable application is never constructed without one.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    fn with_contract(
+        application_id: String,
+        name: String,
+        version: String,
+        description: String,
+        category: CustomApplicationCategory,
+        execution_model: CustomApplicationExecutionModel,
+        verification: CustomApplicationVerification,
+        verification_id: Option<String>,
+        generator_id: String,
+        generator_version: String,
+        max_problem_size: usize,
+    ) -> BenchmarkResult<Self> {
+        if let Some(id) = &verification_id {
+            validate_identifier("verification_id", id, MAX_VERIFICATION_ID_BYTES)?;
+        }
+
+        let definition = Self {
+            application_id,
+            name,
+            version,
+            description,
+            category,
+            execution_model,
+            verification,
+            verification_id,
+            generator_id,
+            generator_version,
+            max_problem_size,
+            capabilities: Vec::new(),
+            tags: Vec::new(),
+        };
+
+        definition.validate_fields()?;
+        definition.validate_verification_contract()?;
 
         Ok(definition)
     }
@@ -816,15 +856,16 @@ impl CustomApplicationDefinition {
     ///
     /// # Errors
     ///
-    /// Returns a [`BenchmarkError`] when `validate_structure` fails.
+    /// Returns a [`BenchmarkError`] when a field, capability or the
+    /// verification contract is inconsistent.
     pub fn validate(&self) -> BenchmarkResult<()> {
-        self.validate_structure()?;
+        self.validate_fields()?;
+        self.validate_capabilities()?;
         self.validate_verification_contract()
     }
 
-    /// Validates everything except the verification contract, which a
-    /// definition under construction supplies after `new`.
-    fn validate_structure(&self) -> BenchmarkResult<()> {
+    /// Validates identifiers, text, versions and limits.
+    fn validate_fields(&self) -> BenchmarkResult<()> {
         validate_identifier("application_id", &self.application_id, 128)?;
 
         if self.name.trim().is_empty() {
@@ -870,6 +911,11 @@ impl CustomApplicationDefinition {
             });
         }
 
+        Ok(())
+    }
+
+    /// Checks that the declared capabilities agree with the execution model.
+    fn validate_capabilities(&self) -> BenchmarkResult<()> {
         if self.execution_model.requires_circuit()
             && !self.supports(ApplicationGeneratorCapability::GeneratesCircuit)
         {
@@ -901,6 +947,13 @@ impl CustomApplicationDefinition {
             });
         }
 
+        Ok(())
+    }
+
+    /// Checks that verification and its contract identifier agree: a
+    /// verifiable application names its contract, and only such an
+    /// application may name one.
+    fn validate_verification_contract(&self) -> BenchmarkResult<()> {
         if self.verification == CustomApplicationVerification::None
             && self.verification_id.is_some()
         {
@@ -911,11 +964,6 @@ impl CustomApplicationDefinition {
             });
         }
 
-        Ok(())
-    }
-
-    /// Checks that a verifiable application names its verification contract.
-    fn validate_verification_contract(&self) -> BenchmarkResult<()> {
         if self.verification != CustomApplicationVerification::None
             && self.verification_id.is_none()
         {
@@ -1143,7 +1191,7 @@ where
 ///
 /// # Errors
 ///
-/// Returns a [`BenchmarkError`] when `with_verification_id` or `validate` fails.
+/// Returns a [`BenchmarkError`] when the definition is invalid.
 #[allow(
     clippy::too_many_arguments,
     reason = "each argument is a distinct physical or configuration input"
@@ -1160,16 +1208,17 @@ pub fn circuit_definition(
     verification: CustomApplicationVerification,
     verification_id: Option<String>,
 ) -> BenchmarkResult<CustomApplicationDefinition> {
-    let mut definition = CustomApplicationDefinition::new(
-        application_id,
-        name,
-        version,
-        description,
+    let definition = CustomApplicationDefinition::with_contract(
+        application_id.into(),
+        name.into(),
+        version.into(),
+        description.into(),
         category,
         CustomApplicationExecutionModel::Circuit,
         verification,
-        generator_id,
-        generator_version,
+        verification_id,
+        generator_id.into(),
+        generator_version.into(),
         max_problem_size,
     )?
     .with_capabilities([
@@ -1179,10 +1228,6 @@ pub fn circuit_definition(
         ApplicationGeneratorCapability::HardwareExecutable,
         ApplicationGeneratorCapability::ScalableProblemSize,
     ]);
-
-    if let Some(id) = verification_id {
-        definition = definition.with_verification_id(id)?;
-    }
 
     definition.validate()?;
     Ok(definition)
@@ -1196,7 +1241,7 @@ pub fn circuit_definition(
 ///
 /// # Errors
 ///
-/// Returns a [`BenchmarkError`] when `with_verification_id` or `validate` fails.
+/// Returns a [`BenchmarkError`] when the definition is invalid.
 #[allow(
     clippy::too_many_arguments,
     reason = "each argument is a distinct physical or configuration input"
@@ -1213,16 +1258,17 @@ pub fn hybrid_definition(
     verification: CustomApplicationVerification,
     verification_id: Option<String>,
 ) -> BenchmarkResult<CustomApplicationDefinition> {
-    let mut definition = CustomApplicationDefinition::new(
-        application_id,
-        name,
-        version,
-        description,
+    let definition = CustomApplicationDefinition::with_contract(
+        application_id.into(),
+        name.into(),
+        version.into(),
+        description.into(),
         category,
         CustomApplicationExecutionModel::Hybrid,
         verification,
-        generator_id,
-        generator_version,
+        verification_id,
+        generator_id.into(),
+        generator_version.into(),
         max_problem_size,
     )?
     .with_capabilities([
@@ -1234,10 +1280,6 @@ pub fn hybrid_definition(
         ApplicationGeneratorCapability::ScalableProblemSize,
     ]);
 
-    if let Some(id) = verification_id {
-        definition = definition.with_verification_id(id)?;
-    }
-
     definition.validate()?;
     Ok(definition)
 }
@@ -1248,7 +1290,7 @@ pub fn hybrid_definition(
 ///
 /// # Errors
 ///
-/// Returns a [`BenchmarkError`] when `with_verification_id` or `validate` fails.
+/// Returns a [`BenchmarkError`] when the definition is invalid.
 #[allow(
     clippy::too_many_arguments,
     reason = "each argument is a distinct physical or configuration input"
@@ -1265,16 +1307,17 @@ pub fn non_circuit_definition(
     verification: CustomApplicationVerification,
     verification_id: Option<String>,
 ) -> BenchmarkResult<CustomApplicationDefinition> {
-    let mut definition = CustomApplicationDefinition::new(
-        application_id,
-        name,
-        version,
-        description,
+    let definition = CustomApplicationDefinition::with_contract(
+        application_id.into(),
+        name.into(),
+        version.into(),
+        description.into(),
         category,
         CustomApplicationExecutionModel::NonCircuit,
         verification,
-        generator_id,
-        generator_version,
+        verification_id,
+        generator_id.into(),
+        generator_version.into(),
         max_problem_size,
     )?
     .with_capabilities([
@@ -1284,10 +1327,6 @@ pub fn non_circuit_definition(
         ApplicationGeneratorCapability::ScalableProblemSize,
         ApplicationGeneratorCapability::ResourceEstimation,
     ]);
-
-    if let Some(id) = verification_id {
-        definition = definition.with_verification_id(id)?;
-    }
 
     definition.validate()?;
     Ok(definition)
@@ -1313,6 +1352,7 @@ pub fn request(
     seed: u64,
 ) -> BenchmarkResult<ApplicationGenerationRequest> {
     definition.validate()?;
+    validate_requested_size(definition, problem_size)?;
 
     ApplicationGenerationRequest::new(
         definition.application_id().to_owned(),
@@ -1320,6 +1360,23 @@ pub fn request(
         problem_size,
         seed,
     )
+}
+
+/// Rejects a problem size above the definition's own maximum before any
+/// generation work starts.
+fn validate_requested_size(
+    definition: &CustomApplicationDefinition,
+    problem_size: usize,
+) -> BenchmarkResult<()> {
+    if problem_size > definition.max_problem_size() {
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "custom_application_problem_size".to_owned(),
+            requested: problem_size as u64,
+            maximum: definition.max_problem_size() as u64,
+        });
+    }
+
+    Ok(())
 }
 
 /// Creates a validated request with parameters.
@@ -1335,6 +1392,7 @@ pub fn request_with_parameters(
     parameters: Vec<ApplicationParameter>,
 ) -> BenchmarkResult<ApplicationGenerationRequest> {
     definition.validate()?;
+    validate_requested_size(definition, problem_size)?;
 
     if parameters.len() > MAX_GENERATION_PARAMETERS {
         return Err(BenchmarkError::ResourceLimitExceeded {
@@ -1676,17 +1734,27 @@ mod tests {
             "custom_generator",
             "1",
             16,
+        );
+
+        // A verifiable application is never constructed without naming its
+        // verification contract.
+        assert!(result.is_err());
+
+        let named = circuit_definition(
+            application_id(),
+            "Application",
+            "1",
+            "description",
+            CustomApplicationCategory::Algorithm,
+            "custom_generator",
+            "1",
+            16,
+            CustomApplicationVerification::Exact,
+            Some("custom_reference_v1".to_owned()),
         )
-        .expect("a definition under construction may still lack its verification id");
+        .expect("a named verification contract constructs");
 
-        // The complete definition is rejected until the contract is named.
-        assert!(result.validate().is_err());
-
-        assert!(result
-            .with_verification_id("custom_reference_v1")
-            .expect("verification id accepted")
-            .validate()
-            .is_ok());
+        assert!(named.validate().is_ok());
     }
 
     #[test]
@@ -1787,8 +1855,17 @@ mod tests {
         })
         .expect("generator must be valid");
 
-        let request = request(&definition, instance_id(), 65, 42)
-            .expect("request construction itself is valid");
+        // The request helper already refuses the oversized request ...
+        assert!(request(&definition, instance_id(), 65, 42).is_err());
+
+        // ... and the generator refuses one built without the helper.
+        let request = ApplicationGenerationRequest::new(
+            definition.application_id().to_owned(),
+            instance_id(),
+            65,
+            42,
+        )
+        .expect("a generic request within the global limit is valid");
 
         assert!(generator.generate_custom(&request).is_err());
     }

@@ -1498,17 +1498,17 @@ pub struct BaselineComparison {
 }
 
 impl BaselineComparison {
-    /// Returns the stable scoped identity.
+    /// Returns the stable scoped metric identity.
+    ///
+    /// This is the same identity as [`BaselineMetric::identity`] for the
+    /// compared scope, so a comparison can be matched back to its baseline
+    /// entry; the benchmark is recorded separately in `benchmark_id`.
     #[must_use]
     pub fn identity(&self) -> String {
-        format!(
-            "{}:{}",
-            self.benchmark_id,
-            metric_scope_identity_parts(
-                &self.comparison.identity.kind,
-                &self.comparison.identity.unit,
-                &self.dimensions,
-            )
+        metric_scope_identity_parts(
+            &self.comparison.identity.kind,
+            &self.comparison.identity.unit,
+            &self.dimensions,
         )
     }
 

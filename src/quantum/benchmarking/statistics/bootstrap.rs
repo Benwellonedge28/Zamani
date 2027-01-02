@@ -629,9 +629,14 @@ impl BootstrapEngine {
     /// # Errors
     ///
     /// Returns a [`BootstrapError`] when `run_internal` fails.
-    pub fn run<F>(&self, observations: &[f64], statistic: F) -> BootstrapResult<BootstrapEstimate>
+    pub fn run<F, R>(
+        &self,
+        observations: &[f64],
+        statistic: F,
+    ) -> BootstrapResult<BootstrapEstimate>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
         Ok(self.run_internal(observations, statistic, false)?.summary)
     }
@@ -642,30 +647,33 @@ impl BootstrapEngine {
     /// # Errors
     ///
     /// Returns a [`BootstrapError`] when a pass fails.
-    pub fn run_with_replicates<F>(
+    pub fn run_with_replicates<F, R>(
         &self,
         observations: &[f64],
         statistic: F,
     ) -> BootstrapResult<BootstrapEstimateWithReplicates>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
         self.run_internal(observations, statistic, true)
     }
 
-    fn run_internal<F>(
+    fn run_internal<F, R>(
         &self,
         observations: &[f64],
         statistic: F,
         retain_replicates: bool,
     ) -> BootstrapResult<BootstrapEstimateWithReplicates>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
         validate_observations(observations)?;
 
-        let estimate =
-            statistic(observations).map_err(|message| BootstrapError::StatisticFailure {
+        let estimate = statistic(observations)
+            .into_statistic()
+            .map_err(|message| BootstrapError::StatisticFailure {
                 replicate: 0,
                 message,
             })?;
@@ -704,9 +712,11 @@ impl BootstrapEngine {
                 *value = observations[index];
             }
 
-            let value = statistic(&sample).map_err(|message| BootstrapError::StatisticFailure {
-                replicate: replicate_index + 1,
-                message,
+            let value = statistic(&sample).into_statistic().map_err(|message| {
+                BootstrapError::StatisticFailure {
+                    replicate: replicate_index + 1,
+                    message,
+                }
             })?;
 
             validate_statistic(value, replicate_index + 1)?;
@@ -731,14 +741,15 @@ impl BootstrapEngine {
     /// # Errors
     ///
     /// Returns a [`BootstrapError`] in these cases: A paired sample has a different length from its counterpart; A statistic callback failed; the requested number of resamples cannot be represented by `usize`; or when `validate_observations`, `statistic`, `validate_statistic` or `checked_allocation_bytes` fails.
-    pub fn paired<F>(
+    pub fn paired<F, R>(
         &self,
         left: &[f64],
         right: &[f64],
         statistic: F,
     ) -> BootstrapResult<BootstrapEstimate>
     where
-        F: Fn(&[f64], &[f64]) -> Result<f64, String>,
+        F: Fn(&[f64], &[f64]) -> R,
+        R: StatisticOutput,
     {
         validate_observations(left)?;
         validate_observations(right)?;
@@ -750,11 +761,12 @@ impl BootstrapEngine {
             });
         }
 
-        let estimate =
-            statistic(left, right).map_err(|message| BootstrapError::StatisticFailure {
+        let estimate = statistic(left, right).into_statistic().map_err(|message| {
+            BootstrapError::StatisticFailure {
                 replicate: 0,
                 message,
-            })?;
+            }
+        })?;
 
         validate_statistic(estimate, 0)?;
 
@@ -786,12 +798,12 @@ impl BootstrapEngine {
                 right_sample[i] = right[index];
             }
 
-            let value = statistic(&left_sample, &right_sample).map_err(|message| {
-                BootstrapError::StatisticFailure {
+            let value = statistic(&left_sample, &right_sample)
+                .into_statistic()
+                .map_err(|message| BootstrapError::StatisticFailure {
                     replicate: replicate + 1,
                     message,
-                }
-            })?;
+                })?;
 
             validate_statistic(value, replicate + 1)?;
 
@@ -811,14 +823,15 @@ impl BootstrapEngine {
     /// # Errors
     ///
     /// Returns a [`BootstrapError`] in these cases: A stratification label has a different length from the observations; A statistic callback failed; the requested number of resamples cannot be represented by `usize`; or when `validate_observations`, `build_strata`, `statistic` or `validate_statistic` fails.
-    pub fn stratified<F>(
+    pub fn stratified<F, R>(
         &self,
         observations: &[f64],
         strata: &[usize],
         statistic: F,
     ) -> BootstrapResult<BootstrapEstimate>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
         validate_observations(observations)?;
 
@@ -831,8 +844,9 @@ impl BootstrapEngine {
 
         let groups = build_strata(observations, strata)?;
 
-        let estimate =
-            statistic(observations).map_err(|message| BootstrapError::StatisticFailure {
+        let estimate = statistic(observations)
+            .into_statistic()
+            .map_err(|message| BootstrapError::StatisticFailure {
                 replicate: 0,
                 message,
             })?;
@@ -871,9 +885,11 @@ impl BootstrapEngine {
                 }
             }
 
-            let value = statistic(&sample).map_err(|message| BootstrapError::StatisticFailure {
-                replicate: replicate + 1,
-                message,
+            let value = statistic(&sample).into_statistic().map_err(|message| {
+                BootstrapError::StatisticFailure {
+                    replicate: replicate + 1,
+                    message,
+                }
             })?;
 
             validate_statistic(value, replicate + 1)?;
@@ -909,15 +925,41 @@ pub fn bootstrap_mean(
 /// # Errors
 ///
 /// Returns a [`BootstrapError`] when the input violates this function's preconditions.
-pub fn bootstrap<F>(
+pub fn bootstrap<F, R>(
     observations: &[f64],
     config: BootstrapConfig,
     statistic: F,
 ) -> BootstrapResult<BootstrapEstimate>
 where
-    F: Fn(&[f64]) -> Result<f64, String>,
+    F: Fn(&[f64]) -> R,
+    R: StatisticOutput,
 {
     BootstrapEngine::new(config)?.run(observations, statistic)
+}
+
+/// What a bootstrap statistic may return.
+///
+/// A plain `f64` is an infallible statistic; `Result<f64, String>` lets the
+/// statistic reject a resample with a reason.
+pub trait StatisticOutput {
+    /// Converts the statistic's output into a value or a failure message.
+    ///
+    /// # Errors
+    ///
+    /// Returns the statistic's own failure message.
+    fn into_statistic(self) -> Result<f64, String>;
+}
+
+impl StatisticOutput for f64 {
+    fn into_statistic(self) -> Result<f64, String> {
+        Ok(self)
+    }
+}
+
+impl StatisticOutput for Result<f64, String> {
+    fn into_statistic(self) -> Self {
+        self
+    }
 }
 
 /// Arithmetic mean statistic.

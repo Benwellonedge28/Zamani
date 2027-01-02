@@ -784,6 +784,66 @@ impl ApplicationParameter {
     pub fn value(&self) -> &str {
         &self.value
     }
+
+    /// Reads the value as a boolean (`true` or `false`).
+    #[must_use]
+    pub fn as_bool(&self) -> Option<bool> {
+        self.value.parse().ok()
+    }
+
+    /// Reads the value as an unsigned integer.
+    #[must_use]
+    pub fn as_u64(&self) -> Option<u64> {
+        self.value.parse().ok()
+    }
+
+    /// Reads the value as a signed integer.
+    #[must_use]
+    pub fn as_i64(&self) -> Option<i64> {
+        self.value.parse().ok()
+    }
+
+    /// Reads the value as a finite floating-point number.
+    #[must_use]
+    pub fn as_f64(&self) -> Option<f64> {
+        self.value
+            .parse()
+            .ok()
+            .filter(|value: &f64| value.is_finite())
+    }
+}
+
+/// A typed application-parameter value.
+///
+/// Parameters are stored in their canonical text form, so a typed value is
+/// converted with [`String::from`] (or passed straight to
+/// [`ApplicationParameter::new`]). Floats use Rust's shortest round-trip
+/// form, so reading them back with [`ApplicationParameter::as_f64`] gives
+/// the same value.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ApplicationParameterValue {
+    /// `true` or `false`.
+    Boolean(bool),
+    /// A signed integer.
+    SignedInteger(i64),
+    /// An unsigned integer.
+    UnsignedInteger(u64),
+    /// A floating-point number.
+    Float(f64),
+    /// Free text.
+    Text(String),
+}
+
+impl From<ApplicationParameterValue> for String {
+    fn from(value: ApplicationParameterValue) -> Self {
+        match value {
+            ApplicationParameterValue::Boolean(value) => value.to_string(),
+            ApplicationParameterValue::SignedInteger(value) => value.to_string(),
+            ApplicationParameterValue::UnsignedInteger(value) => value.to_string(),
+            ApplicationParameterValue::Float(value) => value.to_string(),
+            ApplicationParameterValue::Text(value) => value,
+        }
+    }
 }
 
 /// An application-level quantum workload.
@@ -903,6 +963,12 @@ impl ApplicationWorkload {
     /// Returns the application instance identity.
     #[must_use]
     pub const fn instance_id(&self) -> &WorkloadId {
+        &self.instance_id
+    }
+
+    /// Returns the workload identifier; the same as [`Self::instance_id`].
+    #[must_use]
+    pub const fn workload_id(&self) -> &WorkloadId {
         &self.instance_id
     }
 

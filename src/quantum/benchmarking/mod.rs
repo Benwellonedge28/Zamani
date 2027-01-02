@@ -974,6 +974,11 @@ pub const fn architecture() -> BenchmarkingArchitecture {
 // Tests
 // =============================================================================
 
+/// The benchmarking production test suite under `tests/`.
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod test_suite;
+
 #[cfg(test)]
 mod tests {
     use super::*;

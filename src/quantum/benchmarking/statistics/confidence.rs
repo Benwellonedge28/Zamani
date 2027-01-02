@@ -735,6 +735,46 @@ pub fn binomial_interval_from_total(
     binomial_interval_from_counts(successes, failures, confidence_level, method)
 }
 
+/// Binomial confidence interval from separately recorded success, failure
+/// and total counts, checking that the three records agree.
+///
+/// Use this when a result store keeps all three counts, so a corrupted or
+/// mismatched record is rejected instead of silently producing an interval.
+///
+/// # Errors
+///
+/// Returns [`ConfidenceError::SuccessesExceedSamples`] or
+/// [`ConfidenceError::FailuresExceedSamples`] when one count exceeds the
+/// total, and [`ConfidenceError::InconsistentCounts`] when the successes and
+/// failures do not add up to the total.
+pub fn binomial_interval_from_records(
+    successes: usize,
+    failures: usize,
+    samples: usize,
+    confidence_level: ConfidenceLevel,
+    method: IntervalMethod,
+) -> ConfidenceResult<BinomialConfidenceInterval> {
+    validate_samples(samples)?;
+
+    if successes > samples {
+        return Err(ConfidenceError::SuccessesExceedSamples { successes, samples });
+    }
+
+    if failures > samples {
+        return Err(ConfidenceError::FailuresExceedSamples { failures, samples });
+    }
+
+    if successes.checked_add(failures) != Some(samples) {
+        return Err(ConfidenceError::InconsistentCounts {
+            successes,
+            failures,
+            samples,
+        });
+    }
+
+    binomial_interval_from_counts(successes, failures, confidence_level, method)
+}
+
 /// Production-default binomial confidence interval.
 ///
 /// Uses a 95% Wilson score interval.

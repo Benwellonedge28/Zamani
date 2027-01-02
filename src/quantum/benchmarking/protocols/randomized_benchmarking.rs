@@ -273,6 +273,9 @@ pub const RANDOMIZED_BENCHMARKING_ALGORITHM_ID: &str = "zamani.rb.clifford.singl
 /// model A*p^m+B.
 pub const MIN_SEQUENCE_LENGTHS_FOR_EXPONENTIAL_FIT: usize = 4;
 
+/// Largest register the probability-level analysis accepts.
+pub const MAX_RB_ANALYSIS_QUBITS: usize = 16;
+
 /// Default number of independent random Clifford sequences per length.
 pub const DEFAULT_SEQUENCES_PER_LENGTH: usize = 32;
 
@@ -337,6 +340,19 @@ const UNIT_INTERVAL_EPSILON: f64 = 1.0e-12;
 const PARAMETER_BOUNDARY_EPSILON: f64 = 1.0e-10;
 
 // =============================================================================
+// Probability-level analysis
+// =============================================================================
+
+#[path = "rb_analysis.rs"]
+mod probability_analysis;
+
+pub use probability_analysis::{
+    RandomizedBenchmarkingConfigBuilder, RbAnalysisError, RbAnalysisInput, RbConfidenceInterval,
+    RbErrorRateConvention, RbFitQuality, RbFitResult, RbFitWarning, RbObservation,
+    RB_ANALYSIS_SCHEMA_VERSION, RB_PROTOCOL_ID, RB_STATISTICAL_METHOD,
+};
+
+// =============================================================================
 // Error type
 // =============================================================================
 
@@ -347,6 +363,12 @@ pub enum RandomizedBenchmarkingError {
     UnsupportedQubitCount {
         /// Requested number of qubits.
         requested: usize,
+    },
+
+    /// The minimum number of distinct depths is zero.
+    InvalidMinimumDepths {
+        /// Requested minimum.
+        value: usize,
     },
 
     /// No sequence lengths were provided.
@@ -480,8 +502,17 @@ impl fmt::Display for RandomizedBenchmarkingError {
             Self::UnsupportedQubitCount { requested } => {
                 write!(
                     formatter,
-                    "standard C1 randomized benchmarking currently \
-                     supports exactly one qubit; requested {requested}"
+                    "randomized benchmarking does not support {requested} qubits \
+                     (sequence generation samples C1 and needs exactly one; \
+                     analysis accepts 1 to {MAX_RB_ANALYSIS_QUBITS})"
+                )
+            }
+
+            Self::InvalidMinimumDepths { value } => {
+                write!(
+                    formatter,
+                    "randomized benchmarking needs at least one distinct depth; \
+                     minimum_depths was {value}"
                 )
             }
 
@@ -742,6 +773,18 @@ pub struct RandomizedBenchmarkingConfig {
 
     /// Absolute fitting tolerance.
     pub fit_absolute_tolerance: f64,
+
+    /// Which infidelity the probability-level analysis reports.
+    pub error_rate_convention: RbErrorRateConvention,
+
+    /// Minimum number of distinct depths the probability-level analysis
+    /// requires. The fit itself always needs at least
+    /// `MIN_SEQUENCE_LENGTHS_FOR_EXPONENTIAL_FIT`.
+    pub minimum_depths: usize,
+
+    /// Whether several observations may share a depth (they are pooled by
+    /// shots). When false, a repeated depth is an error.
+    pub allow_repeated_depths: bool,
 }
 
 impl Default for RandomizedBenchmarkingConfig {
@@ -762,6 +805,9 @@ impl Default for RandomizedBenchmarkingConfig {
             fit_refinement_iterations: DEFAULT_FIT_REFINEMENT_ITERATIONS,
             fit_relative_tolerance: DEFAULT_FIT_RELATIVE_TOLERANCE,
             fit_absolute_tolerance: DEFAULT_FIT_ABSOLUTE_TOLERANCE,
+            error_rate_convention: RbErrorRateConvention::AverageGateInfidelity,
+            minimum_depths: MIN_SEQUENCE_LENGTHS_FOR_EXPONENTIAL_FIT,
+            allow_repeated_depths: true,
         }
     }
 }
@@ -784,9 +830,17 @@ impl RandomizedBenchmarkingConfig {
     ///
     /// Returns a [`RandomizedBenchmarkingError`] in these cases: invalid number of qubits; the supplied sequence-length collection is empty; too many distinct sequence lengths were requested; A sequence length is invalid; duplicate sequence lengths are not allowed.
     pub fn validate(&self) -> Result<(), RandomizedBenchmarkingError> {
-        if self.num_qubits != 1 {
+        // Analysis works for any register size; sequence generation checks
+        // for exactly one qubit in `RandomizedBenchmarkingGenerator::new`.
+        if self.num_qubits == 0 || self.num_qubits > MAX_RB_ANALYSIS_QUBITS {
             return Err(RandomizedBenchmarkingError::UnsupportedQubitCount {
                 requested: self.num_qubits,
+            });
+        }
+
+        if self.minimum_depths == 0 {
+            return Err(RandomizedBenchmarkingError::InvalidMinimumDepths {
+                value: self.minimum_depths,
             });
         }
 
@@ -1006,6 +1060,14 @@ impl RandomizedBenchmarkingGenerator {
     /// Returns a [`RandomizedBenchmarkingError`] when `validate` fails.
     pub fn new(config: RandomizedBenchmarkingConfig) -> Result<Self, RandomizedBenchmarkingError> {
         config.validate()?;
+
+        // Sequences are drawn uniformly from C1, so generation is
+        // single-qubit only.
+        if config.num_qubits != 1 {
+            return Err(RandomizedBenchmarkingError::UnsupportedQubitCount {
+                requested: config.num_qubits,
+            });
+        }
 
         Ok(Self { config })
     }
@@ -1445,15 +1507,32 @@ pub struct RandomizedBenchmarkingAnalyzer {
 }
 
 impl RandomizedBenchmarkingAnalyzer {
-    /// Creates an analyzer from a validated configuration.
+    /// Creates an analyzer. The configuration is validated when an
+    /// analysis runs; use [`Self::try_new`] to validate it up front.
+    #[must_use]
+    pub const fn new(config: RandomizedBenchmarkingConfig) -> Self {
+        Self { config }
+    }
+
+    /// Creates an analyzer from a configuration that is validated now.
     ///
     /// # Errors
     ///
     /// Returns a [`RandomizedBenchmarkingError`] when `validate` fails.
-    pub fn new(config: RandomizedBenchmarkingConfig) -> Result<Self, RandomizedBenchmarkingError> {
+    pub fn try_new(
+        config: RandomizedBenchmarkingConfig,
+    ) -> Result<Self, RandomizedBenchmarkingError> {
         config.validate()?;
 
         Ok(Self { config })
+    }
+
+    /// Analyzes either per-sequence shot counts
+    /// ([`RandomizedBenchmarkingObservation`], giving a
+    /// [`RandomizedBenchmarkingResult`]) or per-depth survival probabilities
+    /// ([`RbObservation`], giving an [`RbFitResult`]).
+    pub fn analyze<O: RbAnalysisInput>(&self, observations: &[O]) -> O::Output {
+        O::analyze_with(self, observations)
     }
 
     /// Returns the configuration.
@@ -1523,10 +1602,12 @@ impl RandomizedBenchmarkingAnalyzer {
     /// # Errors
     ///
     /// Returns a [`RandomizedBenchmarkingError`] in these cases: not enough distinct sequence lengths are available for the selected fitting model; arithmetic overflow occurred during workload calculation; or when `aggregate`, `fit_exponential_decay` or `try_fold` fails.
-    pub fn analyze(
+    pub fn analyze_sequences(
         &self,
         observations: &[RandomizedBenchmarkingObservation],
     ) -> Result<RandomizedBenchmarkingResult, RandomizedBenchmarkingError> {
+        self.config.validate()?;
+
         let aggregated = self.aggregate(observations)?;
 
         if aggregated.len() < MIN_SEQUENCE_LENGTHS_FOR_EXPONENTIAL_FIT {
@@ -1611,6 +1692,50 @@ impl FitCandidate {
     }
 }
 
+/// Lengths, survival probabilities and inverse-variance weights of a fit.
+type FitInputs = (Vec<f64>, Vec<f64>, Vec<f64>);
+
+/// Depths, survival probabilities and inverse-variance weights for the fit.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn fit_inputs(
+    observations: &[AggregatedObservation],
+) -> Result<FitInputs, RandomizedBenchmarkingError> {
+    let mut x = Vec::with_capacity(observations.len());
+    let mut y = Vec::with_capacity(observations.len());
+    let mut weights = Vec::with_capacity(observations.len());
+
+    for observation in observations {
+        x.push(observation.length as f64);
+        y.push(observation.survival_probability);
+
+        // For a binomial proportion, an approximate inverse-variance weight
+        // is proportional to n/[p(1-p)]. We clamp the probability away from
+        // zero and one to prevent infinite weights.
+        let p = observation.survival_probability.clamp(1.0e-9, 1.0 - 1.0e-9);
+
+        let variance = p * (1.0 - p) / observation.shots as f64;
+
+        let weight = if variance.is_finite() && variance > 0.0 {
+            1.0 / variance
+        } else {
+            1.0
+        };
+
+        if !weight.is_finite() || weight <= 0.0 {
+            return Err(RandomizedBenchmarkingError::NumericalFailure {
+                operation: "RB observation weighting",
+            });
+        }
+
+        weights.push(weight);
+    }
+
+    Ok((x, y, weights))
+}
+
 /// Fits:
 ///
 /// ```text
@@ -1656,38 +1781,7 @@ fn fit_exponential_decay(
         });
     }
 
-    let mut x = Vec::with_capacity(observations.len());
-    let mut y = Vec::with_capacity(observations.len());
-    let mut weights = Vec::with_capacity(observations.len());
-
-    for observation in observations {
-        x.push(observation.length as f64);
-        y.push(observation.survival_probability);
-
-        // For a binomial proportion, an approximate inverse-variance weight
-        // is proportional to n/[p(1-p)]. We clamp the probability away from
-        // zero and one to prevent infinite weights.
-        let p = observation.survival_probability.clamp(1.0e-9, 1.0 - 1.0e-9);
-
-        let variance = p * (1.0 - p) / observation.shots as f64;
-
-        let weight = if variance.is_finite() && variance > 0.0 {
-            1.0 / variance
-        } else {
-            1.0
-        };
-
-        x.shrink_to_fit();
-        y.shrink_to_fit();
-
-        if !weight.is_finite() || weight <= 0.0 {
-            return Err(RandomizedBenchmarkingError::NumericalFailure {
-                operation: "RB observation weighting",
-            });
-        }
-
-        weights.push(weight);
-    }
+    let (x, y, weights) = fit_inputs(observations)?;
 
     let mut best: Option<FitCandidate> = None;
     let mut objective_evaluations = 0usize;
@@ -1835,50 +1929,73 @@ fn solve_linear_amplitude_offset(
     weights: &[f64],
     k: f64,
 ) -> Result<Option<FitCandidate>, RandomizedBenchmarkingError> {
-    let mut s_00 = 0.0f64;
-    let mut s_01 = 0.0f64;
-    let mut s_11 = 0.0f64;
-    let mut t_0 = 0.0f64;
-    let mut t_1 = 0.0f64;
+    // The weighted least-squares problem is solved in centred form: the
+    // basis and the data are taken relative to their weighted means before
+    // the sums are formed. The raw normal equations subtract two products
+    // of nearly equal huge sums when one depth is almost certain to survive
+    // (its binomial weight is then enormous), which turns the objective into
+    // rounding noise; centring keeps it smooth, so the search over `k` finds
+    // the true minimum.
+    let mut basis = Vec::with_capacity(x.len());
+    let mut total_weight = 0.0f64;
+    let mut basis_sum = 0.0f64;
+    let mut value_sum = 0.0f64;
 
     for ((&xi, &yi), &weight) in x.iter().zip(y.iter()).zip(weights.iter()) {
-        let basis = (-k * xi).exp();
+        let value = (-k * xi).exp();
 
-        if !basis.is_finite() {
+        if !value.is_finite() {
             return Err(RandomizedBenchmarkingError::NumericalFailure {
                 operation: "RB exponential basis",
             });
         }
 
-        s_00 += weight * basis * basis;
-        s_01 += weight * basis;
-        s_11 += weight;
-
-        t_0 += weight * basis * yi;
-        t_1 += weight * yi;
+        basis.push(value);
+        total_weight += weight;
+        basis_sum += weight * value;
+        value_sum += weight * yi;
     }
 
-    let determinant = s_00 * s_11 - s_01 * s_01;
+    if !total_weight.is_finite() || total_weight <= 0.0 {
+        return Err(RandomizedBenchmarkingError::NumericalFailure {
+            operation: "RB total weight",
+        });
+    }
 
-    if !determinant.is_finite() {
+    let basis_mean = basis_sum / total_weight;
+    let value_mean = value_sum / total_weight;
+
+    let mut basis_spread = 0.0f64;
+    let mut basis_second_moment = 0.0f64;
+    let mut covariance = 0.0f64;
+
+    for ((&value, &yi), &weight) in basis.iter().zip(y.iter()).zip(weights.iter()) {
+        let centred_basis = value - basis_mean;
+
+        basis_spread += weight * centred_basis * centred_basis;
+        basis_second_moment += weight * value * value;
+        covariance += weight * centred_basis * (yi - value_mean);
+    }
+
+    if !basis_spread.is_finite() || !covariance.is_finite() {
         return Err(RandomizedBenchmarkingError::NumericalFailure {
             operation: "RB linear-system determinant",
         });
     }
 
-    // Compare the determinant with s_00 * s_11 rather than an absolute
-    // scale: the weights can be huge (near-certain survival gives near-zero
-    // binomial variance), and the ratio measures how far the exponential
-    // basis is from being constant, independent of that scale.
-    let scale = s_00.abs() * s_11.abs();
-
-    if scale.is_nan() || scale <= 0.0 || determinant.abs() <= 1.0e-14 * scale {
+    // The spread relative to the second moment measures how far the
+    // exponential basis is from being constant, independent of the weight
+    // scale; a constant basis cannot separate amplitude from offset.
+    if basis_second_moment.is_nan()
+        || basis_second_moment <= 0.0
+        || basis_spread <= 1.0e-14 * basis_second_moment
+    {
         return Ok(None);
     }
 
-    let amplitude = (t_0 * s_11 - t_1 * s_01) / determinant;
+    let amplitude = covariance / basis_spread;
 
-    let offset = (s_00 * t_1 - s_01 * t_0) / determinant;
+    let offset = value_mean - amplitude * basis_mean;
 
     if !amplitude.is_finite() || !offset.is_finite() {
         return Ok(None);
@@ -1886,14 +2003,12 @@ fn solve_linear_amplitude_offset(
 
     let mut sse = 0.0;
 
-    for ((&xi, &yi), &weight) in x.iter().zip(y.iter()).zip(weights.iter()) {
-        let predicted = amplitude * (-k * xi).exp() + offset;
+    for ((&value, &yi), &weight) in basis.iter().zip(y.iter()).zip(weights.iter()) {
+        let residual = (yi - value_mean) - amplitude * (value - basis_mean);
 
-        if !predicted.is_finite() {
+        if !residual.is_finite() {
             return Ok(None);
         }
-
-        let residual = yi - predicted;
 
         sse += weight * residual * residual;
     }
@@ -2186,7 +2301,7 @@ pub fn analyze(
     config: RandomizedBenchmarkingConfig,
     observations: &[RandomizedBenchmarkingObservation],
 ) -> Result<RandomizedBenchmarkingResult, RandomizedBenchmarkingError> {
-    RandomizedBenchmarkingAnalyzer::new(config)?.analyze(observations)
+    RandomizedBenchmarkingAnalyzer::try_new(config)?.analyze_sequences(observations)
 }
 
 // =============================================================================
@@ -2239,8 +2354,12 @@ mod tests {
 
         config.num_qubits = 2;
 
+        // Two-qubit data can be analyzed, but C1 sequences cannot be
+        // generated for it.
+        assert!(config.validate().is_ok());
+
         assert!(matches!(
-            config.validate(),
+            RandomizedBenchmarkingGenerator::new(config),
             Err(RandomizedBenchmarkingError::UnsupportedQubitCount { requested: 2 })
         ));
     }
@@ -2370,7 +2489,7 @@ mod tests {
     fn aggregate_observations_by_length() {
         let config = test_config();
 
-        let analyzer = RandomizedBenchmarkingAnalyzer::new(config).unwrap();
+        let analyzer = RandomizedBenchmarkingAnalyzer::try_new(config).unwrap();
 
         let observations = vec![
             RandomizedBenchmarkingObservation::new(0, 1, 90, 100).unwrap(),

@@ -73,33 +73,12 @@ use std::collections::BTreeMap;
 use serde_json;
 
 use crate::quantum::benchmarking::protocols::xeb::{
-    cross_entropy,
-    cross_entropy_difference,
-    derive_circuit_seed,
-    ideal_entropy,
-    linear_xeb_from_counts,
-    IdealModelKind,
-    XebCircuitExecution,
-    XebCircuitMetadata,
-    XebCircuitGenerator,
-    XebConfig,
-    XebError,
-    XebExecutor,
-    XebExecution,
-    XebIdealModel,
-    XebObservedSample,
-    XebProtocol,
-    XebResult,
-    DEFAULT_CONFIDENCE_LEVEL,
-    DEFAULT_MAX_CIRCUITS,
-    DEFAULT_MAX_QUBITS,
-    DEFAULT_MAX_SHOTS_PER_CIRCUIT,
-    DEFAULT_MAX_TOTAL_SHOTS,
-    DEFAULT_SEED,
-    DISTRIBUTION_TOLERANCE,
-    XEB_BENCHMARK_ID,
-    XEB_PROTOCOL_VERSION,
-    XEB_RESULT_SCHEMA_VERSION,
+    cross_entropy, cross_entropy_difference, derive_circuit_seed, ideal_entropy,
+    linear_xeb_from_counts, IdealModelKind, XebCircuitExecution, XebCircuitGenerator,
+    XebCircuitMetadata, XebConfig, XebError, XebExecution, XebExecutor, XebIdealModel,
+    XebObservedSample, XebProtocol, XebResult, DEFAULT_CONFIDENCE_LEVEL, DEFAULT_MAX_CIRCUITS,
+    DEFAULT_MAX_QUBITS, DEFAULT_MAX_SHOTS_PER_CIRCUIT, DEFAULT_MAX_TOTAL_SHOTS, DEFAULT_SEED,
+    DISTRIBUTION_TOLERANCE, XEB_BENCHMARK_ID, XEB_PROTOCOL_VERSION, XEB_RESULT_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -121,16 +100,10 @@ fn assert_close(actual: f64, expected: f64, tolerance: f64) {
 }
 
 fn assert_finite(value: f64, name: &str) {
-    assert!(
-        value.is_finite(),
-        "{name} must be finite, got {value:?}"
-    );
+    assert!(value.is_finite(), "{name} must be finite, got {value:?}");
 }
 
-fn ideal_distribution_1q(
-    zero: f64,
-    one: f64,
-) -> BTreeMap<String, f64> {
+fn ideal_distribution_1q(zero: f64, one: f64) -> BTreeMap<String, f64> {
     BTreeMap::from([
         (ONE_QUBIT_ZERO.to_string(), zero),
         (ONE_QUBIT_ONE.to_string(), one),
@@ -174,12 +147,10 @@ impl XebCircuitGenerator for DeterministicGenerator {
         circuit_index: usize,
         seed: u64,
     ) -> Result<(Self::Circuit, XebCircuitMetadata), XebError> {
-        let expected_seed =
-            derive_circuit_seed(config.seed, circuit_index as u64);
+        let expected_seed = derive_circuit_seed(config.seed, circuit_index as u64);
 
         assert_eq!(
-            seed,
-            expected_seed,
+            seed, expected_seed,
             "XEB protocol must provide the documented deterministic circuit seed"
         );
 
@@ -313,8 +284,7 @@ fn linear_xeb_perfect_one_qubit_distribution_is_correct() {
     let samples = vec![XebObservedSample::new("0", 1_000)];
 
     let result =
-        linear_xeb_from_counts(1, &samples, &ideal)
-            .expect("perfect one-qubit XEB must succeed");
+        linear_xeb_from_counts(1, &samples, &ideal).expect("perfect one-qubit XEB must succeed");
 
     assert_close(result, 1.0, EPSILON);
 }
@@ -330,9 +300,7 @@ fn linear_xeb_uniform_distribution_is_zero() {
 
     let samples = vec![XebObservedSample::new("0", 10_000)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal)
-            .expect("uniform XEB must succeed");
+    let result = linear_xeb_from_counts(1, &samples, &ideal).expect("uniform XEB must succeed");
 
     assert_close(result, 0.0, EPSILON);
 }
@@ -353,8 +321,7 @@ fn linear_xeb_can_be_negative_for_anti_ideal_samples() {
 
     let samples = vec![XebObservedSample::new("1", 100)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
         matches!(result, Err(XebError::ZeroIdealProbability { .. })),
@@ -382,9 +349,7 @@ fn linear_xeb_uses_shot_weighting() {
         XebObservedSample::new("1", 1),
     ];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal)
-            .expect("weighted XEB must succeed");
+    let result = linear_xeb_from_counts(1, &samples, &ideal).expect("weighted XEB must succeed");
 
     assert_close(result, 0.25, EPSILON);
 }
@@ -399,11 +364,8 @@ fn mean_ideal_probability_uses_shot_weighting() {
     ];
 
     let result =
-        crate::quantum::benchmarking::protocols::xeb::mean_ideal_probability(
-            &samples,
-            &ideal,
-        )
-        .expect("mean ideal probability must succeed");
+        crate::quantum::benchmarking::protocols::xeb::mean_ideal_probability(&samples, &ideal)
+            .expect("mean ideal probability must succeed");
 
     assert_close(result, 0.625, EPSILON);
 }
@@ -416,9 +378,7 @@ fn mean_ideal_probability_uses_shot_weighting() {
 fn ideal_entropy_of_uniform_one_qubit_distribution_is_ln_two() {
     let ideal = ideal_distribution_1q(0.5, 0.5);
 
-    let entropy =
-        ideal_entropy(&ideal)
-            .expect("uniform entropy must succeed");
+    let entropy = ideal_entropy(&ideal).expect("uniform entropy must succeed");
 
     assert_close(entropy, std::f64::consts::LN_2, EPSILON);
 }
@@ -429,9 +389,7 @@ fn cross_entropy_matches_uniform_distribution() {
 
     let samples = vec![XebObservedSample::new("0", 1_000)];
 
-    let entropy =
-        cross_entropy(&samples, &ideal)
-            .expect("cross entropy must succeed");
+    let entropy = cross_entropy(&samples, &ideal).expect("cross entropy must succeed");
 
     assert_close(entropy, std::f64::consts::LN_2, EPSILON);
 }
@@ -446,8 +404,7 @@ fn cross_entropy_difference_is_zero_for_matching_uniform_distribution() {
     ];
 
     let difference =
-        cross_entropy_difference(&samples, &ideal)
-            .expect("cross entropy difference must succeed");
+        cross_entropy_difference(&samples, &ideal).expect("cross entropy difference must succeed");
 
     assert_close(difference, 0.0, EPSILON);
 }
@@ -456,9 +413,7 @@ fn cross_entropy_difference_is_zero_for_matching_uniform_distribution() {
 fn ideal_entropy_ignores_zero_probability_terms() {
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let entropy =
-        ideal_entropy(&ideal)
-            .expect("zero probability terms must be handled");
+    let entropy = ideal_entropy(&ideal).expect("zero probability terms must be handled");
 
     assert_close(entropy, 0.0, EPSILON);
 }
@@ -472,14 +427,10 @@ fn invalid_probability_above_one_is_rejected() {
     let ideal = ideal_distribution_1q(1.1, -0.1);
     let samples = vec![XebObservedSample::new("0", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidProbability { .. })
-        ),
+        matches!(result, Err(XebError::InvalidProbability { .. })),
         "probabilities outside [0, 1] must be rejected"
     );
 }
@@ -489,14 +440,10 @@ fn invalid_negative_probability_is_rejected() {
     let ideal = ideal_distribution_1q(-0.1, 1.1);
     let samples = vec![XebObservedSample::new("0", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidProbability { .. })
-        ),
+        matches!(result, Err(XebError::InvalidProbability { .. })),
         "negative probabilities must be rejected"
     );
 }
@@ -507,14 +454,10 @@ fn non_finite_probability_is_rejected() {
 
     let samples = vec![XebObservedSample::new("0", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::NonFiniteProbability { .. })
-        ),
+        matches!(result, Err(XebError::NonFiniteProbability { .. })),
         "NaN probability must never enter XEB arithmetic"
     );
 }
@@ -525,14 +468,10 @@ fn infinite_probability_is_rejected() {
 
     let samples = vec![XebObservedSample::new("0", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::NonFiniteProbability { .. })
-        ),
+        matches!(result, Err(XebError::NonFiniteProbability { .. })),
         "infinite probability must be rejected"
     );
 }
@@ -543,54 +482,38 @@ fn malformed_bitstring_length_is_rejected() {
 
     let samples = vec![XebObservedSample::new("00", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidBitstring { .. })
-        ),
+        matches!(result, Err(XebError::InvalidBitstring { .. })),
         "a one-qubit benchmark must not accept a two-bit output"
     );
 }
 
 #[test]
 fn non_binary_bitstring_is_rejected() {
-    let ideal = BTreeMap::from([
-        ("x".to_string(), 1.0),
-    ]);
+    let ideal = BTreeMap::from([("x".to_string(), 1.0)]);
 
     let samples = vec![XebObservedSample::new("x", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidBitstring { .. })
-        ),
+        matches!(result, Err(XebError::InvalidBitstring { .. })),
         "XEB output identifiers must be binary computational-basis strings"
     );
 }
 
 #[test]
 fn missing_ideal_probability_is_rejected() {
-    let ideal = BTreeMap::from([
-        ("0".to_string(), 1.0),
-    ]);
+    let ideal = BTreeMap::from([("0".to_string(), 1.0)]);
 
     let samples = vec![XebObservedSample::new("1", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::MissingIdealProbability { .. })
-        ),
+        matches!(result, Err(XebError::MissingIdealProbability { .. })),
         "every observed output must have an ideal probability"
     );
 }
@@ -601,14 +524,10 @@ fn zero_shot_observation_is_rejected() {
 
     let samples = vec![XebObservedSample::new("0", 0)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidObservedShotCount { .. })
-        ),
+        matches!(result, Err(XebError::InvalidObservedShotCount { .. })),
         "zero-shot observations are not valid observations"
     );
 }
@@ -617,14 +536,10 @@ fn zero_shot_observation_is_rejected() {
 fn empty_observation_set_is_rejected() {
     let ideal = ideal_distribution_1q(0.5, 0.5);
 
-    let result =
-        linear_xeb_from_counts(1, &[], &ideal);
+    let result = linear_xeb_from_counts(1, &[], &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::EmptyObservedSamples)
-        ),
+        matches!(result, Err(XebError::EmptyObservedSamples)),
         "XEB cannot analyze an empty sample set"
     );
 }
@@ -634,14 +549,10 @@ fn empty_ideal_distribution_is_rejected() {
     let ideal = BTreeMap::new();
     let samples = vec![XebObservedSample::new("0", 10)];
 
-    let result =
-        linear_xeb_from_counts(1, &samples, &ideal);
+    let result = linear_xeb_from_counts(1, &samples, &ideal);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::EmptyIdealDistribution)
-        ),
+        matches!(result, Err(XebError::EmptyIdealDistribution)),
         "an empty ideal distribution is invalid"
     );
 }
@@ -651,6 +562,10 @@ fn empty_ideal_distribution_is_rejected() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn default_configuration_is_valid() {
     let config = XebConfig::default();
 
@@ -662,10 +577,7 @@ fn default_configuration_is_valid() {
     assert_eq!(config.confidence_level, DEFAULT_CONFIDENCE_LEVEL);
     assert_eq!(config.max_qubits, DEFAULT_MAX_QUBITS);
     assert_eq!(config.max_circuits, DEFAULT_MAX_CIRCUITS);
-    assert_eq!(
-        config.max_shots_per_circuit,
-        DEFAULT_MAX_SHOTS_PER_CIRCUIT
-    );
+    assert_eq!(config.max_shots_per_circuit, DEFAULT_MAX_SHOTS_PER_CIRCUIT);
     assert_eq!(config.max_total_shots, DEFAULT_MAX_TOTAL_SHOTS);
 }
 
@@ -674,10 +586,7 @@ fn zero_qubits_are_rejected() {
     let result = XebConfig::new(0, 1, 100, DEFAULT_SEED);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidQubitCount { value: 0 })
-        ),
+        matches!(result, Err(XebError::InvalidQubitCount { value: 0 })),
         "zero-qubit XEB must be rejected"
     );
 }
@@ -687,10 +596,7 @@ fn zero_circuits_are_rejected() {
     let result = XebConfig::new(1, 0, 100, DEFAULT_SEED);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidCircuitCount { value: 0 })
-        ),
+        matches!(result, Err(XebError::InvalidCircuitCount { value: 0 })),
         "zero-circuit XEB must be rejected"
     );
 }
@@ -700,15 +606,16 @@ fn zero_shots_are_rejected() {
     let result = XebConfig::new(1, 1, 0, DEFAULT_SEED);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidShotCount { value: 0 })
-        ),
+        matches!(result, Err(XebError::InvalidShotCount { value: 0 })),
         "zero-shot XEB must be rejected"
     );
 }
 
 #[test]
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn invalid_confidence_level_is_rejected() {
     let mut config = XebConfig::default();
     config.confidence_level = f64::NAN;
@@ -716,15 +623,16 @@ fn invalid_confidence_level_is_rejected() {
     let result = config.validate();
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidConfidenceLevel { .. })
-        ),
+        matches!(result, Err(XebError::InvalidConfidenceLevel { .. })),
         "NaN confidence level must be rejected"
     );
 }
 
 #[test]
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn confidence_level_one_is_rejected() {
     let mut config = XebConfig::default();
     config.confidence_level = 1.0;
@@ -732,15 +640,16 @@ fn confidence_level_one_is_rejected() {
     let result = config.validate();
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidConfidenceLevel { .. })
-        ),
+        matches!(result, Err(XebError::InvalidConfidenceLevel { .. })),
         "confidence level 1.0 must be rejected"
     );
 }
 
 #[test]
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn configured_qubit_limit_is_enforced() {
     let mut config = XebConfig::default();
     config.max_qubits = 2;
@@ -761,6 +670,10 @@ fn configured_qubit_limit_is_enforced() {
 }
 
 #[test]
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn configured_circuit_limit_is_enforced() {
     let mut config = XebConfig::default();
     config.max_circuits = 2;
@@ -781,6 +694,10 @@ fn configured_circuit_limit_is_enforced() {
 }
 
 #[test]
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn configured_shot_limit_is_enforced() {
     let mut config = XebConfig::default();
     config.max_shots_per_circuit = 100;
@@ -801,6 +718,10 @@ fn configured_shot_limit_is_enforced() {
 }
 
 #[test]
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn configured_total_shot_limit_is_enforced() {
     let mut config = XebConfig::default();
     config.circuits = 10;
@@ -824,8 +745,7 @@ fn configured_total_shot_limit_is_enforced() {
 #[test]
 fn total_shot_calculation_is_deterministic() {
     let config =
-        XebConfig::new(2, 25, 400, DEFAULT_SEED)
-            .expect("test configuration must be valid");
+        XebConfig::new(2, 25, 400, DEFAULT_SEED).expect("test configuration must be valid");
 
     assert_eq!(config.total_shots(), 10_000);
 }
@@ -836,12 +756,9 @@ fn total_shot_calculation_is_deterministic() {
 
 #[test]
 fn exact_ideal_model_has_exact_semantics() {
-    let model =
-        XebIdealModel::exact("test-reference", "1.0.0");
+    let model = XebIdealModel::exact("test-reference", "1.0.0");
 
-    model
-        .validate()
-        .expect("exact ideal model must validate");
+    model.validate().expect("exact ideal model must validate");
 
     assert_eq!(model.kind, IdealModelKind::Exact);
     assert!(model.kind.is_exact());
@@ -851,17 +768,10 @@ fn exact_ideal_model_has_exact_semantics() {
 
 #[test]
 fn approximate_model_can_be_constructed() {
-    let model =
-        XebIdealModel::approximate(
-            "approx-reference",
-            "2.0.0",
-            0.75,
-        )
+    let model = XebIdealModel::approximate("approx-reference", "2.0.0", 0.75)
         .expect("approximate model metadata must be valid");
 
-    model
-        .validate()
-        .expect("approximate model must validate");
+    model.validate().expect("approximate model must validate");
 
     assert_eq!(model.kind, IdealModelKind::Approximate);
     assert!(!model.complete);
@@ -870,17 +780,10 @@ fn approximate_model_can_be_constructed() {
 
 #[test]
 fn partial_model_can_be_constructed() {
-    let model =
-        XebIdealModel::partial(
-            "partial-reference",
-            "1.2.3",
-            0.5,
-        )
+    let model = XebIdealModel::partial("partial-reference", "1.2.3", 0.5)
         .expect("partial model metadata must be valid");
 
-    model
-        .validate()
-        .expect("partial model must validate");
+    model.validate().expect("partial model must validate");
 
     assert_eq!(model.kind, IdealModelKind::Partial);
     assert!(!model.complete);
@@ -907,8 +810,7 @@ fn exact_model_rejects_incomplete_metadata() {
 
 #[test]
 fn empty_ideal_model_source_is_rejected() {
-    let model =
-        XebIdealModel::exact("", "1.0");
+    let model = XebIdealModel::exact("", "1.0");
 
     let result = model.validate();
 
@@ -920,8 +822,7 @@ fn empty_ideal_model_source_is_rejected() {
 
 #[test]
 fn empty_ideal_model_version_is_rejected() {
-    let model =
-        XebIdealModel::exact("reference", "");
+    let model = XebIdealModel::exact("reference", "");
 
     let result = model.validate();
 
@@ -933,108 +834,69 @@ fn empty_ideal_model_version_is_rejected() {
 
 #[test]
 fn partial_model_requires_explicit_opt_in() {
-    let mut config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let mut config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     config.require_exact_ideal_model = true;
 
-    let model =
-        XebIdealModel::partial(
-            "partial",
-            "1.0",
-            0.5,
-        )
+    let model = XebIdealModel::partial("partial", "1.0", 0.5)
         .expect("partial model metadata must be valid");
 
-    let ideal = BTreeMap::from([
-        ("0".to_string(), 0.5),
-    ]);
+    let ideal = BTreeMap::from([("0".to_string(), 0.5)]);
 
     let execution = XebExecution {
-        circuits: vec![
-            XebCircuitExecution::new(
-                XebCircuitMetadata {
-                    circuit_id: "partial-test".to_string(),
-                    num_qubits: 1,
-                    depth: 1,
-                    gate_count: 1,
-                    two_qubit_gate_count: 0,
-                    seed: DEFAULT_SEED,
-                },
-                vec![XebObservedSample::new("0", 100)],
-            )
-            .expect("execution fixture must be valid"),
-        ],
+        circuits: vec![XebCircuitExecution::new(
+            XebCircuitMetadata {
+                circuit_id: "partial-test".to_string(),
+                num_qubits: 1,
+                depth: 1,
+                gate_count: 1,
+                two_qubit_gate_count: 0,
+                seed: DEFAULT_SEED,
+            },
+            vec![XebObservedSample::new("0", 100)],
+        )
+        .expect("execution fixture must be valid")],
     };
 
-    let result =
-        XebProtocol::new().analyze(
-            &config,
-            model,
-            &ideal,
-            &execution,
-        );
+    let result = XebProtocol::new().analyze(&config, model, &ideal, &execution);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::UnsupportedIdealModel { .. })
-        ),
+        matches!(result, Err(XebError::UnsupportedIdealModel { .. })),
         "partial ideal distributions must not silently become exact XEB"
     );
 }
 
 #[test]
 fn partial_model_can_be_used_when_explicitly_allowed() {
-    let mut config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let mut config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     config.require_exact_ideal_model = false;
 
-    let model =
-        XebIdealModel::partial(
-            "partial",
-            "1.0",
-            0.5,
-        )
+    let model = XebIdealModel::partial("partial", "1.0", 0.5)
         .expect("partial model metadata must be valid");
 
-    let ideal = BTreeMap::from([
-        ("0".to_string(), 0.5),
-    ]);
+    let ideal = BTreeMap::from([("0".to_string(), 0.5)]);
 
     let execution = XebExecution {
-        circuits: vec![
-            XebCircuitExecution::new(
-                XebCircuitMetadata {
-                    circuit_id: "partial-test".to_string(),
-                    num_qubits: 1,
-                    depth: 1,
-                    gate_count: 1,
-                    two_qubit_gate_count: 0,
-                    seed: DEFAULT_SEED,
-                },
-                vec![XebObservedSample::new("0", 100)],
-            )
-            .expect("execution fixture must be valid"),
-        ],
+        circuits: vec![XebCircuitExecution::new(
+            XebCircuitMetadata {
+                circuit_id: "partial-test".to_string(),
+                num_qubits: 1,
+                depth: 1,
+                gate_count: 1,
+                two_qubit_gate_count: 0,
+                seed: DEFAULT_SEED,
+            },
+            vec![XebObservedSample::new("0", 100)],
+        )
+        .expect("execution fixture must be valid")],
     };
 
-    let result =
-        XebProtocol::new().analyze(
-            &config,
-            model,
-            &ideal,
-            &execution,
-        )
+    let result = XebProtocol::new()
+        .analyze(&config, model, &ideal, &execution)
         .expect("explicit partial XEB analysis must succeed");
 
-    assert_eq!(
-        result.ideal_model.kind,
-        IdealModelKind::Partial
-    );
+    assert_eq!(result.ideal_model.kind, IdealModelKind::Partial);
 
     assert!(
         result.aggregate_ideal_entropy.is_none(),
@@ -1097,104 +959,71 @@ fn circuit_metadata_rejects_wrong_width() {
 
 #[test]
 fn observed_sample_validation_rejects_wrong_width() {
-    let sample =
-        XebObservedSample::new("00", 10);
+    let sample = XebObservedSample::new("00", 10);
 
     let result = sample.validate(1);
 
-    assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidBitstring { .. })
-        )
-    );
+    assert!(matches!(result, Err(XebError::InvalidBitstring { .. })));
 }
 
 #[test]
 fn circuit_execution_rejects_empty_samples() {
-    let circuit =
-        XebCircuitMetadata {
-            circuit_id: "empty".to_string(),
-            num_qubits: 1,
-            depth: 1,
-            gate_count: 1,
-            two_qubit_gate_count: 0,
-            seed: DEFAULT_SEED,
-        };
+    let circuit = XebCircuitMetadata {
+        circuit_id: "empty".to_string(),
+        num_qubits: 1,
+        depth: 1,
+        gate_count: 1,
+        two_qubit_gate_count: 0,
+        seed: DEFAULT_SEED,
+    };
 
-    let execution =
-        XebCircuitExecution::new(circuit, vec![]);
+    let execution = XebCircuitExecution::new(circuit, vec![]);
 
-    let result =
-        execution.and_then(|execution| {
-            execution.validate(1, Some(10))
-        });
+    let result = execution.and_then(|execution| execution.validate(1, Some(10)));
 
-    assert!(
-        matches!(
-            result,
-            Err(XebError::EmptyObservedSamples)
-        )
-    );
+    assert!(matches!(result, Err(XebError::EmptyObservedSamples)));
 }
 
 #[test]
 fn circuit_execution_detects_shot_mismatch() {
-    let circuit =
-        XebCircuitMetadata {
-            circuit_id: "shot-mismatch".to_string(),
-            num_qubits: 1,
-            depth: 1,
-            gate_count: 1,
-            two_qubit_gate_count: 0,
-            seed: DEFAULT_SEED,
-        };
+    let circuit = XebCircuitMetadata {
+        circuit_id: "shot-mismatch".to_string(),
+        num_qubits: 1,
+        depth: 1,
+        gate_count: 1,
+        two_qubit_gate_count: 0,
+        seed: DEFAULT_SEED,
+    };
 
-    let execution =
-        XebCircuitExecution::new(
-            circuit,
-            vec![
-                XebObservedSample::new("0", 50),
-            ],
-        )
+    let execution = XebCircuitExecution::new(circuit, vec![XebObservedSample::new("0", 50)])
         .expect("execution fixture must be constructible");
 
-    let result =
-        execution.validate(1, Some(100));
+    let result = execution.validate(1, Some(100));
 
-    assert!(
-        matches!(
-            result,
-            Err(XebError::ObservedShotsMismatch {
-                expected: 100,
-                actual: 50
-            })
-        )
-    );
+    assert!(matches!(
+        result,
+        Err(XebError::ObservedShotsMismatch {
+            expected: 100,
+            actual: 50
+        })
+    ));
 }
 
 #[test]
 fn execution_detects_circuit_count_mismatch() {
-    let config =
-        XebConfig::new(1, 2, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 2, 100, DEFAULT_SEED).expect("configuration must be valid");
 
-    let execution = XebExecution {
-        circuits: vec![],
-    };
+    let execution = XebExecution { circuits: vec![] };
 
-    let result =
-        execution.validate(&config);
+    let result = execution.validate(&config);
 
-    assert!(
-        matches!(
-            result,
-            Err(XebError::CircuitCountMismatch {
-                expected: 2,
-                actual: 0
-            })
-        )
-    );
+    assert!(matches!(
+        result,
+        Err(XebError::CircuitCountMismatch {
+            expected: 2,
+            actual: 0
+        })
+    ));
 }
 
 // =============================================================================
@@ -1213,10 +1042,7 @@ fn circuit_seed_derivation_is_deterministic() {
 
     for (index, expected_seed) in expected.iter().copied().enumerate() {
         assert_eq!(
-            derive_circuit_seed(
-                DEFAULT_SEED,
-                index as u64
-            ),
+            derive_circuit_seed(DEFAULT_SEED, index as u64),
             expected_seed,
             "circuit seed derivation changed for circuit index {index}"
         );
@@ -1225,33 +1051,24 @@ fn circuit_seed_derivation_is_deterministic() {
 
 #[test]
 fn circuit_seed_changes_with_circuit_index() {
-    let first =
-        derive_circuit_seed(DEFAULT_SEED, 0);
+    let first = derive_circuit_seed(DEFAULT_SEED, 0);
 
-    let second =
-        derive_circuit_seed(DEFAULT_SEED, 1);
+    let second = derive_circuit_seed(DEFAULT_SEED, 1);
 
     assert_ne!(
-        first,
-        second,
+        first, second,
         "independent circuit streams must not reuse the same seed"
     );
 }
 
 #[test]
 fn circuit_seed_changes_with_experiment_seed() {
-    let first =
-        derive_circuit_seed(DEFAULT_SEED, 0);
+    let first = derive_circuit_seed(DEFAULT_SEED, 0);
 
-    let second =
-        derive_circuit_seed(
-            DEFAULT_SEED.wrapping_add(1),
-            0,
-        );
+    let second = derive_circuit_seed(DEFAULT_SEED.wrapping_add(1), 0);
 
     assert_ne!(
-        first,
-        second,
+        first, second,
         "different experiment seeds must create independent circuit streams"
     );
 }
@@ -1272,95 +1089,44 @@ fn full_protocol_run_produces_expected_result() {
     // Therefore every circuit has:
     // mean ideal probability = 1
     // Linear XEB = 1.
-    let config =
-        XebConfig::new(1, 2, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 2, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "deterministic-test-reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("deterministic-test-reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("full XEB protocol must succeed");
+    let result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("full XEB protocol must succeed");
 
-    assert_eq!(
-        result.schema_version,
-        XEB_RESULT_SCHEMA_VERSION
-    );
+    assert_eq!(result.schema_version, XEB_RESULT_SCHEMA_VERSION);
 
-    assert_eq!(
-        result.benchmark_id,
-        XEB_BENCHMARK_ID
-    );
+    assert_eq!(result.benchmark_id, XEB_BENCHMARK_ID);
 
-    assert_eq!(
-        result.protocol_version,
-        XEB_PROTOCOL_VERSION
-    );
+    assert_eq!(result.protocol_version, XEB_PROTOCOL_VERSION);
 
     assert_eq!(result.num_qubits, 1);
     assert_eq!(result.circuits, 2);
     assert_eq!(result.total_shots, 200);
     assert_eq!(result.seed, DEFAULT_SEED);
 
-    assert_close(
-        result.linear_xeb_mean,
-        1.0,
-        EPSILON,
-    );
+    assert_close(result.linear_xeb_mean, 1.0, EPSILON);
 
-    assert_close(
-        result.linear_xeb_min,
-        1.0,
-        EPSILON,
-    );
+    assert_close(result.linear_xeb_min, 1.0, EPSILON);
 
-    assert_close(
-        result.linear_xeb_max,
-        1.0,
-        EPSILON,
-    );
+    assert_close(result.linear_xeb_max, 1.0, EPSILON);
 
-    assert_close(
-        result.linear_xeb_standard_error,
-        0.0,
-        EPSILON,
-    );
+    assert_close(result.linear_xeb_standard_error, 0.0, EPSILON);
 
-    assert_close(
-        result.linear_xeb_confidence_interval.lower,
-        1.0,
-        EPSILON,
-    );
+    assert_close(result.linear_xeb_confidence_interval.lower, 1.0, EPSILON);
 
-    assert_close(
-        result.linear_xeb_confidence_interval.upper,
-        1.0,
-        EPSILON,
-    );
+    assert_close(result.linear_xeb_confidence_interval.upper, 1.0, EPSILON);
 
-    assert_eq!(
-        result.circuit_results.len(),
-        2
-    );
+    assert_eq!(result.circuit_results.len(), 2);
 
     assert!(
         result.statistically_descriptive,
@@ -1375,55 +1141,36 @@ fn full_protocol_run_produces_expected_result() {
 
 #[test]
 fn full_protocol_is_reproducible() {
-    let config =
-        XebConfig::new(1, 3, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 3, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "deterministic-reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("deterministic-reference", "1.0.0");
 
-    let mut generator_a =
-        deterministic_one_qubit_generator();
+    let mut generator_a = deterministic_one_qubit_generator();
 
-    let mut executor_a =
-        deterministic_one_qubit_executor();
+    let mut executor_a = deterministic_one_qubit_executor();
 
-    let result_a =
-        XebProtocol::new()
-            .run(
-                &config,
-                model.clone(),
-                &ideal,
-                &mut generator_a,
-                &mut executor_a,
-            )
-            .expect("first deterministic run must succeed");
+    let result_a = XebProtocol::new()
+        .run(
+            &config,
+            model.clone(),
+            &ideal,
+            &mut generator_a,
+            &mut executor_a,
+        )
+        .expect("first deterministic run must succeed");
 
-    let mut generator_b =
-        deterministic_one_qubit_generator();
+    let mut generator_b = deterministic_one_qubit_generator();
 
-    let mut executor_b =
-        deterministic_one_qubit_executor();
+    let mut executor_b = deterministic_one_qubit_executor();
 
-    let result_b =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator_b,
-                &mut executor_b,
-            )
-            .expect("second deterministic run must succeed");
+    let result_b = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator_b, &mut executor_b)
+        .expect("second deterministic run must succeed");
 
     assert_eq!(
-        result_a,
-        result_b,
+        result_a, result_b,
         "same configuration, seed, generator and observations must produce \
          byte-for-byte-equivalent Rust result structures"
     );
@@ -1431,31 +1178,16 @@ fn full_protocol_is_reproducible() {
 
 #[test]
 fn protocol_rejects_generator_width_mismatch() {
-    let config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(0.5, 0.5);
 
-    let model =
-        XebIdealModel::exact(
-            "reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("reference", "1.0.0");
 
     let mut generator = WrongWidthGenerator;
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            );
+    let result = XebProtocol::new().run(&config, model, &ideal, &mut generator, &mut executor);
 
     assert!(
         matches!(
@@ -1471,78 +1203,40 @@ fn protocol_rejects_generator_width_mismatch() {
 
 #[test]
 fn protocol_rejects_invalid_executor_observation() {
-    let config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(0.5, 0.5);
 
-    let model =
-        XebIdealModel::exact(
-            "reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        InvalidBitstringExecutor;
+    let mut executor = InvalidBitstringExecutor;
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            );
+    let result = XebProtocol::new().run(&config, model, &ideal, &mut generator, &mut executor);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::InvalidBitstring { .. })
-        ),
+        matches!(result, Err(XebError::InvalidBitstring { .. })),
         "protocol must validate backend observations before statistical analysis"
     );
 }
 
 #[test]
 fn protocol_propagates_executor_failure() {
-    let config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(0.5, 0.5);
 
-    let model =
-        XebIdealModel::exact(
-            "reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        FailingExecutor;
+    let mut executor = FailingExecutor;
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            );
+    let result = XebProtocol::new().run(&config, model, &ideal, &mut generator, &mut executor);
 
     assert!(
-        matches!(
-            result,
-            Err(XebError::Execution(_))
-        ),
+        matches!(result, Err(XebError::Execution(_))),
         "backend execution failures must cross the protocol boundary unchanged"
     );
 }
@@ -1553,124 +1247,71 @@ fn protocol_propagates_executor_failure() {
 
 #[test]
 fn result_rejects_wrong_schema_version() {
-    let config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let mut result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let mut result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
-    result.schema_version =
-        XEB_RESULT_SCHEMA_VERSION + 1;
+    result.schema_version = XEB_RESULT_SCHEMA_VERSION + 1;
 
     let validation = result.validate();
 
     assert!(
-        matches!(
-            validation,
-            Err(XebError::UnsupportedIdealModel { .. })
-        ),
+        matches!(validation, Err(XebError::UnsupportedIdealModel { .. })),
         "unsupported result schemas must be rejected"
     );
 }
 
 #[test]
 fn result_rejects_wrong_benchmark_identifier() {
-    let config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let mut result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let mut result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
-    result.benchmark_id =
-        "not_xeb".to_string();
+    result.benchmark_id = "not_xeb".to_string();
 
     let validation = result.validate();
 
     assert!(
-        matches!(
-            validation,
-            Err(XebError::UnsupportedIdealModel { .. })
-        ),
+        matches!(validation, Err(XebError::UnsupportedIdealModel { .. })),
         "a result must never be accepted under another benchmark identifier"
     );
 }
 
 #[test]
 fn result_rejects_circuit_result_count_mismatch() {
-    let config =
-        XebConfig::new(1, 2, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 2, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let mut result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let mut result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
     result.circuit_results.pop();
 
@@ -1690,37 +1331,21 @@ fn result_rejects_circuit_result_count_mismatch() {
 
 #[test]
 fn result_circuit_xeb_values_are_in_protocol_order() {
-    let config =
-        XebConfig::new(1, 2, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 2, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
-    let values =
-        result.circuit_xeb_values();
+    let values = result.circuit_xeb_values();
 
     assert_eq!(values.len(), 2);
 
@@ -1735,38 +1360,21 @@ fn result_circuit_xeb_values_are_in_protocol_order() {
 
 #[test]
 fn result_round_trips_through_json() {
-    let config =
-        XebConfig::new(1, 2, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 2, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "json-test-reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("json-test-reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
-    let encoded =
-        serde_json::to_string(&result)
-            .expect("XEB result must serialize as JSON");
+    let encoded = serde_json::to_string(&result).expect("XEB result must serialize as JSON");
 
     assert!(
         encoded.contains("\"benchmark_id\":\"xeb\""),
@@ -1779,31 +1387,22 @@ fn result_round_trips_through_json() {
     );
 
     let decoded: XebResult =
-        serde_json::from_str(&encoded)
-            .expect("serialized XEB result must deserialize");
+        serde_json::from_str(&encoded).expect("serialized XEB result must deserialize");
 
     assert_eq!(
-        result,
-        decoded,
+        result, decoded,
         "XEB result JSON serialization must be lossless"
     );
 }
 
 #[test]
 fn ideal_model_serialization_preserves_kind() {
-    let model =
-        XebIdealModel::exact(
-            "serialization-reference",
-            "3.0.0",
-        );
+    let model = XebIdealModel::exact("serialization-reference", "3.0.0");
 
-    let encoded =
-        serde_json::to_string(&model)
-            .expect("ideal model must serialize");
+    let encoded = serde_json::to_string(&model).expect("ideal model must serialize");
 
     let decoded: XebIdealModel =
-        serde_json::from_str(&encoded)
-            .expect("ideal model must deserialize");
+        serde_json::from_str(&encoded).expect("ideal model must deserialize");
 
     assert_eq!(model, decoded);
     assert_eq!(decoded.kind, IdealModelKind::Exact);
@@ -1817,15 +1416,9 @@ fn ideal_model_serialization_preserves_kind() {
 fn two_qubit_uniform_fixture_has_expected_entropy() {
     let ideal = ideal_distribution_2q();
 
-    let entropy =
-        ideal_entropy(&ideal)
-            .expect("two-qubit uniform entropy must succeed");
+    let entropy = ideal_entropy(&ideal).expect("two-qubit uniform entropy must succeed");
 
-    assert_close(
-        entropy,
-        2.0 * std::f64::consts::LN_2,
-        EPSILON,
-    );
+    assert_close(entropy, 2.0 * std::f64::consts::LN_2, EPSILON);
 }
 
 #[test]
@@ -1840,12 +1433,7 @@ fn two_qubit_uniform_fixture_has_zero_linear_xeb() {
     ];
 
     let score =
-        linear_xeb_from_counts(
-            2,
-            &samples,
-            &ideal,
-        )
-        .expect("two-qubit uniform XEB must succeed");
+        linear_xeb_from_counts(2, &samples, &ideal).expect("two-qubit uniform XEB must succeed");
 
     assert_close(score, 0.0, EPSILON);
 }
@@ -1856,39 +1444,21 @@ fn two_qubit_uniform_fixture_has_zero_linear_xeb() {
 
 #[test]
 fn protocol_confidence_interval_is_finite() {
-    let config =
-        XebConfig::new(1, 4, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 4, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(0.75, 0.25);
 
-    let model =
-        XebIdealModel::exact(
-            "statistics-reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("statistics-reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
-    assert_finite(
-        result.linear_xeb_mean,
-        "linear_xeb_mean",
-    );
+    assert_finite(result.linear_xeb_mean, "linear_xeb_mean");
 
     assert_finite(
         result.linear_xeb_standard_error,
@@ -1906,47 +1476,27 @@ fn protocol_confidence_interval_is_finite() {
     );
 
     assert!(
-        result.linear_xeb_confidence_interval.lower
-            <= result.linear_xeb_confidence_interval.upper
+        result.linear_xeb_confidence_interval.lower <= result.linear_xeb_confidence_interval.upper
     );
 }
 
 #[test]
 fn identical_circuit_scores_have_zero_standard_error() {
-    let config =
-        XebConfig::new(1, 8, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 8, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "zero-error-reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("zero-error-reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
-    assert_close(
-        result.linear_xeb_standard_error,
-        0.0,
-        EPSILON,
-    );
+    assert_close(result.linear_xeb_standard_error, 0.0, EPSILON);
 }
 
 // =============================================================================
@@ -1955,47 +1505,30 @@ fn identical_circuit_scores_have_zero_standard_error() {
 
 #[test]
 fn confidence_interval_contains_mean_for_zero_variance_case() {
-    let config =
-        XebConfig::new(1, 5, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 5, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "confidence-reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("confidence-reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
-    assert!(
-        result.linear_xeb_confidence_interval.lower
-            <= result.linear_xeb_mean
-    );
+    assert!(result.linear_xeb_confidence_interval.lower <= result.linear_xeb_mean);
 
-    assert!(
-        result.linear_xeb_mean
-            <= result.linear_xeb_confidence_interval.upper
-    );
+    assert!(result.linear_xeb_mean <= result.linear_xeb_confidence_interval.upper);
 }
 
 #[test]
+#[allow(
+    clippy::assertions_on_constants,
+    reason = "checks configuration constants when the tests run"
+)]
 fn distribution_tolerance_constant_is_small_enough_for_scientific_results() {
     assert!(
         DISTRIBUTION_TOLERANCE > 0.0,
@@ -2083,34 +1616,19 @@ fn execution_total_shots_matches_circuit_totals() {
 
 #[test]
 fn xeb_result_remains_statistically_descriptive() {
-    let config =
-        XebConfig::new(1, 1, 100, DEFAULT_SEED)
-            .expect("configuration must be valid");
+    let config = XebConfig::new(1, 1, 100, DEFAULT_SEED).expect("configuration must be valid");
 
     let ideal = ideal_distribution_1q(1.0, 0.0);
 
-    let model =
-        XebIdealModel::exact(
-            "scientific-boundary-reference",
-            "1.0.0",
-        );
+    let model = XebIdealModel::exact("scientific-boundary-reference", "1.0.0");
 
-    let mut generator =
-        deterministic_one_qubit_generator();
+    let mut generator = deterministic_one_qubit_generator();
 
-    let mut executor =
-        deterministic_one_qubit_executor();
+    let mut executor = deterministic_one_qubit_executor();
 
-    let result =
-        XebProtocol::new()
-            .run(
-                &config,
-                model,
-                &ideal,
-                &mut generator,
-                &mut executor,
-            )
-            .expect("protocol must succeed");
+    let result = XebProtocol::new()
+        .run(&config, model, &ideal, &mut generator, &mut executor)
+        .expect("protocol must succeed");
 
     assert!(
         result.statistically_descriptive,

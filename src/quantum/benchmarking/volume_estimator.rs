@@ -214,14 +214,11 @@ pub const MIN_CONFIDENCE_LEVEL: f64 = 0.5;
 /// Maximum exponent that can be represented by a `usize` shift.
 const MAX_USIZE_EXPONENT: usize = usize::BITS as usize - 1;
 
-/// Numerical tolerance used when validating floating-point values that should
-/// lie in [0, 1].
-const UNIT_INTERVAL_EPSILON: f64 = 1.0e-15;
-
+// /// Numerical tolerance used when validating floating-point values that should
+// /// lie in [0, 1].
 // ============================================================================
 // Errors
 // ============================================================================
-
 /// Errors produced by the Quantum Volume estimator.
 ///
 /// This error type is intentionally local to this mathematical module.
@@ -486,7 +483,7 @@ impl QuantumVolumeConfig {
     ///
     /// # Errors
     ///
-    /// Returns a [`QuantumVolumeError`] in these cases: number of qubits is zero; circuit depth is zero; heavy-output threshold is invalid; confidence level is invalid; or when `validate_unit_interval` fails.
+    /// Returns a [`QuantumVolumeError`] in these cases: number of qubits is zero; circuit depth is zero; heavy-output threshold is invalid; confidence level is invalid.
     pub fn validate(&self) -> Result<Self, QuantumVolumeError> {
         if self.num_qubits == 0 {
             return Err(QuantumVolumeError::InvalidQubitCount);
@@ -496,9 +493,13 @@ impl QuantumVolumeConfig {
             return Err(QuantumVolumeError::InvalidGateDepth);
         }
 
-        validate_unit_interval(self.heavy_output_threshold, |value| {
-            QuantumVolumeError::InvalidThreshold { value }
-        })?;
+        // A configured threshold is an exact input, so it gets no rounding
+        // tolerance: it must lie in [0, 1].
+        if !(0.0..=1.0).contains(&self.heavy_output_threshold) {
+            return Err(QuantumVolumeError::InvalidThreshold {
+                value: self.heavy_output_threshold,
+            });
+        }
 
         if !self.confidence_level.is_finite()
             || self.confidence_level < MIN_CONFIDENCE_LEVEL
@@ -1093,20 +1094,6 @@ impl QuantumVolumeEstimator {
 fn validate_probability(probability: f64) -> Result<(), QuantumVolumeError> {
     if !probability.is_finite() || !(MIN_PROBABILITY..=MAX_PROBABILITY).contains(&probability) {
         return Err(QuantumVolumeError::InvalidProbability { value: probability });
-    }
-
-    Ok(())
-}
-
-/// Validate a unit-interval value and map it into a caller-specific error.
-fn validate_unit_interval<F>(value: f64, error: F) -> Result<(), QuantumVolumeError>
-where
-    F: FnOnce(f64) -> QuantumVolumeError,
-{
-    if !value.is_finite()
-        || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value)
-    {
-        return Err(error(value));
     }
 
     Ok(())
