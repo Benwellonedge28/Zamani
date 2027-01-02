@@ -1,7 +1,7 @@
 //! Zamani Quantum Frontend — security-boundary integration tests.
 //!
 //! This module verifies the security properties of the complete public
-//! quantum-frontend boundary without depending on OpenQASM implementation
+//! quantum-frontend boundary without depending on `OpenQASM` implementation
 //! internals.
 //!
 //! # Security boundary
@@ -79,7 +79,7 @@
 //! formats::openqasm::validation
 //! ```
 //!
-//! This is important because OpenQASM is an independently removable frontend
+//! This is important because `OpenQASM` is an independently removable frontend
 //! format. Security guarantees must belong to the frontend contract rather
 //! than to accidental implementation details.
 //!
@@ -145,7 +145,7 @@
 //!       OpenQasmImporter
 //! ```
 //!
-//! It must not require a modification to the OpenQASM lexer/parser/AST merely
+//! It must not require a modification to the `OpenQASM` lexer/parser/AST merely
 //! because this security suite exists.
 //!
 //! # Production completion criterion
@@ -168,23 +168,11 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 use std::thread;
 
-use crate::quantum::frontend::core::errors::{
-    FrontendError,
-    FrontendErrorKind,
-};
+use crate::quantum::frontend::core::errors::{FrontendError, FrontendErrorKind};
 use crate::quantum::frontend::core::limits::FrontendLimits;
 use crate::quantum::frontend::core::source::SourceMap;
-use crate::quantum::frontend::importer::{
-    FormatImporter,
-    ImportConfig,
-    ImportInput,
-    ImportOutput,
-};
-use crate::quantum::frontend::{
-    OpenQasmImporter,
-    OPENQASM_3_1,
-};
-
+use crate::quantum::frontend::importer::{FormatImporter, ImportConfig, ImportInput, ImportOutput};
+use crate::quantum::frontend::OpenQasmImporter;
 
 // =============================================================================
 // Test input construction
@@ -205,10 +193,7 @@ fn input(source: &str) -> ImportInput {
 /// This helper is intentionally small. Resource-limit testing belongs to
 /// `resource_exhaustion.rs`; this module only needs a bounded configuration so
 /// security cases remain cheap and deterministic.
-fn input_with_limits(
-    source: &str,
-    limits: FrontendLimits,
-) -> ImportInput {
+fn input_with_limits(source: &str, limits: FrontendLimits) -> ImportInput {
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
@@ -216,9 +201,7 @@ fn input_with_limits(
             Arc::<str>::from("security-test.qasm"),
             Arc::<str>::from(source),
         )
-        .expect(
-            "security-test source must fit the frontend SourceMap model",
-        );
+        .expect("security-test source must fit the frontend SourceMap model");
 
     ImportInput::new(
         source_id,
@@ -226,32 +209,24 @@ fn input_with_limits(
         source_map,
         ImportConfig::new(limits),
     )
-    .expect(
-        "security-test input must satisfy the generic ImportInput contract",
-    )
+    .expect("security-test input must satisfy the generic ImportInput contract")
 }
-
 
 // =============================================================================
 // Panic-free execution helpers
 // =============================================================================
 
-/// Runs one OpenQASM import while converting an unexpected panic into a test
+/// Runs one `OpenQASM` import while converting an unexpected panic into a test
 /// failure.
 ///
 /// The production security invariant is stronger than merely "most malformed
 /// programs return errors": untrusted input must not escape the frontend
 /// boundary by unwinding.
-fn import_without_panic(
-    source: &str,
-) -> Result<ImportOutput, FrontendError> {
-    import_without_panic_with_limits(
-        source,
-        FrontendLimits::strict(),
-    )
+fn import_without_panic(source: &str) -> Result<ImportOutput, FrontendError> {
+    import_without_panic_with_limits(source, FrontendLimits::strict())
 }
 
-/// Runs one OpenQASM import with explicit limits.
+/// Runs one `OpenQASM` import with explicit limits.
 fn import_without_panic_with_limits(
     source: &str,
     limits: FrontendLimits,
@@ -259,9 +234,7 @@ fn import_without_panic_with_limits(
     let importer = OpenQasmImporter::production();
     let request = input_with_limits(source, limits);
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(request)
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(request)));
 
     match result {
         Ok(result) => result,
@@ -270,7 +243,7 @@ fn import_without_panic_with_limits(
             panic!(
                 "OpenQASM frontend panicked on security input; \
                  panic payload type: {}",
-                panic_payload_type(&payload),
+                panic_payload_type(&*payload),
             );
         }
     }
@@ -280,9 +253,7 @@ fn import_without_panic_with_limits(
 ///
 /// The actual payload is intentionally not printed. Security tests should not
 /// accidentally emit arbitrary attacker-controlled strings into CI logs.
-fn panic_payload_type(
-    payload: &(dyn std::any::Any + Send),
-) -> &'static str {
+fn panic_payload_type(payload: &(dyn std::any::Any + Send)) -> &'static str {
     if payload.is::<&'static str>() {
         "&'static str"
     } else if payload.is::<String>() {
@@ -291,7 +262,6 @@ fn panic_payload_type(
         "unknown"
     }
 }
-
 
 // =============================================================================
 // Stable result classification
@@ -308,9 +278,7 @@ struct ErrorClassification {
 }
 
 /// Extracts the stable classification from a frontend error.
-fn classify_error(
-    error: &FrontendError,
-) -> ErrorClassification {
+fn classify_error(error: &FrontendError) -> ErrorClassification {
     ErrorClassification {
         kind: error.kind(),
         code: error.code().as_str(),
@@ -319,18 +287,12 @@ fn classify_error(
 
 /// Runs the same security input twice and requires identical structured
 /// failure classification.
-fn assert_deterministic_rejection(
-    source: &str,
-) {
+fn assert_deterministic_rejection(source: &str) {
     let first = import_without_panic(source);
     let second = import_without_panic(source);
 
-    let first = first.expect_err(
-        "security input must not be accepted",
-    );
-    let second = second.expect_err(
-        "security input must not be accepted on the second run",
-    );
+    let first = first.expect_err("security input must not be accepted");
+    let second = second.expect_err("security input must not be accepted on the second run");
 
     assert_eq!(
         classify_error(&first),
@@ -338,7 +300,6 @@ fn assert_deterministic_rejection(
         "security failure classification must be deterministic",
     );
 }
-
 
 // =============================================================================
 // Public contract / type safety
@@ -364,7 +325,6 @@ fn production_importer_is_send_and_sync() {
     assert_sync::<OpenQasmImporter>();
 }
 
-
 // =============================================================================
 // Source/source-map security boundary
 // =============================================================================
@@ -376,9 +336,7 @@ fn source_map_mismatch_is_rejected_before_parsing() {
     let source_id = source_map
         .add(
             Arc::<str>::from("registered.qasm"),
-            Arc::<str>::from(
-                "OPENQASM 3.1;\nqubit[1] q;",
-            ),
+            Arc::<str>::from("OPENQASM 3.1;\nqubit[1] q;"),
         )
         .expect("test source must fit SourceMap");
 
@@ -389,9 +347,7 @@ fn source_map_mismatch_is_rejected_before_parsing() {
         ImportConfig::new(FrontendLimits::strict()),
     );
 
-    let error = result.expect_err(
-        "mismatched source bytes and source-map text must be rejected",
-    );
+    let error = result.expect_err("mismatched source bytes and source-map text must be rejected");
 
     assert_eq!(
         error.kind(),
@@ -405,17 +361,13 @@ fn unknown_source_id_is_rejected_before_parsing() {
     let source_map = SourceMap::new();
 
     let result = ImportInput::new(
-        crate::quantum::frontend::core::source::SourceId::from_raw(
-            u32::MAX,
-        ),
+        crate::quantum::frontend::core::source::SourceId::from_raw(u32::MAX),
         b"OPENQASM 3.1;".to_vec(),
         source_map,
         ImportConfig::new(FrontendLimits::strict()),
     );
 
-    let error = result.expect_err(
-        "unknown source IDs must not cross the import boundary",
-    );
+    let error = result.expect_err("unknown source IDs must not cross the import boundary");
 
     assert_eq!(
         error.kind(),
@@ -426,19 +378,14 @@ fn unknown_source_id_is_rejected_before_parsing() {
 
 #[test]
 fn malicious_source_display_name_does_not_execute_or_resolve_paths() {
-    let malicious_name =
-        "../../../../../definitely-not-a-real-file.qasm";
+    let malicious_name = "../../../../../definitely-not-a-real-file.qasm";
 
-    let source =
-        "OPENQASM 3.1;\nqubit[1] q;\n";
+    let source = "OPENQASM 3.1;\nqubit[1] q;\n";
 
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
-        .add(
-            Arc::<str>::from(malicious_name),
-            Arc::<str>::from(source),
-        )
+        .add(Arc::<str>::from(malicious_name), Arc::<str>::from(source))
         .expect("test source must fit SourceMap");
 
     let request = ImportInput::new(
@@ -451,9 +398,7 @@ fn malicious_source_display_name_does_not_execute_or_resolve_paths() {
 
     let importer = OpenQasmImporter::production();
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(request)
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(request)));
 
     assert!(
         result.is_ok(),
@@ -461,17 +406,13 @@ fn malicious_source_display_name_does_not_execute_or_resolve_paths() {
     );
 }
 
-
 // =============================================================================
 // Dangerous source-language constructs
 // =============================================================================
 
 #[test]
 fn arbitrary_include_is_not_an_implicit_filesystem_permission() {
-    let source = concat!(
-        "OPENQASM 3.1;\n",
-        "include \"../../../../etc/passwd\";\n",
-    );
+    let source = concat!("OPENQASM 3.1;\n", "include \"../../../../etc/passwd\";\n",);
 
     let result = import_without_panic(source);
 
@@ -483,10 +424,7 @@ fn arbitrary_include_is_not_an_implicit_filesystem_permission() {
 
 #[test]
 fn absolute_include_is_not_an_implicit_filesystem_permission() {
-    let source = concat!(
-        "OPENQASM 3.1;\n",
-        "include \"/etc/passwd\";\n",
-    );
+    let source = concat!("OPENQASM 3.1;\n", "include \"/etc/passwd\";\n",);
 
     let result = import_without_panic(source);
 
@@ -555,10 +493,7 @@ fn calibration_like_input_does_not_execute_calibration_code() {
 
 #[test]
 fn pragma_like_input_is_not_execution_permission() {
-    let source = concat!(
-        "OPENQASM 3.1;\n",
-        "#pragma exec \"sh -c 'id'\"\n",
-    );
+    let source = concat!("OPENQASM 3.1;\n", "#pragma exec \"sh -c 'id'\"\n",);
 
     let result = import_without_panic(source);
 
@@ -596,17 +531,13 @@ fn annotation_like_input_is_data_not_execution_permission() {
     }
 }
 
-
 // =============================================================================
 // No command execution through source data
 // =============================================================================
 
 #[test]
 fn command_in_identifier_is_treated_as_source_data() {
-    let source = concat!(
-        "OPENQASM 3.1;\n",
-        "qubit[1] `sh -c 'id'`;\n",
-    );
+    let source = concat!("OPENQASM 3.1;\n", "qubit[1] `sh -c 'id'`;\n",);
 
     let result = import_without_panic(source);
 
@@ -639,7 +570,6 @@ fn shell_metacharacters_do_not_cross_the_frontend_boundary() {
         );
     }
 }
-
 
 // =============================================================================
 // No implicit network permission
@@ -674,7 +604,6 @@ fn network_command_in_source_is_not_executed() {
         "network-like source references must not trigger network access",
     );
 }
-
 
 // =============================================================================
 // No hardware/QPU execution
@@ -720,7 +649,6 @@ fn backend_name_in_source_does_not_select_hardware() {
     }
 }
 
-
 // =============================================================================
 // Panic resistance against security-oriented adversarial input
 // =============================================================================
@@ -751,26 +679,16 @@ fn deeply_nested_delimiters_do_not_panic() {
 
 #[test]
 fn unterminated_string_does_not_panic() {
-    let source = concat!(
-        "OPENQASM 3.1;\n",
-        "include \"../../../../etc/passwd\n",
-    );
+    let source = concat!("OPENQASM 3.1;\n", "include \"../../../../etc/passwd\n",);
 
     let result = import_without_panic(source);
 
-    assert!(
-        result.is_err(),
-        "unterminated strings must be rejected",
-    );
+    assert!(result.is_err(), "unterminated strings must be rejected");
 }
 
 #[test]
 fn unterminated_comment_does_not_panic() {
-    let source = concat!(
-        "OPENQASM 3.1;\n",
-        "/*",
-        "A".repeat(4_096).as_str(),
-    );
+    let source = format!("OPENQASM 3.1;\n/*{}", "A".repeat(4_096));
 
     let result = import_without_panic(&source);
 
@@ -801,9 +719,7 @@ fn malformed_numeric_payload_does_not_panic() {
 fn huge_identifier_payload_is_rejected_without_panic() {
     let identifier = "a".repeat(32_768);
 
-    let source = format!(
-        "OPENQASM 3.1;\nqubit[1] {identifier};\n"
-    );
+    let source = format!("OPENQASM 3.1;\nqubit[1] {identifier};\n");
 
     let result = import_without_panic(&source);
 
@@ -852,48 +768,35 @@ fn malformed_security_corpus_is_panic_free() {
     }
 }
 
-
 // =============================================================================
 // Determinism of security failures
 // =============================================================================
 
 #[test]
 fn arbitrary_include_failure_is_deterministic() {
-    assert_deterministic_rejection(
-        concat!(
-            "OPENQASM 3.1;\n",
-            "include \"../../../../etc/passwd\";\n",
-        ),
-    );
+    assert_deterministic_rejection(concat!(
+        "OPENQASM 3.1;\n",
+        "include \"../../../../etc/passwd\";\n",
+    ));
 }
 
 #[test]
 fn nonexistent_include_failure_is_deterministic() {
-    assert_deterministic_rejection(
-        concat!(
-            "OPENQASM 3.1;\n",
-            "include \"__zamani_security_nonexistent__.inc\";\n",
-        ),
-    );
+    assert_deterministic_rejection(concat!(
+        "OPENQASM 3.1;\n",
+        "include \"__zamani_security_nonexistent__.inc\";\n",
+    ));
 }
 
 #[test]
 fn malformed_execution_payload_failure_is_deterministic() {
-    assert_deterministic_rejection(
-        concat!(
-            "OPENQASM 3.1;\n",
-            "extern \"sh -c 'id'\";\n",
-        ),
-    );
+    assert_deterministic_rejection(concat!("OPENQASM 3.1;\n", "extern \"sh -c 'id'\";\n",));
 }
 
 #[test]
 fn malformed_syntax_failure_is_deterministic() {
-    assert_deterministic_rejection(
-        "OPENQASM 3.1;\nqubit[;",
-    );
+    assert_deterministic_rejection("OPENQASM 3.1;\nqubit[;");
 }
-
 
 // =============================================================================
 // Successful-input determinism
@@ -909,11 +812,10 @@ fn benign_import_is_deterministic() {
         "cx q[0], q[1];\n",
     );
 
-    let first = import_without_panic(source)
-        .expect("benign OpenQASM must import successfully");
+    let first = import_without_panic(source).expect("benign OpenQASM must import successfully");
 
-    let second = import_without_panic(source)
-        .expect("same benign OpenQASM must import successfully");
+    let second =
+        import_without_panic(source).expect("same benign OpenQASM must import successfully");
 
     assert_eq!(
         first.circuit(),
@@ -934,7 +836,6 @@ fn benign_import_is_deterministic() {
     );
 }
 
-
 // =============================================================================
 // Importer reuse / reentrancy
 // =============================================================================
@@ -944,24 +845,20 @@ fn one_importer_can_process_independent_requests_without_state_leakage() {
     let importer = OpenQasmImporter::production();
 
     let first = importer
-        .import(input(
-            concat!(
-                "OPENQASM 3.1;\n",
-                "qubit[1] a;\n",
-                "x a[0];\n",
-            ),
-        ))
+        .import(input(concat!(
+            "OPENQASM 3.1;\n",
+            "qubit[1] a;\n",
+            "x a[0];\n",
+        )))
         .expect("first import must succeed");
 
     let second = importer
-        .import(input(
-            concat!(
-                "OPENQASM 3.1;\n",
-                "qubit[2] b;\n",
-                "h b[0];\n",
-                "cx b[0], b[1];\n",
-            ),
-        ))
+        .import(input(concat!(
+            "OPENQASM 3.1;\n",
+            "qubit[2] b;\n",
+            "h b[0];\n",
+            "cx b[0], b[1];\n",
+        )))
         .expect("second import must succeed");
 
     assert_ne!(
@@ -975,32 +872,24 @@ fn one_importer_can_process_independent_requests_without_state_leakage() {
 fn failed_import_does_not_poison_subsequent_imports() {
     let importer = OpenQasmImporter::production();
 
-    let failed = importer.import(input(
-        concat!(
-            "OPENQASM 3.1;\n",
-            "include \"../../../../etc/passwd\";\n",
-        ),
-    ));
+    let failed = importer.import(input(concat!(
+        "OPENQASM 3.1;\n",
+        "include \"../../../../etc/passwd\";\n",
+    )));
 
-    assert!(
-        failed.is_err(),
-        "security payload must be rejected",
-    );
+    assert!(failed.is_err(), "security payload must be rejected");
 
-    let successful = importer.import(input(
-        concat!(
-            "OPENQASM 3.1;\n",
-            "qubit[1] q;\n",
-            "x q[0];\n",
-        ),
-    ));
+    let successful = importer.import(input(concat!(
+        "OPENQASM 3.1;\n",
+        "qubit[1] q;\n",
+        "x q[0];\n",
+    )));
 
     assert!(
         successful.is_ok(),
         "a failed request must not poison a reusable importer",
     );
 }
-
 
 // =============================================================================
 // Concurrent independent requests
@@ -1011,11 +900,7 @@ fn concurrent_imports_are_independent_and_panic_free() {
     let importer = Arc::new(OpenQasmImporter::production());
 
     let sources = [
-        concat!(
-            "OPENQASM 3.1;\n",
-            "qubit[1] q;\n",
-            "x q[0];\n",
-        ),
+        concat!("OPENQASM 3.1;\n", "qubit[1] q;\n", "x q[0];\n",),
         concat!(
             "OPENQASM 3.1;\n",
             "qubit[2] q;\n",
@@ -1027,11 +912,7 @@ fn concurrent_imports_are_independent_and_panic_free() {
             "qubit[1] q;\n",
             "include \"../../../../etc/passwd\";\n",
         ),
-        concat!(
-            "OPENQASM 3.1;\n",
-            "qubit[1] q;\n",
-            "rx(,) q[0];\n",
-        ),
+        concat!("OPENQASM 3.1;\n", "qubit[1] q;\n", "rx(,) q[0];\n",),
     ];
 
     let handles = sources
@@ -1040,9 +921,7 @@ fn concurrent_imports_are_independent_and_panic_free() {
             let importer = Arc::clone(&importer);
 
             thread::spawn(move || {
-                let result = catch_unwind(AssertUnwindSafe(|| {
-                    importer.import(input(source))
-                }));
+                let result = catch_unwind(AssertUnwindSafe(|| importer.import(input(source))));
 
                 match result {
                     Ok(result) => result,
@@ -1051,7 +930,7 @@ fn concurrent_imports_are_independent_and_panic_free() {
                         panic!(
                             "concurrent OpenQASM import panicked; \
                              payload type: {}",
-                            panic_payload_type(&payload),
+                            panic_payload_type(&*payload),
                         );
                     }
                 }
@@ -1072,7 +951,6 @@ fn concurrent_imports_are_independent_and_panic_free() {
         }
     }
 }
-
 
 // =============================================================================
 // No silent semantic loss at the security boundary
@@ -1126,20 +1004,15 @@ fn invalid_measurement_does_not_become_successful_import() {
     );
 }
 
-
 // =============================================================================
 // Diagnostic/error boundary
 // =============================================================================
 
 #[test]
 fn malformed_security_input_uses_structured_frontend_error() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[;",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[;");
 
-    let error = result.expect_err(
-        "malformed input must produce a structured error",
-    );
+    let error = result.expect_err("malformed input must produce a structured error");
 
     assert!(
         !error.code().as_str().is_empty(),
@@ -1154,13 +1027,9 @@ fn malformed_security_input_uses_structured_frontend_error() {
 
 #[test]
 fn security_failure_kind_is_not_derived_from_message_text() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\ninclude \"../../../../etc/passwd\";",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\ninclude \"../../../../etc/passwd\";");
 
-    let error = result.expect_err(
-        "arbitrary include must be rejected",
-    );
+    let error = result.expect_err("arbitrary include must be rejected");
 
     let kind = error.kind();
 
@@ -1182,7 +1051,6 @@ fn security_failure_kind_is_not_derived_from_message_text() {
      */
 }
 
-
 // =============================================================================
 // Strict resource boundary smoke tests
 // =============================================================================
@@ -1201,17 +1069,14 @@ fn strict_source_limit_rejects_before_frontend_parsing() {
         "test precondition: source must be within the chosen source limit",
     );
 
-    let oversized = format!(
-        "{source}{}",
-        "x".repeat(32),
-    );
+    let oversized = format!("{source}{}", "x".repeat(32));
 
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
         .add(
             Arc::<str>::from("oversized.qasm"),
-            Arc::<str>::from(&oversized),
+            Arc::<str>::from(oversized.as_str()),
         )
         .expect("test source must fit SourceMap");
 
@@ -1222,9 +1087,7 @@ fn strict_source_limit_rejects_before_frontend_parsing() {
         ImportConfig::new(limits),
     );
 
-    let error = result.expect_err(
-        "oversized source must be rejected before parsing",
-    );
+    let error = result.expect_err("oversized source must be rejected before parsing");
 
     assert_eq!(
         error.kind(),
@@ -1232,7 +1095,6 @@ fn strict_source_limit_rejects_before_frontend_parsing() {
         "source-size exhaustion must use the structured limit-exceeded kind",
     );
 }
-
 
 // =============================================================================
 // Source text containing Unicode and adversarial byte patterns
@@ -1277,11 +1139,7 @@ fn control_characters_do_not_panic() {
 
 #[test]
 fn unusual_line_endings_do_not_cross_security_boundary() {
-    let source = concat!(
-        "OPENQASM 3.1;\r",
-        "qubit[1] q;\r",
-        "x q[0];\r",
-    );
+    let source = concat!("OPENQASM 3.1;\r", "qubit[1] q;\r", "x q[0];\r",);
 
     let result = import_without_panic(source);
 
@@ -1293,7 +1151,6 @@ fn unusual_line_endings_do_not_cross_security_boundary() {
     }
 }
 
-
 // =============================================================================
 // No state leakage between source identities
 // =============================================================================
@@ -1302,11 +1159,9 @@ fn unusual_line_endings_do_not_cross_security_boundary() {
 fn distinct_source_ids_do_not_share_import_state() {
     let importer = OpenQasmImporter::production();
 
-    let first_source =
-        "OPENQASM 3.1;\nqubit[1] first;\nx first[0];\n";
+    let first_source = "OPENQASM 3.1;\nqubit[1] first;\nx first[0];\n";
 
-    let second_source =
-        "OPENQASM 3.1;\nqubit[1] second;\nh second[0];\n";
+    let second_source = "OPENQASM 3.1;\nqubit[1] second;\nh second[0];\n";
 
     let first = importer
         .import(input(first_source))
@@ -1323,7 +1178,6 @@ fn distinct_source_ids_do_not_share_import_state() {
     );
 }
 
-
 // =============================================================================
 // Security corpus determinism
 // =============================================================================
@@ -1331,18 +1185,12 @@ fn distinct_source_ids_do_not_share_import_state() {
 #[test]
 fn security_corpus_has_stable_classification() {
     let corpus = [
-        concat!(
-            "OPENQASM 3.1;\n",
-            "include \"../../../../etc/passwd\";\n",
-        ),
+        concat!("OPENQASM 3.1;\n", "include \"../../../../etc/passwd\";\n",),
         concat!(
             "OPENQASM 3.1;\n",
             "include \"https://example.invalid/payload\";\n",
         ),
-        concat!(
-            "OPENQASM 3.1;\n",
-            "qubit[;\n",
-        ),
+        concat!("OPENQASM 3.1;\n", "qubit[;\n",),
         concat!(
             "OPENQASM 3.1;\n",
             "qubit[1] q;\n",
@@ -1354,7 +1202,6 @@ fn security_corpus_has_stable_classification() {
         assert_deterministic_rejection(source);
     }
 }
-
 
 // =============================================================================
 // Final invariant smoke test
@@ -1370,19 +1217,14 @@ fn production_frontend_security_boundary_smoke_test() {
     );
 
     let imported = import_without_panic(benign)
-        .expect(
-            "benign OpenQASM must cross the security boundary successfully",
-        );
+        .expect("benign OpenQASM must cross the security boundary successfully");
 
     assert!(
         imported.circuit().validate().is_ok(),
         "successful import must always expose valid canonical Quantum IR",
     );
 
-    let malicious = concat!(
-        "OPENQASM 3.1;\n",
-        "include \"../../../../etc/passwd\";\n",
-    );
+    let malicious = concat!("OPENQASM 3.1;\n", "include \"../../../../etc/passwd\";\n",);
 
     let rejected = import_without_panic(malicious);
 

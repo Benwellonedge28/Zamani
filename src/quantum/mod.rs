@@ -708,6 +708,10 @@ pub mod scheduling;
 /// Canonical Zamani Quantum Noise semantics.
 pub mod zqn;
 
+/// Cross-subsystem integration tests for the quantum frontend.
+#[cfg(test)]
+mod tests;
+
 // -----------------------------------------------------------------------------
 // Stable namespace prelude
 // -----------------------------------------------------------------------------
