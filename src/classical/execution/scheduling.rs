@@ -180,7 +180,7 @@ impl ResourceUse {
 
     /// Return the resource class.
     #[must_use]
-    pub fn resource_class(&self) -> &ResourceClass {
+    pub const fn resource_class(&self) -> &ResourceClass {
         &self.resource_class
     }
 
@@ -210,6 +210,10 @@ impl StepScheduleSpec {
     /// Duplicate resource classes are rejected rather than silently added.
     /// Resource aggregation belongs to the authoritative resource adapter,
     /// which must provide one already-aggregated quantity per class.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the arguments are invalid.
     pub fn new(
         step: StepId,
         duration: ScheduleTime,
@@ -237,7 +241,7 @@ impl StepScheduleSpec {
 
     /// Return the plan step described by this specification.
     #[must_use]
-    pub fn step(&self) -> &StepId {
+    pub const fn step(&self) -> &StepId {
         &self.step
     }
 
@@ -249,7 +253,7 @@ impl StepScheduleSpec {
 
     /// Return the per-step resource usage, ordered by resource class.
     #[must_use]
-    pub fn resource_usage(&self) -> &BTreeMap<ResourceClass, u128> {
+    pub const fn resource_usage(&self) -> &BTreeMap<ResourceClass, u128> {
         &self.resource_usage
     }
 }
@@ -277,7 +281,7 @@ impl ResourceCapacity {
 
     /// Return the resource class.
     #[must_use]
-    pub fn resource_class(&self) -> &ResourceClass {
+    pub const fn resource_class(&self) -> &ResourceClass {
         &self.resource_class
     }
 
@@ -300,7 +304,7 @@ pub struct ScheduledStep {
 impl ScheduledStep {
     /// Return the plan-local step identifier.
     #[must_use]
-    pub fn step(&self) -> &StepId {
+    pub const fn step(&self) -> &StepId {
         &self.step
     }
 
@@ -324,7 +328,7 @@ impl ScheduledStep {
 
     /// Return this step's resource usage.
     #[must_use]
-    pub fn resource_usage(&self) -> &BTreeMap<ResourceClass, u128> {
+    pub const fn resource_usage(&self) -> &BTreeMap<ResourceClass, u128> {
         &self.resource_usage
     }
 }
@@ -351,7 +355,7 @@ impl Schedule {
 
     /// Return all scheduled entries keyed by step identifier.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<StepId, ScheduledStep> {
+    pub const fn entries(&self) -> &BTreeMap<StepId, ScheduledStep> {
         &self.entries
     }
 
@@ -393,6 +397,10 @@ impl Schedule {
     /// consistency, and the makespan. It does not revalidate resource
     /// capacities; use [`schedule_plan`] to construct a capacity-checked
     /// schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `topological_order` fails.
     pub fn validate_against(&self, plan: &ExecutionPlan) -> SchedulingResult<()> {
         if self.plan_id != plan.id() {
             return Err(SchedulingError::PlanIdentityMismatch {
@@ -647,6 +655,10 @@ pub enum SchedulingError {
 }
 
 impl fmt::Display for SchedulingError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidExecutionPlan(error) => {
@@ -787,6 +799,14 @@ impl Error for SchedulingError {
 /// Returns an error for an invalid plan, missing/duplicate/unknown step
 /// specifications, duplicate capacities, missing capacity evidence,
 /// individually infeasible resource demands, or time overflow.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn schedule_plan(
     plan: &ExecutionPlan,
     specifications: impl IntoIterator<Item = StepScheduleSpec>,
@@ -1004,6 +1024,14 @@ fn earliest_feasible_start(
 /// order. At each interval, the active usage plus the candidate's usage must
 /// fit within the declared capacity. A conflict yields a release boundary
 /// strictly later than the candidate start.
+#[allow(
+    clippy::type_complexity,
+    reason = "the tuple mirrors the stored fields one to one for persistence adapters"
+)]
+#[allow(
+    clippy::single_match_else,
+    reason = "the two arms carry different amounts of logic and read best as a match"
+)]
 fn resource_conflict_release(
     class: &ResourceClass,
     requested: u128,

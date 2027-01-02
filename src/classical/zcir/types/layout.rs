@@ -165,7 +165,7 @@ impl ClassicalTypeLayout {
     ///
     /// This name is not a physical symbol, address, or target type name.
     #[must_use]
-    pub fn type_name(&self) -> &QualifiedName {
+    pub const fn type_name(&self) -> &QualifiedName {
         &self.logical.type_name
     }
 
@@ -174,7 +174,7 @@ impl ClassicalTypeLayout {
     /// The result contains logical structure only. It does not guarantee
     /// a particular physical representation or target support.
     #[must_use]
-    pub fn shape(&self) -> &LayoutShape {
+    pub const fn shape(&self) -> &LayoutShape {
         &self.logical.shape
     }
 
@@ -183,7 +183,7 @@ impl ClassicalTypeLayout {
     /// This is useful when interoperating with existing ZUIR consumers
     /// without converting or copying the layout.
     #[must_use]
-    pub fn as_logical_layout(&self) -> &LogicalLayout {
+    pub const fn as_logical_layout(&self) -> &LogicalLayout {
         &self.logical
     }
 

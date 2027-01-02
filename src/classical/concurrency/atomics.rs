@@ -105,21 +105,25 @@ pub enum AtomicOperationKind {
 
 impl AtomicOperationKind {
     /// Whether this operation is a read-only atomic access.
+    #[must_use]
     pub const fn is_load(self) -> bool {
         matches!(self, Self::Load)
     }
 
     /// Whether this operation is a write-only atomic access.
+    #[must_use]
     pub const fn is_store(self) -> bool {
         matches!(self, Self::Store)
     }
 
     /// Whether this operation uses compare-exchange success/failure orders.
+    #[must_use]
     pub const fn is_compare_exchange(self) -> bool {
         matches!(self, Self::CompareExchange)
     }
 
     /// Whether this operation reads and may update the atomic value.
+    #[must_use]
     pub const fn is_read_modify_write(self) -> bool {
         matches!(
             self,
@@ -162,7 +166,11 @@ impl AtomicOperationSpec {
     ///
     /// If both orders are omitted, their meaning remains the responsibility of
     /// semantic analysis or the language's specified default-order policy.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AtomicOperationSpecError`] when the arguments are invalid.
+    pub const fn new(
         kind: AtomicOperationKind,
         success_order: Option<MemoryOrder>,
         failure_order: Option<MemoryOrder>,
@@ -214,6 +222,14 @@ impl AtomicOperationSpec {
     /// This is appropriate for load, store, exchange, and fetch operations.
     /// Compare-exchange should use `new` when the success and failure orders
     /// are known separately.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AtomicOperationSpecError`] when the value is rejected.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_order(
         kind: AtomicOperationKind,
         order: Option<MemoryOrder>,
@@ -226,16 +242,19 @@ impl AtomicOperationSpec {
     }
 
     /// Return the operation kind.
+    #[must_use]
     pub const fn kind(self) -> AtomicOperationKind {
         self.kind
     }
 
     /// Return the requested success/operation order, if specified.
+    #[must_use]
     pub const fn success_order(self) -> Option<MemoryOrder> {
         self.success_order
     }
 
     /// Return the compare-exchange failure order, if specified.
+    #[must_use]
     pub const fn failure_order(self) -> Option<MemoryOrder> {
         self.failure_order
     }
@@ -245,11 +264,13 @@ impl AtomicOperationSpec {
     /// For compare-exchange, this is true when the success order is present;
     /// a missing failure order may still need to be derived by a documented
     /// semantic policy before lowering.
+    #[must_use]
     pub const fn has_explicit_order(self) -> bool {
         self.success_order.is_some()
     }
 
     /// Whether compare-exchange still needs its failure order resolved.
+    #[must_use]
     pub const fn needs_failure_order_resolution(self) -> bool {
         self.kind.is_compare_exchange()
             && self.success_order.is_some()

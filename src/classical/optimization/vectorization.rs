@@ -181,13 +181,13 @@ pub enum TripCountKnowledge {
 impl TripCountKnowledge {
     /// Creates an unknown trip-count description.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self::Unknown
     }
 
     /// Creates a description for a known zero trip count.
     #[must_use]
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self::Zero
     }
 
@@ -253,31 +253,31 @@ impl VectorizationTargetProfile {
     ///
     /// The preference is advisory: planning uses it only if that width is
     /// included in the profile's supported fixed widths.
-    pub fn set_preferred_fixed_width(&mut self, width: Option<NonZeroUsize>) {
+    pub const fn set_preferred_fixed_width(&mut self, width: Option<NonZeroUsize>) {
         self.preferred_fixed_width = width;
     }
 
     /// Returns supported vector execution modes.
     #[must_use]
-    pub fn modes(&self) -> &BTreeSet<VectorizationMode> {
+    pub const fn modes(&self) -> &BTreeSet<VectorizationMode> {
         &self.modes
     }
 
     /// Returns supported fixed lane counts.
     #[must_use]
-    pub fn fixed_widths(&self) -> &BTreeSet<NonZeroUsize> {
+    pub const fn fixed_widths(&self) -> &BTreeSet<NonZeroUsize> {
         &self.fixed_widths
     }
 
     /// Returns supported tail-handling strategies.
     #[must_use]
-    pub fn tail_strategies(&self) -> &BTreeSet<TailStrategy> {
+    pub const fn tail_strategies(&self) -> &BTreeSet<TailStrategy> {
         &self.tail_strategies
     }
 
     /// Returns the preferred fixed lane count, if configured.
     #[must_use]
-    pub fn preferred_fixed_width(&self) -> Option<NonZeroUsize> {
+    pub const fn preferred_fixed_width(&self) -> Option<NonZeroUsize> {
         self.preferred_fixed_width
     }
 
@@ -343,14 +343,14 @@ impl VectorizationPolicy {
     ///
     /// A request is not a capability. Planning fails to produce a fixed-width
     /// plan if the target profile does not support the requested width.
-    pub fn set_requested_fixed_width(&mut self, width: Option<NonZeroUsize>) {
+    pub const fn set_requested_fixed_width(&mut self, width: Option<NonZeroUsize>) {
         self.requested_fixed_width = width;
     }
 
     /// Configures whether failure to produce a vectorization plan is an error.
     ///
     /// This does not override legality or target-capability checks.
-    pub fn set_require_vectorization(&mut self, required: bool) {
+    pub const fn set_require_vectorization(&mut self, required: bool) {
         self.require_vectorization = required;
     }
 
@@ -368,13 +368,13 @@ impl VectorizationPolicy {
 
     /// Returns the requested fixed lane count, if any.
     #[must_use]
-    pub fn requested_fixed_width(&self) -> Option<NonZeroUsize> {
+    pub const fn requested_fixed_width(&self) -> Option<NonZeroUsize> {
         self.requested_fixed_width
     }
 
     /// Returns whether vectorization is required by this policy.
     #[must_use]
-    pub fn requires_vectorization(&self) -> bool {
+    pub const fn requires_vectorization(&self) -> bool {
         self.require_vectorization
     }
 }
@@ -403,6 +403,10 @@ impl VectorizationCandidate {
     /// requires type correctness, effects, memory safety, aliasing, and
     /// control-flow preservation. Reduction candidates also require explicit
     /// numerical and determinism evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         id: impl Into<String>,
         kind: VectorizationKind,
@@ -454,19 +458,19 @@ impl VectorizationCandidate {
 
     /// Returns the transformation contract.
     #[must_use]
-    pub fn contract(&self) -> &TransformationContract {
+    pub const fn contract(&self) -> &TransformationContract {
         &self.contract
     }
 
     /// Returns the evidence currently supplied for this candidate.
     #[must_use]
-    pub fn evidence(&self) -> &LegalityEvidence {
+    pub const fn evidence(&self) -> &LegalityEvidence {
         &self.evidence
     }
 
     /// Returns the trip-count knowledge supplied by analysis.
     #[must_use]
-    pub fn trip_count(&self) -> &TripCountKnowledge {
+    pub const fn trip_count(&self) -> &TripCountKnowledge {
         &self.trip_count
     }
 
@@ -534,19 +538,19 @@ impl VectorizationPlan {
 
     /// Returns the fixed lane count when the selected model requires one.
     #[must_use]
-    pub fn fixed_width(&self) -> Option<NonZeroUsize> {
+    pub const fn fixed_width(&self) -> Option<NonZeroUsize> {
         self.fixed_width
     }
 
     /// Returns the selected tail strategy, if required by this plan.
     #[must_use]
-    pub fn tail_strategy(&self) -> Option<TailStrategy> {
+    pub const fn tail_strategy(&self) -> Option<TailStrategy> {
         self.tail_strategy
     }
 
     /// Returns the optimization pass identifier.
     #[must_use]
-    pub fn pass_id(&self) -> &PassId {
+    pub const fn pass_id(&self) -> &PassId {
         &self.pass_id
     }
 }
@@ -581,6 +585,10 @@ pub enum VectorizationDecision {
 ///
 /// This function does not run alias analysis, dependence analysis, or
 /// numerical proofs. It consumes evidence from authoritative producers.
+///
+/// # Errors
+///
+/// Returns an error when `select_tail_strategy` fails.
 pub fn plan_vectorization(
     candidate: &VectorizationCandidate,
     target: &VectorizationTargetProfile,
@@ -663,6 +671,10 @@ pub fn plan_vectorization(
     }))
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn select_tail_strategy(
     candidate: &VectorizationCandidate,
     target: &VectorizationTargetProfile,
@@ -714,6 +726,10 @@ pub trait VectorizationAdapter {
     /// Implementations must reject stale plans and must not silently change
     /// program meaning. Returning `Ok` means the transformation was committed
     /// and the adapter's required verification succeeded.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the change cannot be applied.
     fn apply_vectorization_transactionally(
         &mut self,
         plan: &VectorizationPlan,
@@ -745,7 +761,11 @@ impl VectorizationOutcome {
     /// Creates an outcome describing a committed change.
     ///
     /// A committed change must report at least one changed operation.
-    pub fn changed(changed_operations: u64) -> VectorizationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub const fn changed(changed_operations: u64) -> VectorizationResult<Self> {
         if changed_operations == 0 {
             return Err(VectorizationError::InconsistentOutcome {
                 changed: true,
@@ -760,7 +780,11 @@ impl VectorizationOutcome {
     }
 
     /// Validates consistency between the change flag and operation count.
-    pub fn validate(&self) -> VectorizationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
+    pub const fn validate(&self) -> VectorizationResult<()> {
         if self.changed != (self.changed_operations > 0) {
             return Err(VectorizationError::InconsistentOutcome {
                 changed: self.changed,
@@ -848,9 +872,10 @@ mod tests {
         let mut candidate = VectorizationCandidate::new("candidate-1", kind, pass_id())
             .expect("test candidate must be valid");
 
-        for property in candidate.contract().obligations() {
+        let obligations: Vec<_> = candidate.contract().obligations().iter().cloned().collect();
+        for property in obligations {
             candidate.record_evidence(
-                property.clone(),
+                property,
                 ProofEvidence::proven("established by test analysis"),
             );
         }

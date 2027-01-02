@@ -78,7 +78,7 @@ pub enum ElementaryFunction {
     /// Absolute value.
     Abs,
 
-    /// Signum, preserving the canonical floating-point behavior.
+    /// Sign of the value: -1, +1, or the zero itself (keeping its sign).
     Signum,
 
     /// Square root.
@@ -150,13 +150,13 @@ pub enum ElementaryFunction {
     /// Ceiling.
     Ceil,
 
-    /// Round halfway cases away from zero, as defined by Rust's f64::round.
+    /// Round halfway cases away from zero, as defined by Rust's `f64::round`.
     Round,
 
     /// Truncate toward zero.
     Trunc,
 
-    /// Fractional component, as defined by Rust's f64::fract.
+    /// Fractional component, as defined by Rust's `f64::fract`.
     Fract,
 }
 
@@ -224,7 +224,11 @@ pub type ElementaryResult<T> = Result<T, ElementaryError>;
 ///
 /// Domain-specific errors are returned before evaluating functions with
 /// explicit real-number domain restrictions. Non-finite results are rejected
-/// and never become canonical ClassicalFloat values.
+/// and never become canonical `ClassicalFloat` values.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn evaluate_unary(
     function: ElementaryFunction,
     value: ClassicalFloat,
@@ -236,7 +240,13 @@ pub fn evaluate_unary(
         // owns the operation and its error semantics.
         ElementaryFunction::Abs => Ok(value.abs()),
 
-        ElementaryFunction::Signum => Ok(value.signum()),
+        // The mathematical sign function: zero keeps its own sign (+0 or -0)
+        // instead of becoming +/-1 as IEEE `signum` would make it.
+        ElementaryFunction::Signum => Ok(if value.get() == 0.0 {
+            value
+        } else {
+            value.signum()
+        }),
 
         ElementaryFunction::Sqrt => value.sqrt().map_err(ElementaryError::Float),
 
@@ -338,6 +348,10 @@ pub fn evaluate_unary(
 /// Min and max delegate to the canonical float implementation. Power delegates
 /// to its checked power operation. Additional functions construct their
 /// results through the canonical finite-value constructor.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn evaluate_binary(
     function: BinaryElementaryFunction,
     lhs: ClassicalFloat,
@@ -364,7 +378,7 @@ pub fn evaluate_binary(
 /// `ClassicalFloat::new` reports non-finite values as `NonFinite`. For an
 /// operation result, this helper translates that condition to `NonFiniteResult`
 /// so callers can distinguish invalid inputs from arithmetic failures.
-fn checked_result(value: f64) -> ElementaryResult<ClassicalFloat> {
+const fn checked_result(value: f64) -> ElementaryResult<ClassicalFloat> {
     match ClassicalFloat::new(value) {
         Ok(value) => Ok(value),
 
@@ -376,11 +390,15 @@ fn checked_result(value: f64) -> ElementaryResult<ClassicalFloat> {
     }
 }
 
-fn domain_error(function: ElementaryFunction) -> ElementaryError {
+const fn domain_error(function: ElementaryFunction) -> ElementaryError {
     ElementaryError::InvalidDomain { function }
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{
         evaluate_binary, evaluate_unary, BinaryElementaryFunction, ElementaryError,

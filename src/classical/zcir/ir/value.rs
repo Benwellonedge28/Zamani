@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -199,15 +198,11 @@ pub use crate::zuir::ir::result::OperationValueResult as ZcirOperationValueResul
 
 /// Canonical value-definition description and definition kind.
 pub use crate::zuir::ir::use_def::{
-    DefinitionKind as ZcirDefinitionKind,
-    ValueDefinition as ZcirValueDefinition,
+    DefinitionKind as ZcirDefinitionKind, ValueDefinition as ZcirValueDefinition,
 };
 
 /// Canonical value-use description and use-site information.
-pub use crate::zuir::ir::use_def::{
-    UseSite as ZcirUseSite,
-    ValueUse as ZcirValueUse,
-};
+pub use crate::zuir::ir::use_def::{UseSite as ZcirUseSite, ValueUse as ZcirValueUse};
 
 /// Canonical derived definition-use index.
 ///
@@ -218,8 +213,17 @@ pub use crate::zuir::ir::use_def::UseDefIndex as ZcirUseDefIndex;
 pub use crate::zuir::ir::use_def::UseDefError as ZcirUseDefError;
 
 /// Canonical definition-use analysis result type.
-pub type ZcirUseDefResult<T> =
-    crate::zuir::ir::use_def::UseDefResult<T>;
+pub type ZcirUseDefResult<T> = crate::zuir::ir::use_def::UseDefResult<T>;
+
+// Canonical names also exported by this module.
+pub use crate::zuir::ir::result::OperationValueResult;
+
+pub use crate::zuir::ir::use_def::{
+    DefinitionKind, UseDefError, UseDefIndex, UseDefResult, UseSite, ValueDefinition, ValueUse,
+};
+
+/// ZCIR-facing name for a canonical operation-result record.
+pub type ZcirValueResult = OperationValueResult;
 
 #[cfg(test)]
 mod tests {
@@ -228,9 +232,7 @@ mod tests {
     use crate::zuir::ids::{TypeId, ValueId};
     use crate::zuir::ir::block::BlockArgument;
     use crate::zuir::ir::result::OperationValueResult;
-    use crate::zuir::ir::use_def::{
-        DefinitionKind, UseDefIndex, ValueDefinition, ValueUse,
-    };
+    use crate::zuir::ir::use_def::{DefinitionKind, UseDefIndex, ValueDefinition, ValueUse};
 
     fn value_id(raw: u128) -> ValueId {
         ValueId::new(raw).expect("test value ID must be nonzero")
@@ -278,7 +280,7 @@ mod tests {
         let ty = type_id(4);
         let argument = BlockArgument::new(value, ty);
 
-        let zcir_argument: ZcirBlockArgument = argument.clone();
+        let zcir_argument: ZcirBlockArgument = argument;
 
         assert_eq!(zcir_argument.value(), value);
         assert_eq!(zcir_argument.ty(), ty);

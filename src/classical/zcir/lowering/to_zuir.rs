@@ -151,9 +151,9 @@ impl ZuirCanonical for ZuirRegion {}
 /// # Examples
 ///
 /// ```
-/// use zamani::classical::zcir::lowering::to_zuir::to_zuir;
-/// use zamani::zuir::ir::ZuirBlock;
-/// use zamani::zuir::ids::BlockId;
+/// use zamani_compiler::classical::zcir::lowering::to_zuir::to_zuir;
+/// use zamani_compiler::zuir::ir::ZuirBlock;
+/// use zamani_compiler::zuir::ids::BlockId;
 ///
 /// let id = BlockId::new(1).expect("nonzero block ID");
 /// let block = ZuirBlock::new(id);
@@ -162,7 +162,7 @@ impl ZuirCanonical for ZuirRegion {}
 /// assert_eq!(converted.id(), id);
 /// ```
 #[must_use = "the returned canonical ZUIR entity must be used"]
-pub fn to_zuir<T: ZuirCanonical>(entity: T) -> T {
+pub const fn to_zuir<T: ZuirCanonical>(entity: T) -> T {
     entity
 }
 
@@ -173,7 +173,7 @@ pub fn to_zuir<T: ZuirCanonical>(entity: T) -> T {
 ///
 /// The returned reference has the same lifetime as the input reference.
 #[must_use]
-pub fn as_zuir<T: ZuirCanonical>(entity: &T) -> &T {
+pub const fn as_zuir<T: ZuirCanonical>(entity: &T) -> &T {
     entity
 }
 
@@ -185,7 +185,7 @@ pub fn as_zuir<T: ZuirCanonical>(entity: &T) -> &T {
 ///
 /// Use this only when the caller is authorized to modify the entity.
 #[must_use]
-pub fn as_zuir_mut<T: ZuirCanonical>(entity: &mut T) -> &mut T {
+pub const fn as_zuir_mut<T: ZuirCanonical>(entity: &mut T) -> &mut T {
     entity
 }
 
@@ -237,7 +237,7 @@ mod tests {
     #[test]
     fn identity_conversion_preserves_block_structure() {
         let id = BlockId::new(4).expect("nonzero block ID");
-        let mut block = ZuirBlock::new(id);
+        let block = ZuirBlock::new(id);
 
         block
             .validate()

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -127,12 +126,7 @@
 /// Canonical block arguments, errors, results, switch cases, terminators,
 /// and basic-block implementation.
 pub use crate::zuir::ir::block::{
-    BlockArgument,
-    BlockError,
-    BlockResult,
-    BlockTerminator,
-    SwitchCase,
-    ZuirBlock,
+    BlockArgument, BlockError, BlockResult, BlockTerminator, SwitchCase, ZuirBlock,
 };
 
 /// Canonical successor-edge representation.
@@ -165,13 +159,7 @@ pub type ZcirBlockResult<T> = BlockResult<T>;
 mod tests {
     use super::*;
 
-    use crate::zuir::ids::{
-        BlockId,
-        OperationId,
-        RegionId,
-        TypeId,
-        ValueId,
-    };
+    use crate::zuir::ids::{BlockId, OperationId, RegionId, TypeId, ValueId};
     use crate::zuir::ir::block::ZuirBlock;
 
     fn block_id(raw: u128) -> BlockId {
@@ -224,10 +212,11 @@ mod tests {
     fn block_arguments_preserve_canonical_value_and_type_ids() {
         let mut block = ZcirBlock::new(block_id(1));
 
-        let argument =
-            ZcirBlockArgument::new(value_id(3), type_id(4));
+        let argument = ZcirBlockArgument::new(value_id(3), type_id(4));
 
-        block.add_argument(argument).expect("argument is locally valid");
+        block
+            .add_argument(argument)
+            .expect("argument is locally valid");
 
         assert_eq!(block.argument_count(), 1);
         assert_eq!(block.arguments()[0].value(), value_id(3));
@@ -240,21 +229,12 @@ mod tests {
         let mut block = ZcirBlock::new(block_id(1));
 
         block
-            .add_argument(ZcirBlockArgument::new(
-                value_id(3),
-                type_id(4),
-            ))
+            .add_argument(ZcirBlockArgument::new(value_id(3), type_id(4)))
             .expect("first argument should be accepted");
 
-        let result = block.add_argument(ZcirBlockArgument::new(
-            value_id(3),
-            type_id(5),
-        ));
+        let result = block.add_argument(ZcirBlockArgument::new(value_id(3), type_id(5)));
 
-        assert_eq!(
-            result,
-            Err(ZcirBlockError::DuplicateArgument(value_id(3))),
-        );
+        assert_eq!(result, Err(ZcirBlockError::DuplicateArgument(value_id(3))),);
 
         // A failed mutation must leave the original block unchanged.
         assert_eq!(block.argument_count(), 1);
@@ -273,10 +253,7 @@ mod tests {
             .append_operation(operation_id(20))
             .expect("second operation should be accepted");
 
-        assert_eq!(
-            block.operations(),
-            &[operation_id(10), operation_id(20)],
-        );
+        assert_eq!(block.operations(), &[operation_id(10), operation_id(20)],);
     }
 
     #[test]
@@ -313,15 +290,14 @@ mod tests {
 
     #[test]
     fn complete_block_requires_region_and_closed_terminator() {
-        let mut detached = ZcirBlock::new(block_id(1));
+        let detached = ZcirBlock::new(block_id(1));
 
         assert_eq!(
             detached.validate_complete(),
             Err(ZcirBlockError::MissingParentRegion),
         );
 
-        let mut attached =
-            ZcirBlock::in_region(block_id(2), region_id(3));
+        let mut attached = ZcirBlock::in_region(block_id(2), region_id(3));
 
         assert!(attached.validate_complete().is_err());
 

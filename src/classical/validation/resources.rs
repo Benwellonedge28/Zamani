@@ -297,7 +297,7 @@ impl ResourceValidationReport {
     /// It does not establish that a target has the resources needed to execute
     /// the program.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.is_complete() && self.issues.is_empty()
     }
 
@@ -309,7 +309,7 @@ impl ResourceValidationReport {
 
     /// Return the number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -331,7 +331,7 @@ impl ResourceValidationReport {
         self.issues.iter().any(|issue| issue.kind() == kind)
     }
 
-    fn mark_incomplete(&mut self) {
+    const fn mark_incomplete(&mut self) {
         self.completeness = ResourceValidationCompleteness::Incomplete;
     }
 
@@ -339,11 +339,11 @@ impl ResourceValidationReport {
         self.issues.push(issue);
     }
 
-    fn examined_requirement(&mut self) {
+    const fn examined_requirement(&mut self) {
         self.requirements_examined += 1;
     }
 
-    fn examined_constraint(&mut self) {
+    const fn examined_constraint(&mut self) {
         self.constraints_examined += 1;
     }
 }
@@ -363,9 +363,17 @@ impl ResourceValidationReport {
 /// semantic values.
 pub trait ResourceSemanticsValidator {
     /// Validate one canonical resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when validation finds a violated invariant.
     fn validate_requirement(&self, requirement: &ResourceRequirement) -> Result<(), String>;
 
     /// Validate one canonical resource constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when validation finds a violated invariant.
     fn validate_constraint(&self, constraint: &ResourceConstraint) -> Result<(), String>;
 }
 
@@ -532,6 +540,10 @@ impl Error for ResourceValidationError {}
 ///
 /// This helper deliberately distinguishes incomplete validation from a
 /// complete validation that found invalid resource inputs.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn ensure_valid(report: &ResourceValidationReport) -> ResourceValidationResult<()> {
     if !report.is_complete() {
         return Err(ResourceValidationError::Incomplete {

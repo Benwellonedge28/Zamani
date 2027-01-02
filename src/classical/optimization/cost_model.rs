@@ -104,6 +104,10 @@ pub struct CostDimension {
 
 impl CostDimension {
     /// Creates a cost dimension with an explicit name and unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn new(name: impl Into<String>, unit: impl Into<String>) -> CostModelResult<Self> {
         let name = name.into();
         let unit = unit.into();
@@ -177,7 +181,7 @@ impl CostEstimate {
     ///
     /// The value is an amount in the unit defined by its `CostDimension`.
     #[must_use]
-    pub fn exact(value: u128) -> Self {
+    pub const fn exact(value: u128) -> Self {
         Self {
             kind: CostEstimateKind::Exact(value),
         }
@@ -186,7 +190,11 @@ impl CostEstimate {
     /// Creates a bounded estimate.
     ///
     /// The values must satisfy `lower <= expected <= upper`.
-    pub fn range(lower: u128, expected: u128, upper: u128) -> CostModelResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub const fn range(lower: u128, expected: u128, upper: u128) -> CostModelResult<Self> {
         if lower > expected || expected > upper {
             return Err(CostModelError::InvalidEstimateRange {
                 lower,
@@ -208,6 +216,10 @@ impl CostEstimate {
     ///
     /// The expression is opaque to this module. It is not parsed, evaluated,
     /// or treated as a numeric estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn symbolic(expression: impl Into<String>) -> CostModelResult<Self> {
         let expression = expression.into();
         validate_identifier(&expression, "symbolic cost expression")?;
@@ -219,7 +231,7 @@ impl CostEstimate {
 
     /// Creates an estimate whose value is not currently known.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self {
             kind: CostEstimateKind::Unknown,
         }
@@ -227,7 +239,7 @@ impl CostEstimate {
 
     /// Returns the exact value when this estimate is exact.
     #[must_use]
-    pub fn as_exact(&self) -> Option<u128> {
+    pub const fn as_exact(&self) -> Option<u128> {
         match self.kind {
             CostEstimateKind::Exact(value) => Some(value),
             _ => None,
@@ -245,14 +257,14 @@ impl CostEstimate {
 
     /// Returns whether this estimate has a numeric value.
     #[must_use]
-    pub fn is_numeric(&self) -> bool {
+    pub const fn is_numeric(&self) -> bool {
         matches!(
             self.kind,
             CostEstimateKind::Exact(_) | CostEstimateKind::Range { .. }
         )
     }
 
-    fn comparison_value(&self, basis: ComparisonBasis) -> Option<u128> {
+    const fn comparison_value(&self, basis: ComparisonBasis) -> Option<u128> {
         match self.kind {
             CostEstimateKind::Exact(value) => Some(value),
             CostEstimateKind::Range {
@@ -268,7 +280,7 @@ impl CostEstimate {
         }
     }
 
-    fn upper_bound(&self) -> Option<u128> {
+    const fn upper_bound(&self) -> Option<u128> {
         match self.kind {
             CostEstimateKind::Exact(value) => Some(value),
             CostEstimateKind::Range { upper, .. } => Some(upper),
@@ -304,7 +316,7 @@ pub enum CandidateFeasibility {
 impl CandidateFeasibility {
     /// Creates a known-feasible status.
     #[must_use]
-    pub fn feasible() -> Self {
+    pub const fn feasible() -> Self {
         Self::Feasible
     }
 
@@ -346,6 +358,10 @@ pub struct OptimizationCandidate {
 
 impl OptimizationCandidate {
     /// Creates a candidate with explicit legality and feasibility results.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn new(
         id: impl Into<String>,
         legality: LegalityStatus,
@@ -376,13 +392,13 @@ impl OptimizationCandidate {
 
     /// Returns the supplied feasibility assessment.
     #[must_use]
-    pub fn feasibility(&self) -> &CandidateFeasibility {
+    pub const fn feasibility(&self) -> &CandidateFeasibility {
         &self.feasibility
     }
 
     /// Returns estimates in deterministic dimension order.
     #[must_use]
-    pub fn estimates(&self) -> &BTreeMap<CostDimension, CostEstimate> {
+    pub const fn estimates(&self) -> &BTreeMap<CostDimension, CostEstimate> {
         &self.estimates
     }
 
@@ -419,6 +435,10 @@ impl CostModelPolicy {
     ///
     /// Duplicate objectives are rejected because they add no useful
     /// tie-breaking information and can conceal configuration mistakes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         objectives: impl IntoIterator<Item = CostDimension>,
         comparison_basis: ComparisonBasis,
@@ -459,7 +479,7 @@ impl CostModelPolicy {
 
     /// Returns configured numeric budgets.
     #[must_use]
-    pub fn budgets(&self) -> &BTreeMap<CostDimension, u128> {
+    pub const fn budgets(&self) -> &BTreeMap<CostDimension, u128> {
         &self.budgets
     }
 
@@ -560,7 +580,7 @@ pub struct SelectionReport {
 impl SelectionReport {
     /// Returns whether a candidate was selected.
     #[must_use]
-    pub fn has_selection(&self) -> bool {
+    pub const fn has_selection(&self) -> bool {
         self.selected.is_some()
     }
 }
@@ -654,6 +674,18 @@ impl Error for CostModelError {}
 ///
 /// The function does not run analyses, infer missing estimates, mutate IR,
 /// allocate resources, or execute candidates.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::single_match_else,
+    reason = "the two arms carry different amounts of logic and read best as a match"
+)]
 pub fn select_best(
     candidates: impl IntoIterator<Item = OptimizationCandidate>,
     policy: &CostModelPolicy,
@@ -811,7 +843,13 @@ mod tests {
         )
         .expect("selection succeeds");
 
-        assert_eq!(report.selected.as_ref().map(|c| c.id()), Some("fast"));
+        assert_eq!(
+            report
+                .selected
+                .as_ref()
+                .map(super::OptimizationCandidate::id),
+            Some("fast")
+        );
         assert_eq!(report.ranking.len(), 2);
     }
 
@@ -823,7 +861,13 @@ mod tests {
         )
         .expect("selection succeeds");
 
-        assert_eq!(report.selected.as_ref().map(|c| c.id()), Some("alpha"));
+        assert_eq!(
+            report
+                .selected
+                .as_ref()
+                .map(super::OptimizationCandidate::id),
+            Some("alpha")
+        );
     }
 
     #[test]
@@ -838,7 +882,13 @@ mod tests {
         let report = select_best([illegal, candidate("legal", 10)], &latency_policy())
             .expect("selection succeeds");
 
-        assert_eq!(report.selected.as_ref().map(|c| c.id()), Some("legal"));
+        assert_eq!(
+            report
+                .selected
+                .as_ref()
+                .map(super::OptimizationCandidate::id),
+            Some("legal")
+        );
         assert_eq!(report.rejected.len(), 1);
     }
 
@@ -977,13 +1027,19 @@ mod tests {
 
         let report = select_best([first, second], &policy).expect("selection succeeds");
 
-        assert_eq!(report.selected.as_ref().map(|c| c.id()), Some("second"));
+        assert_eq!(
+            report
+                .selected
+                .as_ref()
+                .map(super::OptimizationCandidate::id),
+            Some("second")
+        );
     }
 
     #[test]
     fn large_cost_values_are_preserved_without_float_conversion() {
         let value = u128::MAX;
-        let mut candidate = candidate("large", value);
+        let candidate = candidate("large", value);
 
         assert_eq!(
             candidate

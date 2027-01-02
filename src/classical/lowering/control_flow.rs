@@ -108,12 +108,20 @@ pub trait ControlFlowLoweringSink {
     ///
     /// The condition must retain its resolved meaning. The optional `else`
     /// target must not be replaced with an invented destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     fn emit_branch_plan(&mut self, plan: &BranchPlan) -> ClassicalResult<()>;
 
     /// Emits a conditional chain, preserving arm order and fallback behavior.
     ///
     /// Implementations must not reorder arms unless a separate, valid
     /// semantic transformation has proved that reordering is legal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     fn emit_branch_chain(&mut self, plan: &BranchChain) -> ClassicalResult<()>;
 
     /// Emits a validated while-loop or for-loop plan.
@@ -122,6 +130,10 @@ pub trait ControlFlowLoweringSink {
     /// associated condition or iterable/binding references. Any required
     /// latch, iterator-advance, or condition-evaluation blocks must be
     /// created through the canonical builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     fn emit_loop_plan(&mut self, plan: &LoopPlan) -> ClassicalResult<()>;
 
     /// Emits the control-flow associations for one canonical function.
@@ -129,6 +141,10 @@ pub trait ControlFlowLoweringSink {
     /// The function, entry, and return-block references must remain canonical
     /// identifiers. This method does not replace function-signature
     /// validation or canonical terminator verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     fn emit_function_flow(&mut self, plan: &FunctionControlFlowPlan) -> ClassicalResult<()>;
 }
 
@@ -149,7 +165,11 @@ where
 {
     /// Creates a lowering orchestrator around a canonical-IR adapter.
     #[must_use]
-    pub fn new(sink: S, options: ControlFlowLoweringOptions) -> Self {
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub const fn new(sink: S, options: ControlFlowLoweringOptions) -> Self {
         Self {
             sink,
             work_budget: options.work_budget,
@@ -179,7 +199,7 @@ where
     ///
     /// Direct sink access is useful for adapter-specific operations. Callers
     /// remain responsible for preserving the sink's transaction contract.
-    pub fn sink_mut(&mut self) -> &mut S {
+    pub const fn sink_mut(&mut self) -> &mut S {
         &mut self.sink
     }
 
@@ -194,6 +214,10 @@ where
     /// Work is charged before the adapter is called. If the adapter fails,
     /// the attempted work remains charged, but the sink must remain
     /// unchanged as required by [`ControlFlowLoweringSink`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `charge_work` fails.
     pub fn lower_branch(&mut self, plan: &BranchPlan) -> ClassicalResult<()> {
         self.charge_work(1)?;
         self.sink.emit_branch_plan(plan)
@@ -203,6 +227,10 @@ where
     ///
     /// The entire chain is passed as one transaction so a sink can preserve
     /// source ordering and avoid partial emission on failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `charge_work` fails.
     pub fn lower_branch_chain(&mut self, plan: &BranchChain) -> ClassicalResult<()> {
         let work =
             u64::try_from(plan.arm_count()).map_err(|_| ClassicalError::RepresentationFailure {
@@ -218,6 +246,10 @@ where
     ///
     /// This validation does not prove that blocks or values exist in the
     /// destination IR. The canonical verifier must establish those facts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `validate_loop_plan` or `charge_work` fails.
     pub fn lower_loop(&mut self, plan: &LoopPlan) -> ClassicalResult<()> {
         validate_loop_plan(plan)?;
         self.charge_work(1)?;
@@ -229,6 +261,10 @@ where
     /// The cost includes one unit for the function plan and one for every
     /// registered return block. Return blocks are owned by the plan and are
     /// inspected in its deterministic identity order by the sink.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `charge_work` fails.
     pub fn lower_function_flow(&mut self, plan: &FunctionControlFlowPlan) -> ClassicalResult<()> {
         let return_count = u64::try_from(plan.return_block_count()).map_err(|_| {
             ClassicalError::RepresentationFailure {

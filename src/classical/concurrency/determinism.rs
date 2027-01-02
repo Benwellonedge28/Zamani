@@ -21,9 +21,9 @@
 //! - Provide ordered reference reduction semantics.
 //!
 //! Owns:
-//! - DeterminismMode and DeterminismPolicy.
-//! - NumericReproducibility and ObservableOrder.
-//! - OrderKey, OrderedEvent, OrderedEvents, and DeterminismError.
+//! - `DeterminismMode` and `DeterminismPolicy`.
+//! - `NumericReproducibility` and `ObservableOrder`.
+//! - `OrderKey`, `OrderedEvent`, `OrderedEvents`, and `DeterminismError`.
 //! - Deterministic ordered reduction and event ordering.
 //!
 //! Does not own:
@@ -37,8 +37,8 @@
 //! Integration:
 //! - grammar/concurrency/deterministic-parallelism.g4 preserves source intent.
 //! - grammar/spec/determinism.md defines language-level determinism semantics.
-//! - concurrency/task.rs owns TaskId and task lifecycle.
-//! - concurrency/data_parallel.rs owns logical data domains and partitions.
+//! - concurrency/task.rs owns `TaskId` and task lifecycle.
+//! - `concurrency/data_parallel.rs` owns logical data domains and partitions.
 //! - concurrency/futures.rs owns future composition.
 //! - concurrency/channels.rs owns channel communication.
 //! - concurrency/synchronization.rs and atomics.rs own synchronization.
@@ -69,7 +69,6 @@
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::fmt;
 
 /// Strength of the determinism guarantee requested by a program.
 ///
@@ -99,11 +98,13 @@ pub enum DeterminismMode {
 
 impl DeterminismMode {
     /// Whether this mode expresses an explicit determinism requirement.
+    #[must_use]
     pub const fn is_explicit(self) -> bool {
         !matches!(self, Self::Unspecified)
     }
 
     /// Whether this mode requests the strongest reproducibility level.
+    #[must_use]
     pub const fn requires_reproducibility(self) -> bool {
         matches!(self, Self::Reproducible)
     }
@@ -169,6 +170,7 @@ pub struct DeterminismPolicy {
 
 impl DeterminismPolicy {
     /// Construct an explicit policy.
+    #[must_use]
     pub const fn new(
         mode: DeterminismMode,
         observable_order: ObservableOrder,
@@ -182,6 +184,7 @@ impl DeterminismPolicy {
     }
 
     /// Policy with no additional determinism requirement.
+    #[must_use]
     pub const fn unspecified() -> Self {
         Self::new(
             DeterminismMode::Unspecified,
@@ -192,6 +195,7 @@ impl DeterminismPolicy {
 
     /// Policy requiring deterministic observable behavior while allowing
     /// independent work to execute concurrently.
+    #[must_use]
     pub const fn deterministic() -> Self {
         Self::new(
             DeterminismMode::Deterministic,
@@ -205,6 +209,7 @@ impl DeterminismPolicy {
     /// This is intentionally conservative. A language implementation may
     /// choose a less restrictive policy only when the semantic contract proves
     /// that doing so preserves the requested reproducibility guarantee.
+    #[must_use]
     pub const fn reproducible() -> Self {
         Self::new(
             DeterminismMode::Reproducible,
@@ -213,18 +218,22 @@ impl DeterminismPolicy {
         )
     }
 
+    #[must_use]
     pub const fn mode(self) -> DeterminismMode {
         self.mode
     }
 
+    #[must_use]
     pub const fn observable_order(self) -> ObservableOrder {
         self.observable_order
     }
 
+    #[must_use]
     pub const fn numeric_reproducibility(self) -> NumericReproducibility {
         self.numeric_reproducibility
     }
 
+    #[must_use]
     pub const fn requires_determinism(self) -> bool {
         matches!(
             self.mode,
@@ -232,6 +241,7 @@ impl DeterminismPolicy {
         )
     }
 
+    #[must_use]
     pub const fn requires_reproducibility(self) -> bool {
         self.mode.requires_reproducibility()
             || matches!(
@@ -245,6 +255,7 @@ impl DeterminismPolicy {
     /// The result never weakens either input's mode, ordering, or numerical
     /// reproducibility requirement. This operation is suitable for combining
     /// nested requirements before semantic validation.
+    #[must_use]
     pub const fn combine(self, other: Self) -> Self {
         Self {
             mode: stronger_mode(self.mode, other.mode),
@@ -266,7 +277,7 @@ const fn stronger_mode(left: DeterminismMode, right: DeterminismMode) -> Determi
 }
 
 const fn stronger_order(left: ObservableOrder, right: ObservableOrder) -> ObservableOrder {
-    use ObservableOrder::*;
+    use ObservableOrder::{LogicalKeyOrder, SemanticDependencies, SourceOrder};
 
     match (left, right) {
         (SourceOrder, _) | (_, SourceOrder) => SourceOrder,
@@ -279,7 +290,9 @@ const fn stronger_numeric_policy(
     left: NumericReproducibility,
     right: NumericReproducibility,
 ) -> NumericReproducibility {
-    use NumericReproducibility::*;
+    use NumericReproducibility::{
+        LanguageDefined, PreserveEvaluationOrder, RequireReproducibleResult, StableReduction,
+    };
 
     match (left, right) {
         (RequireReproducibleResult, _) | (_, RequireReproducibleResult) => {
@@ -322,6 +335,7 @@ impl OrderKey {
     }
 
     /// Construct the empty root key.
+    #[must_use]
     pub const fn root() -> Self {
         Self {
             components: Vec::new(),
@@ -329,21 +343,25 @@ impl OrderKey {
     }
 
     /// Return the logical components of this key.
+    #[must_use]
     pub fn components(&self) -> &[u128] {
         &self.components
     }
 
     /// Return whether this is the root key.
-    pub fn is_root(&self) -> bool {
+    #[must_use]
+    pub const fn is_root(&self) -> bool {
         self.components.is_empty()
     }
 
     /// Return the number of components.
-    pub fn depth(&self) -> usize {
+    #[must_use]
+    pub const fn depth(&self) -> usize {
         self.components.len()
     }
 
     /// Return a child key by appending one logical component.
+    #[must_use]
     pub fn child(&self, component: u128) -> Self {
         let mut components = self.components.clone();
         components.push(component);
@@ -351,6 +369,7 @@ impl OrderKey {
     }
 
     /// Return a key with another path appended.
+    #[must_use]
     pub fn extend(&self, suffix: impl IntoIterator<Item = u128>) -> Self {
         let mut components = self.components.clone();
         components.extend(suffix);
@@ -383,15 +402,15 @@ pub struct OrderedEvent<T> {
 }
 
 impl<T> OrderedEvent<T> {
-    pub fn new(key: OrderKey, payload: T) -> Self {
+    pub const fn new(key: OrderKey, payload: T) -> Self {
         Self { key, payload }
     }
 
-    pub fn key(&self) -> &OrderKey {
+    pub const fn key(&self) -> &OrderKey {
         &self.key
     }
 
-    pub fn payload(&self) -> &T {
+    pub const fn payload(&self) -> &T {
         &self.payload
     }
 
@@ -454,16 +473,19 @@ impl<T> Default for OrderedEvents<T> {
 }
 
 impl<T> OrderedEvents<T> {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Number of currently stored events.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.events.len()
     }
 
     /// Whether no events are stored.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
@@ -472,6 +494,10 @@ impl<T> OrderedEvents<T> {
     ///
     /// On a duplicate, the new payload is returned to the caller and the
     /// existing event remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(DeterminismError, T)`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(&mut self, key: OrderKey, payload: T) -> Result<(), (DeterminismError, T)> {
         use std::collections::btree_map::Entry;
 
@@ -490,6 +516,7 @@ impl<T> OrderedEvents<T> {
     }
 
     /// Inspect the event associated with a key.
+    #[must_use]
     pub fn get(&self, key: &OrderKey) -> Option<&T> {
         self.events.get(key)
     }
@@ -506,6 +533,7 @@ impl<T> OrderedEvents<T> {
 
     /// Consume the collection and return events in ascending logical-key
     /// order.
+    #[must_use]
     pub fn into_ordered(self) -> Vec<OrderedEvent<T>> {
         self.events
             .into_iter()
@@ -532,7 +560,7 @@ impl<T> OrderedEvents<T> {
 ///
 /// An empty iterator returns `None`; a singleton returns its only value
 /// without calling the reducer.
-pub fn reduce_ordered<I, F>(values: I, mut combine: F) -> Option<I::Item>
+pub fn reduce_ordered<I, F>(values: I, combine: F) -> Option<I::Item>
 where
     I: IntoIterator,
     F: FnMut(I::Item, I::Item) -> I::Item,
@@ -540,14 +568,18 @@ where
     let mut values = values.into_iter();
     let first = values.next()?;
 
-    Some(values.fold(first, |accumulator, value| combine(accumulator, value)))
+    Some(values.fold(first, combine))
 }
 
 /// Reduce values in order while propagating an error.
 ///
 /// The first error encountered in iteration order is returned. Partial
 /// accumulator state is not returned on failure.
-pub fn try_reduce_ordered<I, F, T, E>(values: I, mut combine: F) -> Result<Option<T>, E>
+///
+/// # Errors
+///
+/// Returns an error when the conversion fails.
+pub fn try_reduce_ordered<I, F, T, E>(values: I, combine: F) -> Result<Option<T>, E>
 where
     I: IntoIterator<Item = T>,
     F: FnMut(T, T) -> Result<T, E>,
@@ -558,9 +590,7 @@ where
         return Ok(None);
     };
 
-    values
-        .try_fold(first, |accumulator, value| combine(accumulator, value))
-        .map(Some)
+    values.try_fold(first, combine).map(Some)
 }
 
 /// Validate that a policy permits a requested implementation property.
@@ -568,6 +598,10 @@ where
 /// This function only checks the supplied policy and property. It cannot
 /// inspect a program, prove that its effects are deterministic, or certify
 /// that a backend implementation satisfies the property.
+///
+/// # Errors
+///
+/// Returns a [`DeterminismError`] when the input violates this function's preconditions.
 pub fn require_logical_key_order(policy: DeterminismPolicy) -> Result<(), DeterminismError> {
     match policy.observable_order() {
         ObservableOrder::LogicalKeyOrder => Ok(()),
@@ -586,6 +620,10 @@ pub fn require_logical_key_order(policy: DeterminismPolicy) -> Result<(), Determ
 ///
 /// This checks the declared numerical policy only. The numeric subsystem must
 /// still supply a suitable reducer and prove that it satisfies the contract.
+///
+/// # Errors
+///
+/// Returns a [`DeterminismError`] when the input violates this function's preconditions.
 pub fn require_stable_reduction(policy: DeterminismPolicy) -> Result<(), DeterminismError> {
     match policy.numeric_reproducibility() {
         NumericReproducibility::StableReduction
@@ -697,7 +735,7 @@ mod tests {
         assert_eq!(
             ordered
                 .into_iter()
-                .map(|event| event.into_parts())
+                .map(super::OrderedEvent::into_parts)
                 .collect::<Vec<_>>(),
             vec![
                 (OrderKey::from(2), "first"),
@@ -741,7 +779,9 @@ mod tests {
 
     #[test]
     fn ordered_reduction_preserves_input_order() {
-        let result = reduce_ordered(["a", "b", "c"], |left, right| format!("({left}+{right})"));
+        let result = reduce_ordered(["a", "b", "c"].map(String::from), |left, right| {
+            format!("({left}+{right})")
+        });
 
         assert_eq!(result.as_deref(), Some("((a+b)+c)"));
     }

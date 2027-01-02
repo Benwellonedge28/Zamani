@@ -159,6 +159,10 @@ impl ModuleBuilder {
     ///
     /// The caller is responsible for ensuring that `id` is unique in the
     /// enclosing program's identity scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleBuilderError`] when `named` fails.
     pub fn new(id: ModuleId, name: impl Into<String>) -> Result<Self, ModuleBuilderError> {
         let module = BuiltZcirModule::named(id, name).map_err(ModuleBuilderError::Module)?;
 
@@ -197,6 +201,14 @@ impl ModuleBuilder {
     ///
     /// The returned error retains structured details. No function is
     /// silently replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(ModuleBuilderError, ZcirFunction)`] when the entry cannot be inserted, for example because it is already present.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn insert_function(
         &mut self,
         function: ZcirFunction,
@@ -218,6 +230,14 @@ impl ModuleBuilder {
     /// This method is useful for adapters receiving an identity separately
     /// from a function payload. It rejects a mismatch before insertion.
     /// The caller retains the rejected function on every failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(ModuleBuilderError, ZcirFunction)`] when the entry cannot be inserted, for example because it is already present.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn insert_function_with_id(
         &mut self,
         expected: FunctionId,
@@ -277,6 +297,10 @@ impl ModuleBuilder {
     ///
     /// Do not encode types, effects, capabilities, resource requirements,
     /// authorization policy, or operation semantics in metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleBuilderError`] when the new value is rejected.
     pub fn set_metadata(
         &mut self,
         key: impl Into<String>,
@@ -300,6 +324,10 @@ impl ModuleBuilder {
     /// This rechecks module-local invariants. It does not replace full-IR
     /// verification of referenced regions, values, types, symbols, effects,
     /// or cross-module relationships.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleBuilderError`] when `validate` fails.
     pub fn finish(self) -> Result<BuiltZcirModule, ModuleBuilderError> {
         self.module.validate().map_err(ModuleBuilderError::Module)?;
 

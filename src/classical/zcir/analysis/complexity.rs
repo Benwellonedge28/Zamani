@@ -330,6 +330,10 @@ impl ComplexityProblem {
     }
 
     /// Register a block with caller-supplied complexity facts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the item cannot be added, for example because it is already present.
     pub fn add_block(&mut self, block: BlockId, cost: BlockCost) -> ComplexityResult<()> {
         if self.blocks.contains_key(&block) {
             return Err(ComplexityError::DuplicateBlock { block });
@@ -348,6 +352,10 @@ impl ComplexityProblem {
     /// Set the graph entry block.
     ///
     /// The entry must already be registered and can be set only once.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the new value is rejected.
     pub fn set_entry(&mut self, block: BlockId) -> ComplexityResult<()> {
         if !self.blocks.contains_key(&block) {
             return Err(ComplexityError::UnknownEntryBlock { block });
@@ -367,6 +375,10 @@ impl ComplexityProblem {
     /// Add a directed control-flow edge.
     ///
     /// Duplicate edges are idempotent for this block-level analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `get_mut` fails.
     pub fn add_edge(&mut self, source: BlockId, destination: BlockId) -> ComplexityResult<()> {
         let facts = self
             .blocks
@@ -393,6 +405,14 @@ impl ComplexityProblem {
     ///
     /// The algorithm is iterative. A nonempty graph requires an entry block.
     /// Every successor endpoint is validated before reachability is computed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `get_mut` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn analyze(&self) -> ComplexityResult<ComplexityAnalysis> {
         if self.blocks.is_empty() {
             return Ok(ComplexityAnalysis::empty());
@@ -559,7 +579,7 @@ pub struct ComplexityAnalysis {
 }
 
 impl ComplexityAnalysis {
-    fn empty() -> Self {
+    const fn empty() -> Self {
         Self {
             total_blocks: 0,
             total_edges: 0,

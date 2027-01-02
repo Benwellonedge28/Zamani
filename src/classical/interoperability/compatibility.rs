@@ -301,6 +301,10 @@ impl CompatibilityEvidence {
     /// version. If either side omits a version, version compatibility is
     /// unknown.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn from_endpoint_identity(
         source: &DataExchangeEndpoint,
         destination: &DataExchangeEndpoint,
@@ -503,6 +507,10 @@ impl CompatibilityReport {
     ///
     /// `Compatible` returns `Ok(())`. Migration-required and indeterminate
     /// statuses are not silently treated as compatible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalError`] when the input violates this function's preconditions.
     pub fn ensure_compatible(&self) -> Result<(), ClassicalError> {
         match self.status {
             CompatibilityStatus::Compatible => Ok(()),
@@ -570,6 +578,10 @@ impl CompatibilityChecker {
     /// Contract validation does not prove codec availability, schema
     /// validity, payload validity, or target feasibility. The result is
     /// therefore a data-boundary identity assessment only.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn assess_contract(
         contract: &DataExchangeContract,
         policy: CompatibilityPolicy,
@@ -593,27 +605,20 @@ impl CompatibilityChecker {
 fn evaluate_facts(facts: &[CompatibilityFact], policy: CompatibilityPolicy) -> CompatibilityStatus {
     // Explicit incompatibility always wins. A policy must never turn known
     // incompatibility into acceptance.
-    if facts
-        .iter()
-        .any(|fact| *fact == CompatibilityFact::Incompatible)
-    {
+    if facts.contains(&CompatibilityFact::Incompatible) {
         return CompatibilityStatus::Incompatible;
     }
 
     // Unknown evidence is not equivalent to compatibility. Even if another
     // dimension requires migration, missing evidence prevents a reliable
     // final decision.
-    if facts.iter().any(|fact| *fact == CompatibilityFact::Unknown) {
+    if facts.contains(&CompatibilityFact::Unknown) {
         return CompatibilityStatus::Indeterminate;
     }
 
-    let has_migration = facts
-        .iter()
-        .any(|fact| *fact == CompatibilityFact::RequiresMigration);
+    let has_migration = facts.contains(&CompatibilityFact::RequiresMigration);
 
-    let has_declared_compatibility = facts
-        .iter()
-        .any(|fact| *fact == CompatibilityFact::Compatible);
+    let has_declared_compatibility = facts.contains(&CompatibilityFact::Compatible);
 
     match policy {
         CompatibilityPolicy::Exact => {

@@ -103,8 +103,8 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::zuir::version::{
-    Compatibility, CompatibilityDecision, CompatibilityPolicy, CompatibilityReason, DialectVersion,
-    LanguageVersion, VersionTriple,
+    Compatibility, CompatibilityDecision, CompatibilityPolicy, DialectVersion, LanguageVersion,
+    VersionTriple,
 };
 
 /// Current ZCIR logical-schema version.
@@ -409,7 +409,7 @@ impl ZcirCompatibility {
 /// This delegates the decision to ZUIR's canonical compatibility machinery.
 /// It does not perform a migration.
 #[must_use]
-pub const fn check_schema_compatibility(
+pub fn check_schema_compatibility(
     source: ZcirSchemaVersion,
     policy: CompatibilityPolicy,
 ) -> CompatibilityDecision {
@@ -421,7 +421,7 @@ pub const fn check_schema_compatibility(
 /// Call this before decoding an artifact whose format is not already trusted.
 /// This function does not decode bytes or establish that the encoding is valid.
 #[must_use]
-pub const fn check_format_compatibility(
+pub fn check_format_compatibility(
     source: ZcirFormatVersion,
     policy: CompatibilityPolicy,
 ) -> CompatibilityDecision {
@@ -434,7 +434,7 @@ pub const fn check_format_compatibility(
 /// supplied policies. The artifact still requires decoding, structural
 /// verification, and any other applicable validation.
 #[must_use]
-pub const fn check_artifact_compatibility(
+pub fn check_artifact_compatibility(
     manifest: ZcirVersionManifest,
     schema_policy: CompatibilityPolicy,
     format_policy: CompatibilityPolicy,
@@ -448,6 +448,7 @@ pub const fn check_artifact_compatibility(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::zuir::version::CompatibilityReason;
 
     const LANGUAGE: LanguageVersion = LanguageVersion::new(1, 0, 0);
 
@@ -554,9 +555,21 @@ mod tests {
     fn older_versions_require_explicit_migration_under_exact_policy() {
         let source = ZcirSchemaVersion::new(1, 0, 0);
         let current = ZcirSchemaVersion::new(1, 1, 0);
-        let policy = CompatibilityPolicy::exact(current.components());
 
-        let result = check_schema_compatibility(source, policy);
+        // An exact policy supports only the current version.
+        let exact = CompatibilityPolicy::exact(current.components());
+        let rejected = check_schema_compatibility(source, exact);
+        assert_eq!(rejected.compatibility(), Compatibility::Incompatible);
+        assert_eq!(
+            rejected.reason(),
+            CompatibilityReason::BelowMinimumSupported
+        );
+
+        // A policy whose range reaches the older version admits it only
+        // through an explicit migration.
+        let ranged = CompatibilityPolicy::new(current.components(), source.components(), false)
+            .expect("valid compatibility range");
+        let result = check_schema_compatibility(source, ranged);
 
         assert_eq!(result.compatibility(), Compatibility::RequiresMigration);
         assert_eq!(result.reason(), CompatibilityReason::MigrationRequired);

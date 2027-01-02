@@ -70,7 +70,7 @@
 //! - `memory/mod.rs` declares `pub mod borrowing;`.
 //! - `memory/ownership.rs` exposes the canonical ownership adapter.
 //! - The semantic analyzer constructs borrow records after resolving source
-//!   expressions and reference values to canonical ValueIds.
+//!   expressions and reference values to canonical `ValueIds`.
 //! - Lifetime and alias verifiers consume the borrow index alongside
 //!   region information, memory places and control-flow information.
 //! - Lowering preserves established borrow and lifetime obligations.
@@ -78,7 +78,7 @@
 //!
 //! # Freeze rule
 //!
-//! Do not add a parallel ValueId, RegionId, reference type, ownership kind,
+//! Do not add a parallel `ValueId`, `RegionId`, reference type, ownership kind,
 //! or lifetime engine here. Changes to semantic invariants require an
 //! explicit review of the canonical ownership verifier and normative
 //! semantic specification.
@@ -165,7 +165,7 @@ pub enum BorrowError {
 ///
 /// `source` identifies the value from which the borrow originates.
 /// `reference` identifies the semantic value representing the borrowed
-/// reference. These are distinct ValueIds.
+/// reference. These are distinct `ValueIds`.
 ///
 /// `region` identifies the region in which the reference contract is
 /// declared. `None` means that the contract does not identify a specific
@@ -201,6 +201,10 @@ impl BorrowRecord {
     /// This constructor does not establish that the source exists, that the
     /// source permits borrowing, or that the reference outlives its uses.
     /// Those checks require canonical contracts and semantic context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         source: ValueId,
         reference: ValueId,
@@ -227,6 +231,10 @@ impl BorrowRecord {
     ///
     /// This checks local contract consistency only. It does not perform
     /// alias analysis, control-flow analysis or lifetime inference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `contract`, `validate`, `validate_source_capability` or `validate_reference_contract` fails.
     pub fn validate_against(&self, ownership: &OwnershipIndex) -> BorrowResult<()> {
         if self.source == self.reference {
             return Err(BorrowError::SelfBorrow);
@@ -261,6 +269,10 @@ impl BorrowRecord {
     ///
     /// The event is associated with the source value, because borrowing uses
     /// the source without transferring ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn to_ownership_use(&self) -> OwnershipResult<OwnershipUse> {
         let kind = match self.mutability {
             BorrowMutability::Shared => OwnershipUseKind::BorrowShared,
@@ -272,7 +284,7 @@ impl BorrowRecord {
 }
 
 /// Check that the source contract allows the requested borrowing mode.
-fn validate_source_capability(
+const fn validate_source_capability(
     contract: &OwnershipContract,
     mutability: BorrowMutability,
 ) -> BorrowResult<()> {
@@ -316,7 +328,7 @@ fn validate_reference_contract(
 /// index. Multiple references may borrow the same source; whether their
 /// lifetimes and access modes may overlap is a separate semantic check.
 ///
-/// The canonical OwnershipIndex remains the authority for ownership
+/// The canonical `OwnershipIndex` remains the authority for ownership
 /// contracts and ownership-use events.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BorrowIndex {
@@ -325,21 +337,25 @@ pub struct BorrowIndex {
 
 impl BorrowIndex {
     /// Construct an empty borrow index.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Number of indexed borrow records.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.records.len()
     }
 
     /// Whether the index contains no borrow records.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
     /// Look up the borrow record for a resulting reference value.
+    #[must_use]
     pub fn get(&self, reference: ValueId) -> Option<&BorrowRecord> {
         self.records.get(&reference)
     }
@@ -390,6 +406,10 @@ impl BorrowIndex {
     ///
     /// This is useful after deserialization or when validating a completed
     /// semantic model. It does not prove whole-program borrow safety.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_against` fails.
     pub fn validate_against(&self, ownership: &OwnershipIndex) -> BorrowResult<()> {
         for (key, record) in &self.records {
             if *key != record.reference {
@@ -408,7 +428,7 @@ impl BorrowIndex {
     /// Remove a record from this local index.
     ///
     /// This operation does not remove the corresponding canonical ownership
-    /// event, because OwnershipIndex intentionally has no event-removal API.
+    /// event, because `OwnershipIndex` intentionally has no event-removal API.
     /// Use this only when rebuilding the indexes together or discarding the
     /// whole analysis result.
     pub fn remove_local(&mut self, reference: ValueId) -> Option<BorrowRecord> {
@@ -418,7 +438,7 @@ impl BorrowIndex {
     /// Clear all records from this local index.
     ///
     /// Canonical ownership-use events are not removed. Rebuild or discard
-    /// the corresponding OwnershipIndex when resetting an analysis.
+    /// the corresponding `OwnershipIndex` when resetting an analysis.
     pub fn clear_local(&mut self) {
         self.records.clear();
     }

@@ -228,7 +228,7 @@ impl<T> ClassicalVector<T> {
     ///
     /// This preserves the supplied vector's current length and capacity.
     #[must_use]
-    pub fn from_vec(elements: Vec<T>) -> Self {
+    pub const fn from_vec(elements: Vec<T>) -> Self {
         Self { elements }
     }
 
@@ -237,6 +237,10 @@ impl<T> ClassicalVector<T> {
     /// The requested capacity is a reservation request, not a semantic
     /// vector-length limit. A successful reservation does not initialize
     /// elements or change the vector's logical length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_reserve_exact` fails.
     pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalVectorError> {
         let mut elements = Vec::new();
 
@@ -257,6 +261,10 @@ impl<T> ClassicalVector<T> {
     ///
     /// If a later reservation fails, the partially constructed vector is
     /// dropped and the allocation error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_with_capacity` or `try_push` fails.
     pub fn try_from_iter<I>(iter: I) -> Result<Self, ClassicalVectorError>
     where
         I: IntoIterator<Item = T>,
@@ -278,6 +286,10 @@ impl<T> ClassicalVector<T> {
     /// Allocation is fallible. The element type must implement `Clone`.
     /// If cloning an element itself panics, the panic is not converted into
     /// an allocation error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_with_capacity` fails.
     pub fn try_clone(&self) -> Result<Self, ClassicalVectorError>
     where
         T: Clone,
@@ -297,13 +309,13 @@ impl<T> ClassicalVector<T> {
 
     /// Returns the number of elements currently stored.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Returns whether the vector contains no elements.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
@@ -312,12 +324,16 @@ impl<T> ClassicalVector<T> {
     /// Capacity is an implementation detail, not the vector's logical length
     /// or a promise that future allocations will succeed.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.elements.capacity()
     }
 
     /// Returns the number of elements that can be added without reallocation.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn remaining_capacity(&self) -> usize {
         self.capacity().saturating_sub(self.len())
     }
@@ -325,6 +341,10 @@ impl<T> ClassicalVector<T> {
     /// Fallibly reserves capacity for at least `additional` more elements.
     ///
     /// Existing elements and their order remain unchanged if reservation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when the conversion fails.
     pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalVectorError> {
         self.elements
             .try_reserve(additional)
@@ -336,6 +356,10 @@ impl<T> ClassicalVector<T> {
 
     /// Fallibly reserves capacity for at least `additional` more elements,
     /// requesting an allocation as close as possible to the required size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when the conversion fails.
     pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalVectorError> {
         self.elements.try_reserve_exact(additional).map_err(|_| {
             ClassicalVectorError::AllocationFailed {
@@ -350,6 +374,10 @@ impl<T> ClassicalVector<T> {
     /// The underlying representation already uses `usize` for indexing and
     /// length. No narrowing conversion or fixed-width semantic length is used.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn logical_size(&self) -> usize {
         self.len()
     }
@@ -372,7 +400,7 @@ impl<T> ClassicalVector<T> {
 
     /// Returns the elements as a slice.
     #[must_use]
-    pub fn as_slice(&self) -> &[T] {
+    pub const fn as_slice(&self) -> &[T] {
         self.elements.as_slice()
     }
 
@@ -380,7 +408,7 @@ impl<T> ClassicalVector<T> {
     ///
     /// The slice permits element mutation but cannot change vector length.
     #[must_use]
-    pub fn as_mut_slice(&mut self) -> &mut [T] {
+    pub const fn as_mut_slice(&mut self) -> &mut [T] {
         self.elements.as_mut_slice()
     }
 
@@ -395,6 +423,10 @@ impl<T> ClassicalVector<T> {
     }
 
     /// Returns a checked slice for the half-open range `start..end`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when the item is not found.
     pub fn get_range(&self, range: Range<usize>) -> Result<&[T], ClassicalVectorError> {
         if range.start > range.end || range.end > self.len() {
             return Err(ClassicalVectorError::InvalidRange {
@@ -428,6 +460,10 @@ impl<T> ClassicalVector<T> {
     ///
     /// If `index` is invalid, the operation returns an error and leaves the
     /// vector unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `get_mut` fails.
     pub fn replace(&mut self, index: usize, value: T) -> Result<T, ClassicalVectorError> {
         let len = self.len();
 
@@ -451,6 +487,10 @@ impl<T> ClassicalVector<T> {
     ///
     /// On allocation failure, existing elements remain unchanged. The supplied
     /// value is consumed by this call and dropped if the operation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_reserve` fails.
     pub fn try_push(&mut self, value: T) -> Result<(), ClassicalVectorError> {
         if self.len() == self.capacity() {
             self.try_reserve(1)?;
@@ -464,6 +504,10 @@ impl<T> ClassicalVector<T> {
     ///
     /// Positions in `0..=len` are valid. Allocation is reserved before
     /// mutation, so allocation failure leaves the vector unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_reserve` fails.
     pub fn try_insert(&mut self, index: usize, value: T) -> Result<(), ClassicalVectorError> {
         let len = self.len();
 
@@ -486,6 +530,10 @@ impl<T> ClassicalVector<T> {
     /// If a later allocation fails, elements already appended by this
     /// operation remain appended. `elements_added` reports that partial
     /// progress. The original elements are never silently truncated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_reserve` fails.
     pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalVectorError>
     where
         I: IntoIterator<Item = T>,
@@ -499,9 +547,7 @@ impl<T> ClassicalVector<T> {
             self.try_reserve(lower_bound)?;
         }
 
-        let mut elements_added = 0usize;
-
-        for value in iterator {
+        for (elements_added, value) in iterator.enumerate() {
             if self.len() == self.capacity() {
                 if let Err(error) = self.try_reserve(1) {
                     return Err(match error {
@@ -517,7 +563,6 @@ impl<T> ClassicalVector<T> {
             }
 
             self.elements.push(value);
-            elements_added += 1;
         }
 
         Ok(())
@@ -527,6 +572,10 @@ impl<T> ClassicalVector<T> {
     ///
     /// Capacity is reserved before any elements are appended. If allocation
     /// fails, the vector remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_reserve` fails.
     pub fn try_extend_cloned(&mut self, value: &T, count: usize) -> Result<(), ClassicalVectorError>
     where
         T: Clone,
@@ -546,6 +595,10 @@ impl<T> ClassicalVector<T> {
     /// Capacity is reserved before the closure is invoked. When shrinking,
     /// excess elements are dropped. When growing, allocation failure leaves
     /// the original vector unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when `try_reserve` fails.
     pub fn try_resize_with<F>(
         &mut self,
         new_len: usize,
@@ -583,6 +636,10 @@ impl<T> ClassicalVector<T> {
     /// Removes and returns the element at `index`, shifting later elements.
     ///
     /// Returns an error for an invalid index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalVectorError`] when the item is not present.
     pub fn try_remove(&mut self, index: usize) -> Result<T, ClassicalVectorError> {
         let len = self.len();
 
@@ -648,11 +705,14 @@ impl<T> ClassicalVector<T> {
     }
 
     /// Returns the number of elements satisfying `predicate`.
-    pub fn count_where<P>(&self, predicate: P) -> usize
+    pub fn count_where<P>(&self, mut predicate: P) -> usize
     where
         P: FnMut(&T) -> bool,
     {
-        self.elements.iter().filter(predicate).count()
+        self.elements
+            .iter()
+            .filter(|element| predicate(element))
+            .count()
     }
 
     // -------------------------------------------------------------------------
@@ -664,7 +724,7 @@ impl<T> ClassicalVector<T> {
     /// Use this to interoperate with APIs that accept contiguous slices.
     /// Mutation of vector length remains controlled by this abstraction.
     #[must_use]
-    pub fn as_vec_slice(&self) -> &[T] {
+    pub const fn as_vec_slice(&self) -> &[T] {
         self.elements.as_slice()
     }
 
@@ -749,9 +809,13 @@ pub type ClassicalVectorIter<'a, T> = core::slice::Iter<'a, T>;
 /// The concrete iterator returned by [`ClassicalVector::iter`] implements
 /// `ExactSizeIterator` and `FusedIterator`.
 #[allow(dead_code)]
-fn _assert_vector_iterator_contract<T>(iterator: ClassicalVectorIter<'_, T>)
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+const fn _assert_vector_iterator_contract<'a, T>(iterator: ClassicalVectorIter<'a, T>)
 where
-    ClassicalVectorIter<'_, T>: ExactSizeIterator + FusedIterator,
+    ClassicalVectorIter<'a, T>: ExactSizeIterator + FusedIterator,
 {
     let _ = iterator;
 }
@@ -873,6 +937,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::reversed_empty_ranges,
+        reason = "the test checks that a reversed range is rejected"
+    )]
     fn checked_ranges_accept_empty_and_full_ranges() {
         let vector = ClassicalVector::from_vec(vec![2, 4, 6]);
 
@@ -951,7 +1019,7 @@ mod tests {
 
         assert!(vector.is_empty());
         assert_eq!(vector.len(), 0);
-        assert_eq!(vector.as_slice(), &[]);
+        assert!(vector.as_slice().is_empty());
     }
 
     #[test]

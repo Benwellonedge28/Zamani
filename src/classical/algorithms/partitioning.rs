@@ -548,12 +548,23 @@ mod tests {
                     assert_eq!(pair[0].end, pair[1].start);
                 }
 
-                let shortest = ranges.iter().map(|range| range.len()).min().unwrap();
-                let longest = ranges.iter().map(|range| range.len()).max().unwrap();
+                let shortest = ranges
+                    .iter()
+                    .map(std::iter::ExactSizeIterator::len)
+                    .min()
+                    .unwrap();
+                let longest = ranges
+                    .iter()
+                    .map(std::iter::ExactSizeIterator::len)
+                    .max()
+                    .unwrap();
 
                 assert!(longest - shortest <= 1);
                 assert_eq!(
-                    ranges.iter().map(|range| range.len()).sum::<usize>(),
+                    ranges
+                        .iter()
+                        .map(std::iter::ExactSizeIterator::len)
+                        .sum::<usize>(),
                     length
                 );
             }

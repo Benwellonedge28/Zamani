@@ -97,7 +97,7 @@ fn block_id(value: u128) -> BlockId {
 
 /// Build a locally valid, empty canonical block.
 fn empty_block(value: u128) -> ZuirBlock {
-    let mut block = ZuirBlock::new(block_id(value));
+    let block = ZuirBlock::new(block_id(value));
     block
         .validate()
         .expect("a newly constructed empty block should be valid");
@@ -141,12 +141,20 @@ fn zuir_bytes(value: &Value) -> Result<Vec<u8>, zuir_canonical::CanonicalError> 
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn zcir_and_zuir_share_the_same_canonical_block_type() {
+    // This is a compile-time type compatibility assertion.
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
+    fn assert_same_type<T>(_: &T, _: &T) {}
+
     let zcir_block = ZcirBlock::new(block_id(1));
     let zuir_block = ZuirBlock::new(block_id(2));
-
-    // This is a compile-time type compatibility assertion.
-    fn assert_same_type<T>(_: &T, _: &T) {}
     assert_same_type(&zcir_block, &zuir_block);
 }
 
@@ -169,6 +177,10 @@ fn block_identity_survives_zcir_to_zuir_to_zcir_adaptation() {
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn canonical_bytes_do_not_depend_on_the_zcir_or_zuir_entry_point() {
     let fixture = portable_fixture();
 
@@ -228,7 +240,7 @@ fn canonical_output_orders_object_keys_without_reordering_arrays() {
 
     assert!(alpha_position < zeta_position);
     assert!(
-        rendered.find("[3,2,1]").is_some(),
+        rendered.contains("[3,2,1]"),
         "canonical serialization must preserve array element order"
     );
 }
@@ -249,6 +261,10 @@ fn canonical_serialization_preserves_unicode_and_escaped_text() {
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn canonical_serialization_handles_empty_and_scalar_values() {
     let fixtures = [
         Value::Null,

@@ -100,7 +100,6 @@
 //! guarantees, range behavior, or public errors require compatibility review.
 
 use core::fmt;
-use core::iter::FusedIterator;
 use core::ops::Range;
 use std::collections::TryReserveError;
 
@@ -214,13 +213,17 @@ impl<T> ClassicalSequence<T> {
 
     /// Wraps an existing vector without copying its elements.
     #[must_use]
-    pub fn from_vec(elements: Vec<T>) -> Self {
+    pub const fn from_vec(elements: Vec<T>) -> Self {
         Self { elements }
     }
 
     /// Creates an empty sequence and fallibly reserves capacity.
     ///
     /// Capacity is a reservation request, not a maximum length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve_exact` fails.
     pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalSequenceError> {
         let mut elements = Vec::new();
 
@@ -238,6 +241,10 @@ impl<T> ClassicalSequence<T> {
     ///
     /// The iterator's size hint is not treated as a semantic limit.
     /// If reservation fails, the partially built sequence is dropped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_with_capacity` or `try_push` fails.
     pub fn try_from_iter<I>(iter: I) -> Result<Self, ClassicalSequenceError>
     where
         I: IntoIterator<Item = T>,
@@ -257,6 +264,10 @@ impl<T> ClassicalSequence<T> {
     ///
     /// If cloning an element itself panics, that panic is not converted into
     /// an allocation error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_with_capacity` fails.
     pub fn try_clone(&self) -> Result<Self, ClassicalSequenceError>
     where
         T: Clone,
@@ -276,13 +287,13 @@ impl<T> ClassicalSequence<T> {
 
     /// Returns the number of stored elements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Returns whether the sequence is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
@@ -290,12 +301,16 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Capacity is an implementation detail, not a semantic size limit.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.elements.capacity()
     }
 
     /// Returns the number of elements that can be added without reallocation.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn remaining_capacity(&self) -> usize {
         self.capacity().saturating_sub(self.len())
     }
@@ -303,6 +318,10 @@ impl<T> ClassicalSequence<T> {
     /// Fallibly reserves capacity for at least `additional` more elements.
     ///
     /// Existing contents remain unchanged if reservation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the conversion fails.
     pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalSequenceError> {
         self.elements.try_reserve(additional).map_err(|_| {
             ClassicalSequenceError::AllocationFailed {
@@ -314,6 +333,10 @@ impl<T> ClassicalSequence<T> {
 
     /// Fallibly reserves capacity for at least `additional` more elements,
     /// requesting an exact reservation where supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the conversion fails.
     pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalSequenceError> {
         self.elements.try_reserve_exact(additional).map_err(|_| {
             ClassicalSequenceError::AllocationFailed {
@@ -365,7 +388,7 @@ impl<T> ClassicalSequence<T> {
 
     /// Returns the elements as an immutable slice.
     #[must_use]
-    pub fn as_slice(&self) -> &[T] {
+    pub const fn as_slice(&self) -> &[T] {
         self.elements.as_slice()
     }
 
@@ -374,13 +397,17 @@ impl<T> ClassicalSequence<T> {
     /// This permits in-place element mutation but cannot change sequence
     /// length or backing-storage ownership.
     #[must_use]
-    pub fn as_mut_slice(&mut self) -> &mut [T] {
+    pub const fn as_mut_slice(&mut self) -> &mut [T] {
         self.elements.as_mut_slice()
     }
 
     /// Returns a checked borrowed view of `start..end`.
     ///
     /// Empty ranges are valid when `start == end <= len`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the item is not found.
     pub fn get_range(&self, range: Range<usize>) -> Result<&[T], ClassicalSequenceError> {
         if range.start > range.end || range.end > self.len() {
             return Err(ClassicalSequenceError::InvalidRange {
@@ -402,6 +429,10 @@ impl<T> ClassicalSequence<T> {
     }
 
     /// Returns a mutable borrowed view of `start..end`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the item is not found.
     pub fn get_range_mut(
         &mut self,
         range: Range<usize>,
@@ -466,6 +497,10 @@ impl<T> ClassicalSequence<T> {
     /// Fallibly appends an element.
     ///
     /// On reservation failure, the sequence is unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve` fails.
     pub fn try_push(&mut self, value: T) -> Result<(), ClassicalSequenceError> {
         self.elements
             .try_reserve(1)
@@ -483,6 +518,10 @@ impl<T> ClassicalSequence<T> {
     /// Valid insertion positions are `0..=len`. Returns an error for an
     /// invalid position or a reservation failure. The sequence is unchanged
     /// on either failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve` fails.
     pub fn try_insert(&mut self, index: usize, value: T) -> Result<(), ClassicalSequenceError> {
         if index > self.len() {
             return Err(ClassicalSequenceError::IndexOutOfBounds {
@@ -521,6 +560,10 @@ impl<T> ClassicalSequence<T> {
     /// The operation is incremental. If a later reservation fails, earlier
     /// successfully appended elements remain. `elements_added` reports the
     /// number of elements appended by this call before failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the conversion fails.
     pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalSequenceError>
     where
         I: IntoIterator<Item = T>,
@@ -550,6 +593,10 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Reservation occurs before either sequence is modified. If reservation
     /// fails, both sequences retain their original contents.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve` fails.
     pub fn try_append(&mut self, other: &mut Self) -> Result<(), ClassicalSequenceError> {
         let additional = other.len();
 
@@ -597,6 +644,10 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Returns `Err((index, value))` if the index is invalid. The supplied
     /// value is returned to the caller in that case.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(usize, T)`] when the replacement is rejected.
     pub fn replace(&mut self, index: usize, value: T) -> Result<T, (usize, T)> {
         if index >= self.len() {
             return Err((index, value));
@@ -623,6 +674,10 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Returns an error if `index > len`. A valid split may allocate storage
     /// for the returned sequence using the standard allocator behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the input violates this function's preconditions.
     pub fn split_off(&mut self, index: usize) -> Result<Self, ClassicalSequenceError> {
         if index > self.len() {
             return Err(ClassicalSequenceError::IndexOutOfBounds {
@@ -648,7 +703,11 @@ impl<T> ClassicalSequence<T> {
     /// A contiguous sequence has no ordering or uniqueness invariant to
     /// validate. This method exists for uniform diagnostics and integration
     /// tests, and succeeds for every safely constructed instance.
-    pub fn validate(&self) -> Result<(), ClassicalSequenceInvariantError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceInvariantError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), ClassicalSequenceInvariantError> {
         Ok(())
     }
 }
@@ -760,8 +819,6 @@ impl<T> core::ops::IndexMut<usize> for ClassicalSequence<T> {
     }
 }
 
-impl<T> FusedIterator for std::vec::IntoIter<T> {}
-
 #[cfg(test)]
 mod tests {
     use super::{ClassicalSequence, ClassicalSequenceError};
@@ -833,12 +890,16 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::reversed_empty_ranges,
+        reason = "the test checks that a reversed range is rejected"
+    )]
     fn ranges_are_half_open() {
         let sequence = ClassicalSequence::from_vec(vec![0, 1, 2, 3, 4]);
 
         assert_eq!(sequence.get_range(1..4).expect("range"), &[1, 2, 3]);
-        assert_eq!(sequence.get_range(2..2).expect("empty range"), &[]);
-        assert_eq!(sequence.get_range(5..5).expect("end range"), &[]);
+        assert!(sequence.get_range(2..2).expect("empty range").is_empty());
+        assert!(sequence.get_range(5..5).expect("end range").is_empty());
         assert!(sequence.get_range(4..2).is_err());
         assert!(sequence.get_range(0..6).is_err());
     }
@@ -938,7 +999,7 @@ mod tests {
 
     #[test]
     fn clone_is_independent() {
-        let mut original = ClassicalSequence::from_vec(vec![1, 2, 3]);
+        let original = ClassicalSequence::from_vec(vec![1, 2, 3]);
         let mut cloned = original.try_clone().expect("clone");
 
         cloned.replace(0, 99).expect("replace");

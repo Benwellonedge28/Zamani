@@ -237,6 +237,10 @@ pub struct CompatibilityDescriptor {
 
 impl CompatibilityDescriptor {
     /// Creates a descriptor and validates its domain and feature identifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityDescriptorError`] when `collect_valid_features` fails.
     pub fn new(
         domain: impl Into<String>,
         contract_version: CompatibilityVersion,
@@ -288,13 +292,13 @@ impl CompatibilityDescriptor {
 
     /// Returns required features in deterministic order.
     #[must_use]
-    pub fn required_features(&self) -> &BTreeSet<String> {
+    pub const fn required_features(&self) -> &BTreeSet<String> {
         &self.required_features
     }
 
     /// Returns optional features in deterministic order.
     #[must_use]
-    pub fn optional_features(&self) -> &BTreeSet<String> {
+    pub const fn optional_features(&self) -> &BTreeSet<String> {
         &self.optional_features
     }
 }
@@ -313,6 +317,10 @@ pub struct CompatibilityProfile {
 
 impl CompatibilityProfile {
     /// Creates a consumer profile with validated feature identifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityDescriptorError`] when `collect_valid_features` fails.
     pub fn new(
         domain: impl Into<String>,
         contract_version: CompatibilityVersion,
@@ -355,7 +363,7 @@ impl CompatibilityProfile {
 
     /// Returns supported features in deterministic order.
     #[must_use]
-    pub fn supported_features(&self) -> &BTreeSet<String> {
+    pub const fn supported_features(&self) -> &BTreeSet<String> {
         &self.supported_features
     }
 }
@@ -384,7 +392,7 @@ impl CompatibilityStatus {
 }
 
 /// Stable, machine-readable reason for a compatibility finding.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CompatibilityIssueCode {
     /// Artifact and consumer identify different domains.
     DomainMismatch,
@@ -628,8 +636,7 @@ fn assess_version(
             major_code,
             label,
             format!(
-                "{label} major version {} is incompatible with consumer version {}",
-                artifact, consumer
+                "{label} major version {artifact} is incompatible with consumer version {consumer}"
             ),
         ));
     } else if artifact.minor > consumer.minor {
@@ -637,8 +644,7 @@ fn assess_version(
             newer_code,
             label,
             format!(
-                "artifact {label} version {} is newer than consumer version {}",
-                artifact, consumer
+                "artifact {label} version {artifact} is newer than consumer version {consumer}"
             ),
         ));
     }

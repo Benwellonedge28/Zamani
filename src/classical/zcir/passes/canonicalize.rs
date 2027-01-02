@@ -137,6 +137,10 @@ impl CanonicalizationConfig {
     }
 
     /// Validate operational policy before mutating IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), CanonicalizationError> {
         if self.max_iterations == Some(0) {
             return Err(CanonicalizationError::invalid_configuration(
@@ -268,6 +272,10 @@ pub trait CanonicalizationAdapter {
     ///
     /// Implementations should gather candidate rewrites, validate legality,
     /// check the supplied budget, and commit the iteration atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizationError`] when the input violates this function's preconditions.
     fn canonicalize_iteration(
         &mut self,
         budget: IterationBudget,
@@ -278,6 +286,10 @@ pub trait CanonicalizationAdapter {
 ///
 /// This function deliberately returns the canonical `PassError` rather than
 /// defining a local descriptor/error type.
+///
+/// # Errors
+///
+/// Returns a [`PassError`] when `validate` fails.
 pub fn canonicalization_descriptor() -> Result<PassDescriptor, PassError> {
     let id = PassId::new(CANONICALIZE_PASS_ID)?;
 

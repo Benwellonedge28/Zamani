@@ -286,8 +286,6 @@ where
 pub struct TryInclusiveScan<I, F>
 where
     I: Iterator,
-    I::Item: Clone,
-    F: FnMut(I::Item, I::Item) -> Result<I::Item, E>,
 {
     iter: I,
     accumulator: Option<I::Item>,
@@ -334,10 +332,10 @@ where
             return (0, Some(0));
         }
 
-        let (lower, upper) = self.iter.size_hint();
+        let (_, upper) = self.iter.size_hint();
 
         // A combining error can terminate the scan before all inputs are used.
-        (0.min(lower), upper)
+        (0, upper)
     }
 }
 
@@ -358,9 +356,9 @@ mod tests {
 
     #[test]
     fn inclusive_scan_handles_empty_input() {
-        let result: Vec<i64> = inclusive_scan(std::iter::empty::<i64>(), |a, b| a + b).collect();
-
-        assert!(result.is_empty());
+        assert!(inclusive_scan(std::iter::empty::<i64>(), |a, b| a + b)
+            .next()
+            .is_none());
     }
 
     #[test]
@@ -386,9 +384,9 @@ mod tests {
 
     #[test]
     fn exclusive_scan_handles_empty_input() {
-        let result: Vec<_> = exclusive_scan(std::iter::empty::<i64>(), 42, |a, b| a + b).collect();
-
-        assert!(result.is_empty());
+        assert!(exclusive_scan(std::iter::empty::<i64>(), 42, |a, b| a + b)
+            .next()
+            .is_none());
     }
 
     #[test]
@@ -448,25 +446,25 @@ mod tests {
 
     #[test]
     fn scan_consumes_input_lazily() {
-        let mut produced = 0_u64;
+        let produced = core::cell::Cell::new(0_u64);
 
         let source = std::iter::from_fn(|| {
-            if produced == 5 {
+            if produced.get() == 5 {
                 return None;
             }
 
-            let item = produced;
-            produced += 1;
+            let item = produced.get();
+            produced.set(item + 1);
             Some(item)
         });
 
         let mut scan = inclusive_scan(source, |a, b| a + b);
 
-        assert_eq!(produced, 0);
+        assert_eq!(produced.get(), 0);
         assert_eq!(scan.next(), Some(0));
-        assert_eq!(produced, 1);
+        assert_eq!(produced.get(), 1);
         assert_eq!(scan.next(), Some(1));
-        assert_eq!(produced, 2);
+        assert_eq!(produced.get(), 2);
     }
 
     #[test]

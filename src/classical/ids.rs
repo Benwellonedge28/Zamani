@@ -18,7 +18,7 @@
 //! `crate::zuir::ids` is the canonical owner of general ZUIR identities,
 //! typed-ID invariants, allocation, and allocation-exhaustion behavior.
 //!
-//! `crate::source_map` remains the owner of source-file IDs, byte positions,
+//! `crate::classical::source_map` remains the owner of source-file IDs, byte positions,
 //! and source spans.
 //!
 //! `crate::quantum::ir` remains the owner of quantum-domain identities,

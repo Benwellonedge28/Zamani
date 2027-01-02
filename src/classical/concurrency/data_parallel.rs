@@ -44,7 +44,7 @@
 //!
 //! - `concurrency/mod.rs`: register `pub mod data_parallel;`.
 //! - `concurrency/task.rs`: schedulers may translate partitions into tasks
-//!   using the canonical task contract; this module does not duplicate TaskId.
+//!   using the canonical task contract; this module does not duplicate `TaskId`.
 //! - `concurrency/scheduling.rs`: consume partitions and select execution order.
 //! - `concurrency/determinism.rs`: enforce the program's determinism contract.
 //! - `execution/requirements.rs` and `execution/capabilities.rs`: resolve
@@ -76,7 +76,11 @@ pub struct IndexDomain {
 
 impl IndexDomain {
     /// Construct a domain. The end is exclusive.
-    pub fn new(start: u128, end: u128) -> Result<Self, DataParallelError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DataParallelError`] when the arguments are invalid.
+    pub const fn new(start: u128, end: u128) -> Result<Self, DataParallelError> {
         if start > end {
             return Err(DataParallelError::InvalidDomain { start, end });
         }
@@ -84,14 +88,17 @@ impl IndexDomain {
         Ok(Self { start, end })
     }
 
+    #[must_use]
     pub const fn start(self) -> u128 {
         self.start
     }
 
+    #[must_use]
     pub const fn end(self) -> u128 {
         self.end
     }
 
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.start == self.end
     }
@@ -99,15 +106,18 @@ impl IndexDomain {
     /// Return the number of logical indices.
     ///
     /// Because `end >= start`, this subtraction cannot overflow.
+    #[must_use]
     pub const fn len(self) -> u128 {
         self.end - self.start
     }
 
+    #[must_use]
     pub const fn is_singleton(self) -> bool {
         self.len() == 1
     }
 
     /// Return whether an index belongs to this half-open domain.
+    #[must_use]
     pub const fn contains(self, index: u128) -> bool {
         index >= self.start && index < self.end
     }
@@ -121,16 +131,21 @@ impl IndexDomain {
 pub struct PartitionGrain(NonZeroU128);
 
 impl PartitionGrain {
+    #[must_use]
     pub const fn new(value: NonZeroU128) -> Self {
         Self(value)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DataParallelError`] when the conversion fails.
     pub fn try_from_u128(value: u128) -> Result<Self, DataParallelError> {
         NonZeroU128::new(value)
             .map(Self)
             .ok_or(DataParallelError::ZeroPartitionGrain)
     }
 
+    #[must_use]
     pub const fn get(self) -> u128 {
         self.0.get()
     }
@@ -170,6 +185,7 @@ pub struct DataParallelPlan {
 }
 
 impl DataParallelPlan {
+    #[must_use]
     pub const fn new(domain: IndexDomain, grain: PartitionGrain, hint: DataParallelHint) -> Self {
         Self {
             domain,
@@ -178,14 +194,17 @@ impl DataParallelPlan {
         }
     }
 
+    #[must_use]
     pub const fn domain(self) -> IndexDomain {
         self.domain
     }
 
+    #[must_use]
     pub const fn grain(self) -> PartitionGrain {
         self.grain
     }
 
+    #[must_use]
     pub const fn hint(self) -> DataParallelHint {
         self.hint
     }
@@ -193,6 +212,7 @@ impl DataParallelPlan {
     /// Number of logical partitions implied by the grain.
     ///
     /// This is metadata only. It does not allocate or materialize partitions.
+    #[must_use]
     pub const fn partition_count(self) -> u128 {
         let length = self.domain.len();
         let grain = self.grain.get();
@@ -204,6 +224,7 @@ impl DataParallelPlan {
     }
 
     /// Create a lazy iterator over this plan's partitions.
+    #[must_use]
     pub const fn partitions(self) -> PartitionIter {
         PartitionIter {
             next_start: self.domain.start,
@@ -214,6 +235,7 @@ impl DataParallelPlan {
     }
 
     /// Whether this plan contains no work.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.domain.is_empty()
     }
@@ -224,34 +246,41 @@ impl DataParallelPlan {
 /// `index` identifies this partition within its plan. It is not a globally
 /// unique task ID and must not be used as a replacement for the task identity
 /// owned by `concurrency/task.rs`.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct DataPartition {
     index: u128,
     range: Range<u128>,
 }
 
 impl DataPartition {
-    pub const fn index(self) -> u128 {
+    #[must_use]
+    pub const fn index(&self) -> u128 {
         self.index
     }
 
-    pub const fn start(self) -> u128 {
+    #[must_use]
+    pub const fn start(&self) -> u128 {
         self.range.start
     }
 
-    pub const fn end(self) -> u128 {
+    #[must_use]
+    pub const fn end(&self) -> u128 {
         self.range.end
     }
 
-    pub fn range(self) -> Range<u128> {
-        self.range
+    #[must_use]
+    pub const fn range(&self) -> Range<u128> {
+        self.range.start..self.range.end
     }
 
-    pub const fn len(self) -> u128 {
-        self.range.end - self.range.start
+    #[must_use]
+    pub const fn len(&self) -> u128 {
+        // Partitions are built with start <= end; a malformed one is empty.
+        self.range.end.saturating_sub(self.range.start)
     }
 
-    pub const fn is_empty(self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.range.start == self.range.end
     }
 }
@@ -297,11 +326,15 @@ impl Iterator for PartitionIter {
         Some(partition)
     }
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn size_hint(&self) -> (usize, Option<usize>) {
         let remaining = self.end - self.next_start;
         let quotient = remaining / self.grain;
         let remainder = remaining % self.grain;
-        let count = quotient + if remainder == 0 { 0 } else { 1 };
+        let count = quotient + u128::from(remainder != 0);
 
         match usize::try_from(count) {
             Ok(count) => (count, Some(count)),
@@ -366,6 +399,10 @@ where
 /// The result preserves input order. Partial results are not returned on
 /// failure; callers that require streaming or incremental commitment should
 /// use a dedicated execution API with an explicit partial-result contract.
+///
+/// # Errors
+///
+/// Returns an error when the conversion fails.
 pub fn try_map_sequential<I, F, O, E>(input: I, operation: F) -> Result<Vec<O>, E>
 where
     I: IntoIterator,
@@ -383,7 +420,7 @@ where
 /// A parallel reduction may change the grouping of operations only when
 /// semantic analysis has established that reassociation is legal under the
 /// program's numerical and effect contracts.
-pub fn reduce_ordered<I, F>(input: I, mut operation: F) -> Option<I::Item>
+pub fn reduce_ordered<I, F>(input: I, operation: F) -> Option<I::Item>
 where
     I: IntoIterator,
     F: FnMut(I::Item, I::Item) -> I::Item,
@@ -391,7 +428,7 @@ where
     let mut iterator = input.into_iter();
     let first = iterator.next()?;
 
-    Some(iterator.fold(first, |accumulator, item| operation(accumulator, item)))
+    Some(iterator.fold(first, operation))
 }
 
 /// Compute a checked host-sized length for APIs that must materialize a
@@ -399,6 +436,10 @@ where
 ///
 /// Do not use this conversion when a symbolic or streaming representation
 /// suffices. Failure is explicit rather than silently truncating the domain.
+///
+/// # Errors
+///
+/// Returns a [`DataParallelError`] when the input violates this function's preconditions.
 pub fn materializable_length(domain: IndexDomain) -> Result<usize, DataParallelError> {
     usize::try_from(domain.len()).map_err(|_| DataParallelError::DomainTooLargeForHost {
         length: domain.len(),
@@ -416,10 +457,12 @@ pub struct ExecutionResources {
 }
 
 impl ExecutionResources {
+    #[must_use]
     pub const fn new(available_workers: Option<NonZeroUsize>) -> Self {
         Self { available_workers }
     }
 
+    #[must_use]
     pub const fn available_workers(self) -> Option<NonZeroUsize> {
         self.available_workers
     }
@@ -480,7 +523,10 @@ mod tests {
         assert_eq!(partitions[3].range(), 22..23);
 
         assert_eq!(
-            partitions.iter().map(|part| part.len()).sum::<u128>(),
+            partitions
+                .iter()
+                .map(super::DataPartition::len)
+                .sum::<u128>(),
             plan.domain().len()
         );
     }
@@ -499,11 +545,12 @@ mod tests {
 
         assert_eq!(plan.partition_count(), 1);
 
-        let partition = plan.partitions().next().expect("one partition");
+        let mut partitions = plan.partitions();
+        let partition = partitions.next().expect("one partition");
 
         assert_eq!(partition.range(), 8..9);
         assert_eq!(partition.index(), 0);
-        assert!(plan.partitions().next().is_none());
+        assert!(partitions.next().is_none());
     }
 
     #[test]
@@ -567,7 +614,9 @@ mod tests {
 
     #[test]
     fn ordered_reduction_preserves_input_order() {
-        let result = reduce_ordered(["a", "b", "c"], |left, right| format!("({left}+{right})"));
+        let result = reduce_ordered(["a", "b", "c"].map(String::from), |left, right| {
+            format!("({left}+{right})")
+        });
 
         assert_eq!(result.as_deref(), Some("((a+b)+c)"));
     }

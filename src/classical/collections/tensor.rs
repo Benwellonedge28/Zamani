@@ -141,6 +141,11 @@ impl<T> ClassicalTensor<T> {
     /// Creates an unmaterialized tensor from an existing canonical shape.
     ///
     /// This records shape metadata without allocating element storage.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn unmaterialized(shape: ClassicalArrayShape) -> Self {
         Self {
             array: ClassicalArray::unmaterialized(shape),
@@ -150,6 +155,11 @@ impl<T> ClassicalTensor<T> {
     /// Creates an empty sparse tensor from an existing canonical shape.
     ///
     /// Only explicitly inserted values consume element storage.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn sparse(shape: ClassicalArrayShape) -> Self {
         Self {
             array: ClassicalArray::sparse(shape),
@@ -160,6 +170,10 @@ impl<T> ClassicalTensor<T> {
     ///
     /// The number of supplied elements must equal the canonical shape's
     /// logical size. The array layer validates this invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `from_dense` fails.
     pub fn from_dense(
         shape: ClassicalArrayShape,
         values: Vec<T>,
@@ -175,6 +189,10 @@ impl<T> ClassicalTensor<T> {
     /// `make_element`. The closure receives the zero-based flat element index.
     ///
     /// A closure panic is not caught or translated into a tensor error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `try_dense_with` fails.
     pub fn try_dense_with<F>(
         shape: ClassicalArrayShape,
         make_element: F,
@@ -192,6 +210,10 @@ impl<T> ClassicalTensor<T> {
     ///
     /// At least one dimension is required by the canonical array shape
     /// contract. No fixed maximum rank is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when the input violates this function's preconditions.
     pub fn unmaterialized_with_dimensions(
         dimensions: Vec<usize>,
     ) -> Result<Self, ClassicalTensorError> {
@@ -200,12 +222,20 @@ impl<T> ClassicalTensor<T> {
     }
 
     /// Creates an empty sparse tensor from its dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when the input violates this function's preconditions.
     pub fn sparse_with_dimensions(dimensions: Vec<usize>) -> Result<Self, ClassicalTensorError> {
         let shape = ClassicalArrayShape::new(dimensions)?;
         Ok(Self::sparse(shape))
     }
 
     /// Creates a dense tensor from its dimensions and row-major values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when the input is invalid.
     pub fn from_dense_with_dimensions(
         dimensions: Vec<usize>,
         values: Vec<T>,
@@ -215,6 +245,10 @@ impl<T> ClassicalTensor<T> {
     }
 
     /// Creates a dense tensor from its dimensions and a value generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when the conversion fails.
     pub fn try_dense_with_dimensions<F>(
         dimensions: Vec<usize>,
         make_element: F,
@@ -230,13 +264,14 @@ impl<T> ClassicalTensor<T> {
     ///
     /// Any nonzero rank accepted by `ClassicalArrayShape` is valid for a
     /// tensor. The underlying array and its storage strategy remain intact.
-    pub fn from_array(array: ClassicalArray<T>) -> Self {
+    #[must_use]
+    pub const fn from_array(array: ClassicalArray<T>) -> Self {
         Self { array }
     }
 
     /// Borrows the underlying canonical array.
     #[must_use]
-    pub fn as_array(&self) -> &ClassicalArray<T> {
+    pub const fn as_array(&self) -> &ClassicalArray<T> {
         &self.array
     }
 
@@ -244,7 +279,7 @@ impl<T> ClassicalTensor<T> {
     ///
     /// The array continues to enforce all shape, indexing, and storage
     /// invariants. This method does not expose its private fields.
-    pub fn as_array_mut(&mut self) -> &mut ClassicalArray<T> {
+    pub const fn as_array_mut(&mut self) -> &mut ClassicalArray<T> {
         &mut self.array
     }
 
@@ -260,12 +295,20 @@ impl<T> ClassicalTensor<T> {
 
     /// Returns the canonical tensor shape.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn shape(&self) -> &ClassicalArrayShape {
         self.array.shape()
     }
 
     /// Returns the number of dimensions.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn rank(&self) -> usize {
         self.array.shape().rank()
     }
@@ -277,6 +320,10 @@ impl<T> ClassicalTensor<T> {
     }
 
     /// Returns the length of a dimension, or a canonical bounds error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `dimension` fails.
     pub fn dimension(&self, dimension: usize) -> Result<usize, ClassicalTensorError> {
         Ok(self.array.shape().dimension(dimension)?)
     }
@@ -285,6 +332,10 @@ impl<T> ClassicalTensor<T> {
     ///
     /// This does not materialize elements. A zero dimension makes the logical
     /// size zero even when other dimensions are large.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `logical_size` fails.
     pub fn logical_size(&self) -> Result<usize, ClassicalTensorError> {
         Ok(self.array.logical_size()?)
     }
@@ -312,6 +363,10 @@ impl<T> ClassicalTensor<T> {
 
     /// Borrows the canonical storage representation.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn storage(&self) -> &ClassicalArrayStorage<T> {
         self.array.storage()
     }
@@ -325,6 +380,10 @@ impl<T> ClassicalTensor<T> {
     /// Returns `Ok(None)` when a sparse coordinate is absent or storage has
     /// not been materialized. Invalid rank or coordinates return a canonical
     /// array error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when the item is not found.
     pub fn get(&self, coordinates: &[usize]) -> Result<Option<&T>, ClassicalTensorError> {
         Ok(self.array.get(coordinates)?)
     }
@@ -332,6 +391,10 @@ impl<T> ClassicalTensor<T> {
     /// Returns a mutable reference to an explicitly stored element.
     ///
     /// An absent sparse entry is not implicitly inserted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `flatten` or `get_flat_mut` fails.
     pub fn get_mut(
         &mut self,
         coordinates: &[usize],
@@ -345,6 +408,10 @@ impl<T> ClassicalTensor<T> {
     /// Returns the old value if the coordinate already had a stored value.
     /// Sparse storage inserts a new entry when necessary. Unmaterialized
     /// storage rejects the write instead of silently allocating.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `set` fails.
     pub fn set(
         &mut self,
         coordinates: &[usize],
@@ -354,16 +421,28 @@ impl<T> ClassicalTensor<T> {
     }
 
     /// Reads an element using a row-major flat index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `get_flat` fails.
     pub fn get_flat(&self, index: usize) -> Result<Option<&T>, ClassicalTensorError> {
         Ok(self.array.get_flat(index)?)
     }
 
     /// Returns a mutable reference using a row-major flat index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `get_flat_mut` fails.
     pub fn get_flat_mut(&mut self, index: usize) -> Result<Option<&mut T>, ClassicalTensorError> {
         Ok(self.array.get_flat_mut(index)?)
     }
 
     /// Inserts or replaces an explicitly stored element by flat index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `set_flat` fails.
     pub fn set_flat(&mut self, index: usize, value: T) -> Result<Option<T>, ClassicalTensorError> {
         Ok(self.array.set_flat(index, value)?)
     }
@@ -372,11 +451,19 @@ impl<T> ClassicalTensor<T> {
     ///
     /// Dense storage remains positionally stable; its removal behavior is
     /// defined by the canonical array layer. Sparse storage removes the entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `remove_flat` fails.
     pub fn remove_flat(&mut self, index: usize) -> Result<Option<T>, ClassicalTensorError> {
         Ok(self.array.remove_flat(index)?)
     }
 
     /// Returns the row-major flat index for valid coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `flatten` fails.
     pub fn flat_index(&self, coordinates: &[usize]) -> Result<usize, ClassicalTensorError> {
         Ok(self.array.shape().flatten(coordinates)?)
     }
@@ -385,6 +472,10 @@ impl<T> ClassicalTensor<T> {
     ///
     /// This uses the canonical shape implementation and returns its checked
     /// error if the index is out of range or the logical size overflows.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `coordinates` fails.
     pub fn coordinates(&self, flat_index: usize) -> Result<Vec<usize>, ClassicalTensorError> {
         Ok(self.array.shape().coordinates(flat_index)?)
     }
@@ -393,6 +484,10 @@ impl<T> ClassicalTensor<T> {
     ///
     /// No vector of indices is allocated. The logical size must be
     /// representable by `usize`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `flat_indices` fails.
     pub fn flat_indices(&self) -> Result<std::ops::Range<usize>, ClassicalTensorError> {
         Ok(self.array.shape().flat_indices()?)
     }
@@ -403,6 +498,10 @@ impl<T> ClassicalTensor<T> {
 
     /// Returns dense elements as a row-major slice when storage is dense.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn as_dense_slice(&self) -> Option<&[T]> {
         self.array.as_dense_slice()
     }
@@ -428,6 +527,10 @@ impl<T> ClassicalTensor<T> {
     /// Clears sparse entries according to the canonical array contract.
     ///
     /// Dense and unmaterialized storage return the canonical storage error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalTensorError`] when `clear_sparse` fails.
     pub fn clear_sparse(&mut self) -> Result<(), ClassicalTensorError> {
         Ok(self.array.clear_sparse()?)
     }

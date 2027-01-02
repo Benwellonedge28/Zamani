@@ -130,6 +130,10 @@ impl LifetimeName {
     /// This validates basic hygiene only. Source tokenization, Unicode
     /// normalization, reserved-name policy, and lexical scope resolution
     /// remain frontend/semantic-analysis responsibilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when the input violates this function's preconditions.
     pub fn named(name: impl Into<String>) -> LifetimeResult<Self> {
         let name = name.into();
 
@@ -184,6 +188,10 @@ impl LifetimeName {
     ///
     /// This helper expects a single already-tokenized lifetime spelling. It
     /// is not a replacement for the canonical lexer or parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when the input is invalid.
     pub fn from_source_spelling(spelling: &str) -> LifetimeResult<Self> {
         let Some(name) = spelling.strip_prefix('\'') else {
             return Err(LifetimeError::InvalidSpelling {
@@ -248,6 +256,10 @@ impl LifetimeConstraint {
     /// Anonymous lifetimes cannot be used as named graph vertices. Their
     /// meaning must be resolved by the semantic analyzer before adding a
     /// named-lifetime constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when the arguments are invalid.
     pub fn new(longer: LifetimeName, shorter: LifetimeName) -> LifetimeResult<Self> {
         if longer.is_anonymous() {
             return Err(LifetimeError::AnonymousConstraint { position: "longer" });
@@ -264,13 +276,13 @@ impl LifetimeConstraint {
 
     /// The lifetime required to outlive the other.
     #[must_use]
-    pub fn longer(&self) -> &LifetimeName {
+    pub const fn longer(&self) -> &LifetimeName {
         &self.longer
     }
 
     /// The lifetime that must be outlived.
     #[must_use]
-    pub fn shorter(&self) -> &LifetimeName {
+    pub const fn shorter(&self) -> &LifetimeName {
         &self.shorter
     }
 }
@@ -377,6 +389,10 @@ impl LifetimeEnvironment {
     /// Declare a named lifetime variable.
     ///
     /// Declaration does not imply any outlives relationship.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when the declaration conflicts with an existing one.
     pub fn declare(&mut self, lifetime: LifetimeName) -> LifetimeResult<()> {
         if lifetime.is_anonymous() {
             return Err(LifetimeError::InvalidName {
@@ -393,6 +409,10 @@ impl LifetimeEnvironment {
     }
 
     /// Declare a named lifetime from its identifier without an apostrophe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `named` or `declare` fails.
     pub fn declare_named(&mut self, name: impl Into<String>) -> LifetimeResult<LifetimeName> {
         let lifetime = LifetimeName::named(name)?;
         self.declare(lifetime.clone())?;
@@ -431,6 +451,10 @@ impl LifetimeEnvironment {
     /// specification decides whether mutually outliving lifetime variables
     /// are valid in the relevant context. This environment records the
     /// relation without silently imposing an extra language rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when the item cannot be added, for example because it is already present.
     pub fn add_outlives(
         &mut self,
         longer: LifetimeName,
@@ -455,6 +479,10 @@ impl LifetimeEnvironment {
     }
 
     /// Record a constraint using identifiers without apostrophes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `named` fails.
     pub fn add_named_outlives(&mut self, longer: &str, shorter: &str) -> LifetimeResult<()> {
         self.add_outlives(LifetimeName::named(longer)?, LifetimeName::named(shorter)?)
     }
@@ -473,6 +501,10 @@ impl LifetimeEnvironment {
     /// This is appropriate only when semantic analysis has established that
     /// the lifetime is represented by that concrete region. Generic lifetime
     /// variables do not have to be bound to a lexical region.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when the binding is rejected.
     pub fn bind_region(
         &mut self,
         lifetime: LifetimeName,
@@ -536,6 +568,10 @@ impl LifetimeEnvironment {
     /// `Ok(false)` means the supplied facts do not establish the relation.
     /// It does not prove that the program is invalid, nor does `Ok(true)`
     /// prove whole-program borrow safety.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when `require_declared`, `validate` or `outlives` fails.
     pub fn outlives(
         &self,
         longer: &LifetimeName,
@@ -606,6 +642,10 @@ impl LifetimeEnvironment {
     ///
     /// This is local environment consistency validation, not whole-program
     /// lifetime verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LifetimeError`] when validation finds a violated invariant.
     pub fn validate(&self, regions: &RegionScopeIndex) -> LifetimeResult<()> {
         for constraint in &self.constraints {
             if !self.declared.contains(constraint.longer()) {
@@ -792,7 +832,6 @@ mod tests {
         let mut env = LifetimeEnvironment::new();
         let root = region(1);
 
-        regions.clone();
         assert!(matches!(
             env.bind_region(lifetime("missing"), root, &regions),
             Err(LifetimeError::BindingForUndeclaredLifetime(_))
@@ -836,8 +875,7 @@ mod tests {
         let b = env.declare_named("b").expect("declare b");
 
         env.add_outlives(a.clone(), b.clone()).expect("first edge");
-        env.add_outlives(a.clone(), b.clone())
-            .expect("repeated edge");
+        env.add_outlives(a.clone(), b).expect("repeated edge");
 
         env.bind_region(a.clone(), root, &regions)
             .expect("first binding");

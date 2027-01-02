@@ -265,6 +265,10 @@ impl PreservationEvidence {
     ///
     /// Repeated declarations for the same property are rejected, preventing
     /// conflicting evidence from being silently resolved by insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalityAssessmentError`] when the record is rejected.
     pub fn record(
         &mut self,
         property: SemanticProperty,

@@ -172,6 +172,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     ///
     /// The shape's logical element count must be representable and must equal
     /// `data.len()`. No element storage is allocated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `logical_size` or `contiguous_strides` fails.
     pub fn new(data: &'a [T], shape: ClassicalArrayShape) -> Result<Self, ClassicalSliceError> {
         let expected = shape.logical_size()?;
 
@@ -196,6 +200,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     ///
     /// Sparse and unmaterialized arrays cannot be borrowed as a contiguous
     /// slice without changing their storage semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `as_dense_slice` or `clone_shape` fails.
     pub fn from_array(array: &'a ClassicalArray<T>) -> Result<Self, ClassicalSliceError> {
         let data = array.as_dense_slice().ok_or(ClassicalSliceError::Array(
             ClassicalArrayError::StorageNotMaterialized,
@@ -207,17 +215,25 @@ impl<'a, T> ClassicalSlice<'a, T> {
 
     /// Returns the logical shape of this view.
     #[must_use]
-    pub fn shape(&self) -> &ClassicalArrayShape {
+    pub const fn shape(&self) -> &ClassicalArrayShape {
         &self.shape
     }
 
     /// Returns the rank of this view.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn rank(&self) -> usize {
         self.shape.rank()
     }
 
     /// Returns the logical element count, if representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `logical_size` fails.
     pub fn logical_size(&self) -> Result<usize, ClassicalSliceError> {
         Ok(self.shape.logical_size()?)
     }
@@ -237,6 +253,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     }
 
     /// Returns a checked element reference by multidimensional coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `flatten` or `physical_offset` fails.
     pub fn get(&self, coordinates: &[usize]) -> Result<Option<&'a T>, ClassicalSliceError> {
         // The shared shape performs rank and coordinate-bound validation.
         self.shape.flatten(coordinates)?;
@@ -250,6 +270,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     }
 
     /// Returns a checked element reference by row-major logical index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `coordinates_for_flat` fails.
     pub fn get_flat(&self, index: usize) -> Result<Option<&'a T>, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.get(&coordinates)
@@ -258,6 +282,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     /// Returns a contiguous borrowed slice when this view is contiguous.
     ///
     /// A strided view returns `NotContiguous`; it is never silently copied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `is_contiguous` or `logical_size` fails.
     pub fn as_contiguous_slice(&self) -> Result<&'a [T], ClassicalSliceError> {
         if !is_contiguous(&self.shape, &self.strides)? {
             return Err(ClassicalSliceError::NotContiguous);
@@ -280,6 +308,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     /// same backing storage and composes its offset and strides with this view.
     ///
     /// The result can outlive neither this view nor its original backing data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `sliced_metadata` fails.
     pub fn slice(
         &self,
         dimension: usize,
@@ -307,6 +339,10 @@ impl<'a, T> ClassicalSlice<'a, T> {
     ///
     /// This is an explicit copying operation, unlike creating a view.
     /// The result allocation is fallible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `logical_size`, `try_reserve_exact` or `get_flat` fails.
     pub fn to_vec(&self) -> Result<Vec<T>, ClassicalSliceError>
     where
         T: Clone,
@@ -333,6 +369,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     /// Creates a contiguous mutable view.
     ///
     /// The shape's logical element count must equal `data.len()`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `logical_size` or `contiguous_strides` fails.
     pub fn new(data: &'a mut [T], shape: ClassicalArrayShape) -> Result<Self, ClassicalSliceError> {
         let expected = shape.logical_size()?;
 
@@ -355,11 +395,15 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
 
     /// Returns the logical shape of this view.
     #[must_use]
-    pub fn shape(&self) -> &ClassicalArrayShape {
+    pub const fn shape(&self) -> &ClassicalArrayShape {
         &self.shape
     }
 
     /// Returns the logical element count, if representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `logical_size` fails.
     pub fn logical_size(&self) -> Result<usize, ClassicalSliceError> {
         Ok(self.shape.logical_size()?)
     }
@@ -377,6 +421,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a checked immutable reference by coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `flatten` or `physical_offset` fails.
     pub fn get(&self, coordinates: &[usize]) -> Result<Option<&T>, ClassicalSliceError> {
         self.shape.flatten(coordinates)?;
 
@@ -389,6 +437,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a checked mutable reference by coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `flatten` or `physical_offset` fails.
     pub fn get_mut(
         &mut self,
         coordinates: &[usize],
@@ -404,6 +456,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Replaces an element at the given coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `get_mut` fails.
     pub fn set(&mut self, coordinates: &[usize], value: T) -> Result<T, ClassicalSliceError> {
         let slot = self
             .get_mut(coordinates)?
@@ -413,18 +469,30 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a checked immutable reference by row-major logical index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `coordinates_for_flat` fails.
     pub fn get_flat(&self, index: usize) -> Result<Option<&T>, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.get(&coordinates)
     }
 
     /// Returns a checked mutable reference by row-major logical index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `coordinates_for_flat` fails.
     pub fn get_flat_mut(&mut self, index: usize) -> Result<Option<&mut T>, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.get_mut(&coordinates)
     }
 
     /// Replaces an element by row-major logical index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `coordinates_for_flat` fails.
     pub fn set_flat(&mut self, index: usize, value: T) -> Result<T, ClassicalSliceError> {
         let coordinates = coordinates_for_flat(&self.shape, index)?;
         self.set(&coordinates, value)
@@ -435,6 +503,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     /// The returned view exclusively borrows this view's backing data for the
     /// duration of the child borrow. Safe Rust therefore prevents concurrent
     /// mutable use of the parent while the child view remains alive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `sliced_metadata` fails.
     pub fn slice(
         &mut self,
         dimension: usize,
@@ -459,6 +531,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a contiguous borrowed slice when this view is contiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `is_contiguous` or `logical_size` fails.
     pub fn as_contiguous_slice(&self) -> Result<&[T], ClassicalSliceError> {
         if !is_contiguous(&self.shape, &self.strides)? {
             return Err(ClassicalSliceError::NotContiguous);
@@ -476,6 +552,10 @@ impl<'a, T> ClassicalSliceMut<'a, T> {
     }
 
     /// Returns a mutable contiguous slice when this view is contiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSliceError`] when `is_contiguous` or `logical_size` fails.
     pub fn as_contiguous_slice_mut(&mut self) -> Result<&mut [T], ClassicalSliceError> {
         if !is_contiguous(&self.shape, &self.strides)? {
             return Err(ClassicalSliceError::NotContiguous);

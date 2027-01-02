@@ -232,7 +232,7 @@ impl LegacyAssessment {
     /// This is a report property only. It is not a canonical IR verification
     /// result and does not authorize conversion or execution.
     #[must_use]
-    pub fn has_findings(&self) -> bool {
+    pub const fn has_findings(&self) -> bool {
         !self.findings.is_empty()
     }
 
@@ -342,6 +342,10 @@ pub fn assess_legacy_module(module: &IrModule) -> LegacyAssessment {
 }
 
 /// Inspect a legacy function without changing it.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn inspect_function(
     function_index: usize,
     function: &IrFunction,

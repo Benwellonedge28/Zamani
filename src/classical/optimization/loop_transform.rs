@@ -227,13 +227,13 @@ pub enum LoopTripCount {
 impl LoopTripCount {
     /// Creates an unknown trip-count description.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self::Unknown
     }
 
     /// Creates a description for a proven zero trip count.
     #[must_use]
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self::Zero
     }
 
@@ -275,6 +275,10 @@ impl LoopTransformCandidate {
     /// effects, memory safety, aliasing, control flow, and exception/trap
     /// preservation. Dependence-sensitive transformations also require the
     /// extension property `loop-dependence-preservation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` or `custom` fails.
     pub fn new(
         id: impl Into<String>,
         request: LoopTransformRequest,
@@ -336,7 +340,7 @@ impl LoopTransformCandidate {
 
     /// Returns the requested transformation.
     #[must_use]
-    pub fn request(&self) -> &LoopTransformRequest {
+    pub const fn request(&self) -> &LoopTransformRequest {
         &self.request
     }
 
@@ -348,19 +352,19 @@ impl LoopTransformCandidate {
 
     /// Returns the legality contract.
     #[must_use]
-    pub fn contract(&self) -> &TransformationContract {
+    pub const fn contract(&self) -> &TransformationContract {
         &self.contract
     }
 
     /// Returns the supplied analysis evidence.
     #[must_use]
-    pub fn evidence(&self) -> &LegalityEvidence {
+    pub const fn evidence(&self) -> &LegalityEvidence {
         &self.evidence
     }
 
     /// Returns the current trip-count knowledge.
     #[must_use]
-    pub fn trip_count(&self) -> &LoopTripCount {
+    pub const fn trip_count(&self) -> &LoopTripCount {
         &self.trip_count
     }
 
@@ -412,7 +416,7 @@ impl LoopTransformPlan {
 
     /// Returns the accepted request and parameters.
     #[must_use]
-    pub fn request(&self) -> &LoopTransformRequest {
+    pub const fn request(&self) -> &LoopTransformRequest {
         &self.request
     }
 
@@ -424,7 +428,7 @@ impl LoopTransformPlan {
 
     /// Returns the associated optimization pass identifier.
     #[must_use]
-    pub fn pass_id(&self) -> &PassId {
+    pub const fn pass_id(&self) -> &PassId {
         &self.pass_id
     }
 }
@@ -448,6 +452,10 @@ pub enum LoopTransformDecision {
 ///
 /// Exact-multiple unrolling additionally requires proven divisibility when
 /// `UnrollRemainder::ExactMultipleOnly` is selected.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn plan_loop_transform(
     candidate: &LoopTransformCandidate,
 ) -> LoopTransformResult<LoopTransformDecision> {
@@ -497,6 +505,10 @@ pub trait LoopTransformAdapter {
     ///
     /// Returning `Ok` means the adapter committed the change and its required
     /// post-transformation verification succeeded.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the change cannot be applied.
     fn apply_transactionally(
         &mut self,
         plan: &LoopTransformPlan,
@@ -527,8 +539,11 @@ impl LoopTransformOutcome {
     }
 
     /// Creates an outcome reporting committed changes.
-    #[must_use]
-    pub fn changed(changes: u64) -> LoopTransformResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub const fn changed(changes: u64) -> LoopTransformResult<Self> {
         if changes == 0 {
             return Err(LoopTransformError::InvalidOutcome { changes });
         }
@@ -541,12 +556,16 @@ impl LoopTransformOutcome {
 
     /// Returns whether any transformation units were committed.
     #[must_use]
-    pub fn has_changes(&self) -> bool {
+    pub const fn has_changes(&self) -> bool {
         self.changes > 0
     }
 
     /// Validates that the outcome reports a consistent change count.
-    pub fn validate(&self) -> LoopTransformResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
+    pub const fn validate(&self) -> LoopTransformResult<()> {
         // Zero changes is valid and means that no transformation was applied.
         // Positive counts represent committed changes.
         Ok(())

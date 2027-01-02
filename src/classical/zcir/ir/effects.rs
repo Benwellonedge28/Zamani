@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -135,35 +134,22 @@
 // -----------------------------------------------------------------------------
 
 /// Canonical effect result and structured error types.
-pub use crate::zuir::ir::effects::{
-    EffectError,
-    EffectResult,
-};
+pub use crate::zuir::ir::effects::{EffectError, EffectResult};
 
 /// Canonical effect classifications and effect-definition properties.
-pub use crate::zuir::ir::effects::{
-    EffectClass,
-    EffectDefinition,
-    EffectProperties,
-};
+pub use crate::zuir::ir::effects::{EffectClass, EffectDefinition, EffectProperties};
 
 /// Canonical deterministic effect set.
 pub use crate::zuir::ir::effects::EffectSet;
 
 /// Canonical effect-summary completeness state and summary representation.
-pub use crate::zuir::ir::effects::{
-    EffectCompleteness,
-    EffectSummary,
-};
+pub use crate::zuir::ir::effects::{EffectCompleteness, EffectSummary};
 
 /// Canonical policy for allowed, forbidden, required, and registered effects.
 pub use crate::zuir::ir::effects::EffectPolicy;
 
 /// Canonical adapters for validating and reading operation effect declarations.
-pub use crate::zuir::ir::effects::{
-    declared_operation_effects,
-    validate_operation_effects,
-};
+pub use crate::zuir::ir::effects::{declared_operation_effects, validate_operation_effects};
 
 // -----------------------------------------------------------------------------
 // ZCIR-facing names
@@ -209,13 +195,8 @@ mod tests {
     use crate::zuir::schema::types::QualifiedName;
 
     fn name(parts: &[&str]) -> QualifiedName {
-        QualifiedName::new(
-            parts
-                .iter()
-                .map(|part| (*part).to_owned())
-                .collect::<Vec<_>>(),
-        )
-        .expect("test qualified name must be valid")
+        QualifiedName::new(parts.iter().map(|part| (*part).to_owned()))
+            .expect("test qualified name must be valid")
     }
 
     fn operation() -> ZuirOperation {
@@ -255,19 +236,14 @@ mod tests {
         let read = name(&["memory", "read"]);
         let write = name(&["memory", "write"]);
 
-        let set = ZcirEffectSet::from_names([
-            write.clone(),
-            read.clone(),
-            write.clone(),
-        ])
-        .expect("valid effect names should be accepted");
+        let set = ZcirEffectSet::from_names([write.clone(), read.clone(), write.clone()])
+            .expect("valid effect names should be accepted");
 
         assert_eq!(set.len(), 2);
         assert!(set.contains(&read));
         assert!(set.contains(&write));
 
-        let ordered: Vec<String> =
-            set.iter().map(ToString::to_string).collect();
+        let ordered: Vec<String> = set.iter().map(ToString::to_string).collect();
 
         let mut sorted = ordered.clone();
         sorted.sort();
@@ -286,8 +262,7 @@ mod tests {
 
     #[test]
     fn only_a_complete_empty_summary_can_prove_purity() {
-        let summary =
-            ZcirEffectSummary::complete(ZcirEffectSet::new());
+        let summary = ZcirEffectSummary::complete(ZcirEffectSet::new());
 
         assert_eq!(summary.is_proven_pure(), Ok(true));
     }
@@ -328,16 +303,11 @@ mod tests {
         op.add_effect(name(&["memory", "read"]))
             .expect("valid effect declaration should be accepted");
 
-        let summary = declared_operation_effects(&op)
-            .expect("declared effect names should be valid");
+        let summary =
+            declared_operation_effects(&op).expect("declared effect names should be valid");
 
-        assert_eq!(
-            summary.completeness(),
-            ZcirEffectCompleteness::Partial,
-        );
-        assert!(summary.effects().contains(
-            &name(&["memory", "read"]),
-        ));
+        assert_eq!(summary.completeness(), ZcirEffectCompleteness::Partial,);
+        assert!(summary.effects().contains(&name(&["memory", "read"]),));
     }
 
     #[test]
@@ -349,8 +319,8 @@ mod tests {
             .forbid(forbidden.clone())
             .expect("valid effect name should be accepted");
 
-        let declared = ZcirEffectSet::from_names([forbidden])
-            .expect("valid effect name should be accepted");
+        let declared =
+            ZcirEffectSet::from_names([forbidden]).expect("valid effect name should be accepted");
 
         assert!(matches!(
             policy.validate(&declared),
@@ -361,8 +331,8 @@ mod tests {
     #[test]
     fn unknown_registered_effects_are_not_silently_accepted() {
         let custom = name(&["vendor", "special_effect"]);
-        let declared = ZcirEffectSet::from_names([custom])
-            .expect("qualified extension name should be valid");
+        let declared =
+            ZcirEffectSet::from_names([custom]).expect("qualified extension name should be valid");
 
         let policy = ZcirEffectPolicy::permissive();
 

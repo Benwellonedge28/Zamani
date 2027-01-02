@@ -146,6 +146,10 @@ pub fn sequence(elements: Vec<ConstantValue>) -> Result<ConstantValue, ConstantV
 ///
 /// The budget limits canonical validation work. It does not limit memory
 /// already used to create `elements`.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate_with` fails.
 pub fn sequence_with_budget(
     elements: Vec<ConstantValue>,
     budget: &ConstantValidationBudget,
@@ -164,6 +168,10 @@ pub fn sequence_with_budget(
 ///
 /// This constructor validates the representation, not conformance to a
 /// semantic record type.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when the record is rejected.
 pub fn record(
     fields: BTreeMap<String, ConstantValue>,
 ) -> Result<ConstantValue, ConstantValidationError> {
@@ -171,6 +179,10 @@ pub fn record(
 }
 
 /// Construct and validate a record under an explicit operational budget.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate_with` fails.
 pub fn record_with_budget(
     fields: BTreeMap<String, ConstantValue>,
     budget: &ConstantValidationBudget,
@@ -184,6 +196,10 @@ pub fn record_with_budget(
 ///
 /// `name` must satisfy the canonical nonempty variant-name rule. Whether the
 /// variant is declared by a particular semantic type is checked elsewhere.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when the input violates this function's preconditions.
 pub fn variant(
     name: impl Into<String>,
     fields: Vec<ConstantValue>,
@@ -192,6 +208,10 @@ pub fn variant(
 }
 
 /// Construct and validate a named variant under an explicit budget.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate_with` fails.
 pub fn variant_with_budget(
     name: impl Into<String>,
     fields: Vec<ConstantValue>,
@@ -214,7 +234,7 @@ pub fn variant_with_budget(
 /// Returns `None` when `value` is not a sequence. This function does not
 /// clone the sequence or validate the elements.
 #[must_use]
-pub fn as_sequence(value: &ConstantValue) -> Option<&[ConstantValue]> {
+pub const fn as_sequence(value: &ConstantValue) -> Option<&[ConstantValue]> {
     match value {
         ConstantValue::Sequence(elements) => Some(elements.as_slice()),
         _ => None,
@@ -226,7 +246,7 @@ pub fn as_sequence(value: &ConstantValue) -> Option<&[ConstantValue]> {
 /// Returns `None` when `value` is not a record. The returned map retains its
 /// canonical ordered-key representation.
 #[must_use]
-pub fn as_record(value: &ConstantValue) -> Option<&BTreeMap<String, ConstantValue>> {
+pub const fn as_record(value: &ConstantValue) -> Option<&BTreeMap<String, ConstantValue>> {
     match value {
         ConstantValue::Record(fields) => Some(fields),
         _ => None,
@@ -238,7 +258,7 @@ pub fn as_record(value: &ConstantValue) -> Option<&BTreeMap<String, ConstantValu
 /// Returns `None` when `value` is not a variant. The variant name is not
 /// resolved against a semantic type here.
 #[must_use]
-pub fn as_variant(value: &ConstantValue) -> Option<(&str, &[ConstantValue])> {
+pub const fn as_variant(value: &ConstantValue) -> Option<(&str, &[ConstantValue])> {
     match value {
         ConstantValue::Variant { name, fields } => Some((name.as_str(), fields.as_slice())),
         _ => None,
@@ -292,6 +312,10 @@ pub fn into_variant(value: ConstantValue) -> Option<(String, Vec<ConstantValue>)
 /// delegates their validation to the canonical ZUIR implementation.
 /// Callers needing to require a sequence must first use [`as_sequence`] or
 /// construct one through [`sequence`].
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_aggregate(value: &ConstantValue) -> Result<(), ConstantValidationError> {
     value.validate()
 }
@@ -300,6 +324,10 @@ pub fn validate_aggregate(value: &ConstantValue) -> Result<(), ConstantValidatio
 ///
 /// This function forwards the supplied budget unchanged to the canonical
 /// validator. It does not silently replace or relax the caller's policy.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_aggregate_with_budget(
     value: &ConstantValue,
     budget: &ConstantValidationBudget,

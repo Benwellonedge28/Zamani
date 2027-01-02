@@ -11,13 +11,13 @@
 //!   computation subsystem without introducing a second float implementation.
 //!
 //! CANONICAL AUTHORITY
-//!   crate::quantum::ir::classical::float
+//!   `crate::quantum::ir::classical::float`
 //!
 //! OWNERSHIP
 //!   The canonical IR module owns:
-//!     - ClassicalFloat
-//!     - ClassicalFloatError
-//!     - FloatFormat
+//!     - `ClassicalFloat`
+//!     - `ClassicalFloatError`
+//!     - `FloatFormat`
 //!     - floating-point representation invariants
 //!     - checked floating-point operations
 //!     - canonical IEEE-754 bit representation
@@ -27,8 +27,8 @@
 //! DOES NOT OWN
 //!   - floating-point lexical syntax or literal parsing;
 //!   - source AST nodes;
-//!   - FloatType or the canonical type system;
-//!   - ClassicalValue or aggregate value semantics;
+//!   - `FloatType` or the canonical type system;
+//!   - `ClassicalValue` or aggregate value semantics;
 //!   - symbolic parameter expressions;
 //!   - target-specific numeric formats;
 //!   - memory allocation or execution;
@@ -52,8 +52,8 @@
 //!   2. classical/mod.rs exposes the values module.
 //!   3. The canonical IR implementation remains the sole owner of float
 //!      semantics.
-//!   4. ClassicalValue integration must use a deliberate compatibility
-//!      migration; this adapter does not silently replace FiniteFloat.
+//!   4. `ClassicalValue` integration must use a deliberate compatibility
+//!      migration; this adapter does not silently replace `FiniteFloat`.
 //!   5. Frontend literal parsing must validate input and report diagnostics
 //!      through the existing frontend/diagnostic contracts.
 //!   6. Canonical serialization and hashing must use the established IR
@@ -76,6 +76,10 @@
 pub use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError, FloatFormat};
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{ClassicalFloat, ClassicalFloatError, FloatFormat};
 

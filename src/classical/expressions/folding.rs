@@ -17,8 +17,8 @@
 //!   canonical frontend expressions into semantic constant values.
 //!
 //! OWNERSHIP
-//!   The canonical frontend AST owns Expression, ExpressionKind, Literal,
-//!   OperatorRef, and NodeId. This module defines folding outcomes and the
+//!   The canonical frontend AST owns Expression, `ExpressionKind`, Literal,
+//!   `OperatorRef`, and `NodeId`. This module defines folding outcomes and the
 //!   semantic adapter interface. It does not duplicate AST or IR types.
 //!
 //! DOES NOT OWN
@@ -196,7 +196,7 @@ impl fmt::Display for FoldError {
                 )
             }
             Self::DependencyCycle { node } => {
-                write!(f, "constant dependency cycle at {:?}", node)
+                write!(f, "constant dependency cycle at {node:?}")
             }
             Self::WorkBudgetExceeded { consumed, budget } => {
                 write!(
@@ -242,6 +242,10 @@ impl FoldBudget {
     }
 
     /// Check whether another work unit may be consumed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FoldError`] when the input violates this function's preconditions.
     pub fn consume(self, consumed: &mut u64) -> Result<(), FoldError> {
         if let Some(budget) = self.max_work_units {
             if *consumed >= budget {
@@ -254,7 +258,7 @@ impl FoldBudget {
 
         *consumed = consumed
             .checked_add(1)
-            .ok_or(FoldError::WorkBudgetExceeded {
+            .ok_or_else(|| FoldError::WorkBudgetExceeded {
                 consumed: u64::MAX,
                 budget: self.max_work_units.unwrap_or(u64::MAX),
             })?;
@@ -293,6 +297,10 @@ pub trait ConstantFoldSemantics {
     ///
     /// Preserve source spelling in the AST. Decoding, radix handling,
     /// precision, escapes, and range checks happen in this adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn fold_literal(
         &self,
         site: FoldSite,
@@ -303,6 +311,10 @@ pub trait ConstantFoldSemantics {
     ///
     /// The identifier's referenced AST node is canonical frontend data.
     /// This method must use the existing symbol/name-resolution service.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn fold_identifier(
         &self,
         site: FoldSite,
@@ -311,6 +323,10 @@ pub trait ConstantFoldSemantics {
     ) -> FoldResult<Self::Value, Self::Error>;
 
     /// Fold a unary expression after its operand is known to be constant.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn fold_unary(
         &self,
         site: FoldSite,
@@ -323,6 +339,10 @@ pub trait ConstantFoldSemantics {
     /// This method is for eager binary operations only. Short-circuit operators
     /// and conditional evaluation must be handled by the expression scheduler
     /// so that an unselected operand is not evaluated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn fold_binary(
         &self,
         site: FoldSite,
@@ -338,6 +358,10 @@ pub trait ConstantFoldSemantics {
     /// non-value children must not be treated as constant values.
     ///
     /// The default is conservative: unsupported expressions remain unfurled.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn fold_other(
         &self,
         _site: FoldSite,
@@ -357,6 +381,10 @@ pub trait ConstantFoldSemantics {
 /// dependency resolution belong to the compiler's existing semantic graph
 /// service. That avoids a second AST store and avoids accidentally evaluating
 /// both branches of conditional or short-circuit expressions.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn fold_one<S>(
     semantics: &S,
     site: FoldSite,
@@ -366,9 +394,10 @@ pub fn fold_one<S>(
 ) -> FoldResult<S::Value, S::Error>
 where
     S: ConstantFoldSemantics,
+    S::Error: From<FoldAdapterError>,
 {
     if expression.id() != site.node {
-        return Err(S::Error::from(FoldAdapterError::IdentityMismatch {
+        return Err(S::Error::from(FoldAdapterError {
             expected: site.node,
             actual: expression.id(),
         }));

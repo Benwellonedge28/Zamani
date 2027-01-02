@@ -102,6 +102,10 @@ impl ResourceDimension {
     /// Identifiers use lowercase ASCII letters, decimal digits, `_`, `-`,
     /// and `.`. They must be non-empty and must not contain empty dotted
     /// segments. No arbitrary identifier-length ceiling is imposed here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ResourceError> {
         let value = value.into();
 
@@ -115,7 +119,7 @@ impl ResourceDimension {
             return Err(ResourceError::InvalidDimension(value));
         }
 
-        if value.split('.').any(|segment| segment.is_empty()) {
+        if value.split('.').any(str::is_empty) {
             return Err(ResourceError::InvalidDimension(value));
         }
 
@@ -123,6 +127,7 @@ impl ResourceDimension {
     }
 
     /// Return the canonical dimension name.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -151,6 +156,10 @@ pub struct ResourceAmount(String);
 
 impl ResourceAmount {
     /// Parse and canonicalize a non-negative integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input cannot be parsed.
     pub fn parse(value: impl AsRef<str>) -> Result<Self, ResourceError> {
         let value = value.as_ref();
 
@@ -172,21 +181,25 @@ impl ResourceAmount {
     }
 
     /// Construct zero.
+    #[must_use]
     pub fn zero() -> Self {
         Self("0".to_owned())
     }
 
     /// Construct one.
+    #[must_use]
     pub fn one() -> Self {
         Self("1".to_owned())
     }
 
     /// Return the canonical decimal representation.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Compare exact quantities without converting to a bounded integer.
+    #[must_use]
     pub fn cmp_exact(&self, other: &Self) -> Ordering {
         match self.0.len().cmp(&other.0.len()) {
             Ordering::Equal => self.0.cmp(&other.0),
@@ -195,6 +208,7 @@ impl ResourceAmount {
     }
 
     /// Return whether this quantity is zero.
+    #[must_use]
     pub fn is_zero(&self) -> bool {
         self.0 == "0"
     }
@@ -252,6 +266,10 @@ pub struct ResourceRequirement {
 
 impl ResourceRequirement {
     /// Create a resource declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the arguments are invalid.
     pub fn new(
         dimension: ResourceDimension,
         bound: ResourceBound,
@@ -275,26 +293,31 @@ impl ResourceRequirement {
     }
 
     /// The resource dimension.
-    pub fn dimension(&self) -> &ResourceDimension {
+    #[must_use]
+    pub const fn dimension(&self) -> &ResourceDimension {
         &self.dimension
     }
 
     /// The bound relationship.
-    pub fn bound(&self) -> ResourceBound {
+    #[must_use]
+    pub const fn bound(&self) -> ResourceBound {
         self.bound
     }
 
     /// The declared quantity.
-    pub fn amount(&self) -> &ResourceAmount {
+    #[must_use]
+    pub const fn amount(&self) -> &ResourceAmount {
         &self.amount
     }
 
     /// The semantic force of this declaration.
-    pub fn intent(&self) -> ResourceIntent {
+    #[must_use]
+    pub const fn intent(&self) -> ResourceIntent {
         self.intent
     }
 
     /// The optional unit.
+    #[must_use]
     pub fn unit(&self) -> Option<&str> {
         self.unit.as_deref()
     }
@@ -303,6 +326,7 @@ impl ResourceRequirement {
     ///
     /// This method does not allocate resources and does not make any
     /// assumptions about physical topology or target capabilities.
+    #[must_use]
     pub fn evaluate(&self, available: &ResourceAmount) -> bool {
         let ordering = available.cmp_exact(&self.amount);
 
@@ -332,6 +356,7 @@ struct InventoryEntry {
 
 impl ResourceInventory {
     /// Create an empty inventory.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -341,6 +366,10 @@ impl ResourceInventory {
     /// Repeating a dimension replaces its previous value explicitly.
     /// Callers that need conflict detection should check `contains`
     /// before inserting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(
         &mut self,
         dimension: ResourceDimension,
@@ -361,16 +390,19 @@ impl ResourceInventory {
     }
 
     /// Check whether a dimension has been reported.
+    #[must_use]
     pub fn contains(&self, dimension: &ResourceDimension) -> bool {
         self.quantities.contains_key(dimension)
     }
 
     /// Get a known quantity.
+    #[must_use]
     pub fn get(&self, dimension: &ResourceDimension) -> Option<&ResourceAmount> {
         self.quantities.get(dimension).map(|entry| &entry.amount)
     }
 
     /// Get the optional unit reported for a dimension.
+    #[must_use]
     pub fn unit(&self, dimension: &ResourceDimension) -> Option<Option<&str>> {
         self.quantities
             .get(dimension)
@@ -432,6 +464,11 @@ pub enum Feasibility {
 /// All declarations are assessed, including preferences and hints.
 /// A missing inventory entry produces `Unknown`. Unit mismatches produce
 /// `Incomparable`; no implicit conversion is attempted.
+#[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn assess_resources(
     requirements: &[ResourceRequirement],
     inventory: &ResourceInventory,
@@ -473,6 +510,7 @@ pub fn assess_resources(
 /// An unmet preference or hint does not make the computation infeasible.
 /// Unknown hard requirements remain indeterminate unless another hard
 /// requirement already proves infeasibility.
+#[must_use]
 pub fn summarize_feasibility(assessments: &[ResourceAssessment]) -> Feasibility {
     let mut indeterminate = false;
 

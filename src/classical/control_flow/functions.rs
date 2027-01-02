@@ -130,7 +130,7 @@ impl FunctionControlFlowPlan {
     /// This constructor is infallible because the supplied identifier types
     /// already enforce their local representation invariants.
     #[must_use]
-    pub fn new(function: FunctionId, entry: BlockId) -> Self {
+    pub const fn new(function: FunctionId, entry: BlockId) -> Self {
         Self {
             function,
             entry,

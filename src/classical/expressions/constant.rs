@@ -332,7 +332,7 @@ impl ConstantAnalysis {
 
     /// True when analysis completed without finding a non-constant condition.
     #[must_use]
-    pub fn is_constant(&self) -> bool {
+    pub const fn is_constant(&self) -> bool {
         self.issues.is_empty()
     }
 
@@ -386,6 +386,10 @@ enum WorkItem {
 ///
 /// Traversal uses an explicit work stack. It does not recurse on the Rust call
 /// stack and does not impose a fixed graph-size or nesting-depth ceiling.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn analyze_constant_expression<'a, Resolve, Semantics>(
     root: NodeId,
     mut resolve: Resolve,
@@ -423,14 +427,11 @@ where
                     continue;
                 }
 
-                let node = match resolve(id) {
-                    Some(node) => node,
-                    None => {
-                        issues.push(ConstantIssue::MissingNode { id });
-                        active.remove(&id);
-                        completed.insert(id);
-                        continue;
-                    }
+                let Some(node) = resolve(id) else {
+                    issues.push(ConstantIssue::MissingNode { id });
+                    active.remove(&id);
+                    completed.insert(id);
+                    continue;
                 };
 
                 let expression = match node {
@@ -489,8 +490,7 @@ where
                                 }
                             }
                         },
-                        Some(ResolvedConstantNode::Expression(_))
-                        | Some(ResolvedConstantNode::Other) => {
+                        Some(ResolvedConstantNode::Expression(_) | ResolvedConstantNode::Other) => {
                             issues.push(ConstantIssue::UnsupportedNode { id: *literal });
                         }
                         None => {
@@ -615,20 +615,9 @@ mod tests {
         let policy = RejectAllSemantics;
 
         assert!(!policy.identifier_is_constant(NodeId::default()));
-        assert!(!policy.operator_is_constant(
-            // No synthetic OperatorRef is created here. The default policy
-            // is exercised by the compiler integration tests with a canonical
-            // operator identity from the frontend AST.
-            //
-            // Keeping this test independent of AST constructors prevents this
-            // module from assuming an identity-allocation API.
-            return_operator_ref_is_not_constructible_here()
-        ));
-    }
 
-    // Deliberately not used to construct an OperatorRef. Operator identity
-    // construction remains owned by the frontend/parser contract.
-    fn return_operator_ref_is_not_constructible_here() -> &'static OperatorRef {
-        panic!("test helper must not be called")
+        // A real operator identity from the frontend AST's own constructor.
+        let add = OperatorRef::new("", "+").expect("valid operator identity");
+        assert!(!policy.operator_is_constant(&add));
     }
 }

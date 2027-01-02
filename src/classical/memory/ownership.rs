@@ -54,7 +54,7 @@
 //! - `memory/mod.rs` declares this module.
 //! - `classical/mod.rs` exposes the memory module through the classical
 //!   subsystem's existing public module structure.
-//! - Classical semantic analysis and lowering use the canonical ValueId
+//! - Classical semantic analysis and lowering use the canonical `ValueId`
 //!   and ownership types.
 //! - ZUIR verification remains responsible for checking recorded uses,
 //!   moves, borrows, consumption, lifetimes, and control-flow joins.
@@ -102,6 +102,10 @@ pub fn unrestricted(
 /// that duplication preserves the value's meaning and obligations.
 ///
 /// This constructor does not establish that an arbitrary value is Copy.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn copyable(
     value: ValueId,
     declared_in: Option<RegionId>,
@@ -118,6 +122,10 @@ pub fn copyable(
 ///
 /// The value cannot be copied implicitly, but ownership may be transferred.
 /// Dropping is permitted under the canonical move-only capability policy.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn move_only(
     value: ValueId,
     declared_in: Option<RegionId>,
@@ -136,6 +144,10 @@ pub fn move_only(
 /// on every successful control-flow path.
 ///
 /// The whole-program verifier must still check every relevant use and path.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn affine(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<OwnershipContract> {
     OwnershipContract::new(
         value,
@@ -150,6 +162,10 @@ pub fn affine(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<
 /// A linear value must be consumed on every valid execution path and may
 /// not be implicitly dropped. This is a local contract declaration, not
 /// proof that all control-flow paths satisfy the requirement.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn linear(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<OwnershipContract> {
     OwnershipContract::new(
         value,
@@ -164,6 +180,10 @@ pub fn linear(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<
 /// The borrow does not transfer ownership. The canonical verifier remains
 /// responsible for proving that its origin remains valid and that no
 /// conflicting exclusive access occurs.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn shared_borrow(
     value: ValueId,
     declared_in: Option<RegionId>,
@@ -183,6 +203,10 @@ pub fn shared_borrow(
 /// The borrow does not transfer ownership. The canonical verifier remains
 /// responsible for proving exclusivity, origin validity, reborrowing rules,
 /// and the absence of conflicting access throughout the borrow's lifetime.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn exclusive_borrow(
     value: ValueId,
     declared_in: Option<RegionId>,

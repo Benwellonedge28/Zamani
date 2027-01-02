@@ -100,6 +100,10 @@ pub struct StepId(String);
 
 impl StepId {
     /// Construct a validated plan-local step identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ExecutionPlanResult<Self> {
         let value = value.into();
 
@@ -282,6 +286,10 @@ pub struct PlanStep {
 
 impl PlanStep {
     /// Construct a plan step with no dependencies.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(id: StepId, operation_kind: impl Into<String>) -> ExecutionPlanResult<Self> {
         let operation_kind = operation_kind.into();
 
@@ -308,7 +316,7 @@ impl PlanStep {
 
     /// Return the plan-local step identifier.
     #[must_use]
-    pub fn id(&self) -> &StepId {
+    pub const fn id(&self) -> &StepId {
         &self.id
     }
 
@@ -320,7 +328,7 @@ impl PlanStep {
 
     /// Return this step's dependencies in deterministic order.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<StepId> {
+    pub const fn dependencies(&self) -> &BTreeSet<StepId> {
         &self.dependencies
     }
 }
@@ -335,6 +343,10 @@ pub struct CapabilityReference(String);
 
 impl CapabilityReference {
     /// Construct a validated capability reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ExecutionPlanResult<Self> {
         let value = value.into();
 
@@ -376,6 +388,10 @@ impl ResourceDemand {
     /// Zero is accepted because zero can be meaningful for some resource
     /// models. The authoritative resource adapter decides whether a given
     /// quantity is meaningful for its resource class.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         resource_class: impl Into<String>,
         unit: impl Into<String>,
@@ -443,6 +459,10 @@ pub struct ExecutionPlan {
 
 impl ExecutionPlan {
     /// Create an empty plan using the current plan-schema version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(id: impl Into<String>) -> ExecutionPlanResult<Self> {
         let id = id.into();
 
@@ -483,7 +503,7 @@ impl ExecutionPlan {
 
     /// Return the capability references required by this plan.
     #[must_use]
-    pub fn required_capabilities(&self) -> &BTreeSet<CapabilityReference> {
+    pub const fn required_capabilities(&self) -> &BTreeSet<CapabilityReference> {
         &self.required_capabilities
     }
 
@@ -524,6 +544,10 @@ impl ExecutionPlan {
     ///
     /// This checks structural consistency only. It does not perform semantic
     /// validation, capability evidence evaluation, or target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `topological_order_unchecked` fails.
     pub fn validate(&self) -> ExecutionPlanResult<()> {
         if self.schema_version != EXECUTION_PLAN_SCHEMA_VERSION {
             return Err(ExecutionPlanError::UnsupportedSchemaVersion {
@@ -598,6 +622,10 @@ impl ExecutionPlan {
     ///
     /// The algorithm uses Kahn's method and ordered collections, avoiding
     /// recursive graph traversal and its call-stack growth on long chains.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_without_cycle_check` fails.
     pub fn topological_order(&self) -> ExecutionPlanResult<Vec<StepId>> {
         let index_by_id = self.validate_without_cycle_check()?;
         self.topological_order_unchecked(&index_by_id)

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -255,10 +254,7 @@ pub type ZcirSuccessorResult<T> = SuccessorResult<T>;
 ///
 /// assert_eq!(visited, vec![target]);
 /// ```
-pub fn for_each_successor(
-    terminator: &BlockTerminator,
-    visit: impl FnMut(&Successor),
-) {
+pub fn for_each_successor(terminator: &BlockTerminator, visit: impl FnMut(&Successor)) {
     terminator.for_each_successor(visit);
 }
 
@@ -268,7 +264,7 @@ pub fn for_each_successor(
 /// It does not prove that the edges are valid or that a registered extension's
 /// semantic behavior is fully described by its edge list.
 #[must_use]
-pub fn successor_count(terminator: &BlockTerminator) -> usize {
+pub const fn successor_count(terminator: &BlockTerminator) -> usize {
     terminator.successor_count()
 }
 
@@ -296,11 +292,17 @@ pub const fn is_closed(terminator: &BlockTerminator) -> bool {
 /// This is equivalent to the canonical terminator validation call. It does
 /// not resolve blocks or values, verify edge argument types, or establish
 /// whole-graph correctness.
-pub fn validate_terminator(
-    terminator: &BlockTerminator,
-) -> BlockResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BlockError`] when validation finds a violated invariant.
+pub fn validate_terminator(terminator: &BlockTerminator) -> BlockResult<()> {
     terminator.validate()
 }
+
+// Canonical names also exported by this module.
+/// ZCIR-facing name for a canonical control-flow successor edge.
+pub type ZcirSuccessor = Successor;
 
 #[cfg(test)]
 mod tests {
@@ -324,7 +326,7 @@ mod tests {
         let terminator = ZcirControlFlowTerminator::Unreachable;
 
         accepts_zcir(terminator.clone());
-        accepts_zuir(terminator.clone());
+        accepts_zuir(terminator);
 
         assert_eq!(
             core::any::type_name::<ZcirControlFlowTerminator>(),
@@ -396,10 +398,7 @@ mod tests {
         let second = value_id(20);
         let target = block_id(30);
 
-        let edge = Successor::with_arguments(
-            target,
-            vec![first, second, first],
-        );
+        let edge = Successor::with_arguments(target, vec![first, second, first]);
 
         assert_eq!(edge.target(), target);
         assert_eq!(edge.arguments(), &[first, second, first]);

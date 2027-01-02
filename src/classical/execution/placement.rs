@@ -341,7 +341,7 @@ impl PlacementRequest {
 
     /// Return the number of clauses in this request.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.clauses.len()
     }
 
@@ -351,7 +351,7 @@ impl PlacementRequest {
     /// particular source construct. That decision belongs to semantic
     /// validation rather than this data container.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.clauses.is_empty()
     }
 

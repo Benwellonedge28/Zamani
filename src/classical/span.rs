@@ -25,7 +25,7 @@
 //! - `grammar/spec/diagnostics.md`
 //!
 //! Executable source-location infrastructure:
-//! - `crate::source_map`
+//! - `crate::classical::source_map`
 //!
 //! Existing consumers:
 //! - `crate::lexer`
@@ -77,7 +77,7 @@
 //! limit. Its validation work is constant-time apart from the constant-time
 //! UTF-8 boundary checks provided by `str`.
 //!
-//! The existing `crate::source_map::BytePos` uses `u32`; consequently, this
+//! The existing `crate::classical::source_map::BytePos` uses `u32`; consequently, this
 //! facade does not claim that the current legacy source-map implementation
 //! can represent every source supported by the normative specification.
 //! A wider canonical offset representation requires a coordinated migration
@@ -89,7 +89,7 @@
 //!
 //! # Integration contract
 //!
-//! 1. `crate::source_map` remains the owner of legacy source-location types.
+//! 1. `crate::classical::source_map` remains the owner of legacy source-location types.
 //! 2. Classical modules import these types from `classical::span` or directly
 //!    from their canonical owner; they must not define replacements.
 //! 3. `crate::lexer`, `crate::parser`, and `crate::ast` retain their existing
@@ -114,10 +114,10 @@ use core::ops::Range;
 
 /// Re-export the canonical legacy source-location types.
 ///
-/// These are the original types from `crate::source_map`, not new classical
+/// These are the original types from `crate::classical::source_map`, not new classical
 /// definitions. Keeping the types identical avoids incompatible spans
 /// between the existing lexer, parser, AST, and classical integration.
-pub use crate::source_map::{BytePos, FileId, SourceFile, SourceMap, Span};
+pub use crate::classical::source_map::{BytePos, FileId, SourceFile, SourceMap, Span};
 
 /// Errors returned by checked source-span operations.
 ///
@@ -186,7 +186,11 @@ impl std::error::Error for SpanValidationError {}
 ///
 /// The returned offsets are relative to the source file associated with
 /// the span's `FileId`.
-pub fn checked_byte_range(span: &Span) -> Result<Range<usize>, SpanValidationError> {
+///
+/// # Errors
+///
+/// Returns a [`SpanValidationError`] when the input violates this function's preconditions.
+pub const fn checked_byte_range(span: &Span) -> Result<Range<usize>, SpanValidationError> {
     let start = span.start.0 as usize;
     let end = span.end.0 as usize;
 
@@ -207,6 +211,10 @@ pub fn checked_byte_range(span: &Span) -> Result<Range<usize>, SpanValidationErr
 /// This function cannot establish that `span.file_id` belongs to `source`,
 /// because the legacy `SourceFile` does not store its own `FileId`.
 /// Use [`validate_span_in_map`] when validating a registered source.
+///
+/// # Errors
+///
+/// Returns a [`SpanValidationError`] when `checked_byte_range` fails.
 pub fn validate_span(
     span: &Span,
     source: &SourceFile,
@@ -244,6 +252,10 @@ pub fn validate_span(
 ///
 /// Dummy spans represent missing provenance and return an explicit error.
 /// Use [`validate_optional_span_in_map`] if missing provenance is allowed.
+///
+/// # Errors
+///
+/// Returns a [`SpanValidationError`] when `get_file` fails.
 pub fn validate_span_in_map(
     span: &Span,
     source_map: &SourceMap,
@@ -268,6 +280,10 @@ pub fn validate_span_in_map(
 /// at EOF returns `Ok(Some(offset..offset))`.
 ///
 /// Non-dummy spans must resolve to a registered source and pass all checks.
+///
+/// # Errors
+///
+/// Returns a [`SpanValidationError`] when validation finds a violated invariant.
 pub fn validate_optional_span_in_map(
     span: &Span,
     source_map: &SourceMap,
@@ -297,11 +313,11 @@ mod tests {
     fn reexports_are_the_canonical_source_map_types() {
         assert_eq!(
             core::any::type_name::<Span>(),
-            core::any::type_name::<crate::source_map::Span>()
+            core::any::type_name::<crate::classical::source_map::Span>()
         );
         assert_eq!(
             core::any::type_name::<SourceMap>(),
-            core::any::type_name::<crate::source_map::SourceMap>()
+            core::any::type_name::<crate::classical::source_map::SourceMap>()
         );
     }
 

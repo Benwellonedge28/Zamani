@@ -247,6 +247,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn zcir_and_zuir_entry_points_produce_identical_bytes() {
         let value = json!({
             "operation": "classical.example",

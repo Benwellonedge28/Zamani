@@ -293,6 +293,10 @@ impl RegionScopeIndex {
     /// Return the direct parent of a declared scope.
     ///
     /// Returns `Ok(None)` for a root scope and an error for an unknown scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn parent_of(&self, id: RegionId) -> RegionScopeResult<Option<RegionId>> {
         self.scopes
             .get(&id)
@@ -306,6 +310,10 @@ impl RegionScopeIndex {
     /// is an ancestor-or-self of itself.
     ///
     /// This query does not rely on numeric identifier ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `require_scope` fails.
     pub fn is_ancestor_or_self(
         &self,
         ancestor: RegionId,
@@ -333,6 +341,10 @@ impl RegionScopeIndex {
     /// Whether `ancestor` is a strict ancestor of `descendant`.
     ///
     /// A scope is not a strict ancestor of itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `require_scope` fails.
     pub fn is_strict_ancestor(
         &self,
         ancestor: RegionId,
@@ -355,6 +367,10 @@ impl RegionScopeIndex {
     /// `Ok(false)` means that the recorded scope relationship does not
     /// establish the requested outliving relation. It is not a substitute
     /// for complete lifetime or borrow verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn outlives(&self, longer: RegionId, shorter: RegionId) -> RegionScopeResult<bool> {
         self.is_ancestor_or_self(longer, shorter)
     }
@@ -363,6 +379,10 @@ impl RegionScopeIndex {
     ///
     /// This verifies map-key consistency, parent existence, and absence of
     /// cycles. It does not validate the complete IR or prove borrow safety.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate(&self) -> RegionScopeResult<()> {
         for (key, scope) in &self.scopes {
             if *key != scope.id {

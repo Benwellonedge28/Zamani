@@ -94,7 +94,7 @@ use crate::zuir::version::{
     Compatibility, CompatibilityDecision, CompatibilityPolicy, VersionTriple,
 };
 
-use super::version::{ZcirFormatVersion, ZcirSchemaVersion, ZcirVersionManifest};
+use super::version::ZcirVersionManifest;
 
 /// Explicit policies for every version category in a ZCIR artifact.
 ///
@@ -233,7 +233,7 @@ impl ZcirCompatibilityReport {
 /// The manifest is metadata and must not be used to choose weaker policies
 /// than the receiving implementation actually supports.
 #[must_use]
-pub const fn assess_compatibility(
+pub fn assess_compatibility(
     manifest: ZcirVersionManifest,
     policies: ZcirCompatibilityPolicies,
 ) -> ZcirCompatibilityReport {
@@ -275,7 +275,10 @@ pub struct MigrationStep {
 
 impl MigrationStep {
     /// Construct a migration step.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationCatalogError`] when the arguments are invalid.
     pub fn new(
         domain: MigrationDomain,
         from: VersionTriple,
@@ -397,6 +400,14 @@ impl MigrationCatalog {
     /// Re-registering the exact same edge and identifier is idempotent.
     /// Registering the same edge with a different identifier is an error;
     /// the catalog will not silently replace a migration implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationCatalogError`] when registration conflicts with an existing entry.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn register(&mut self, step: MigrationStep) -> Result<bool, MigrationCatalogError> {
         let key = (step.domain(), step.from());
 
@@ -601,14 +612,18 @@ mod tests {
 
     #[test]
     fn language_and_dialect_policies_are_independent() {
-        let current = v(1, 0, 0);
-        let other = v(1, 1, 0);
-        let artifact = manifest(current, current, other, current);
+        let current = v(1, 1, 0);
+        let older = v(1, 0, 0);
+        let artifact = manifest(current, current, older, current);
 
+        // Only the dialect policy admits an older version (by migration);
+        // the language policy stays exact.
+        let dialect_policy =
+            CompatibilityPolicy::new(current, older, false).expect("valid compatibility range");
         let selected_policies = ZcirCompatibilityPolicies::new(
             exact(current),
             exact(current),
-            exact(current),
+            dialect_policy,
             exact(current),
         );
 

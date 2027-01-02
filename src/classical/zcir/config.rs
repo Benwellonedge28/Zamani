@@ -224,6 +224,10 @@ impl WorkBudget {
     ///
     /// The caller must measure cumulative work correctly and invoke this
     /// method at the appropriate enforcement boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the check fails.
     pub fn check(self, amount: u64, description: impl Into<String>) -> ZcirConfigResult<()> {
         if self.permits(amount) {
             return Ok(());
@@ -290,6 +294,10 @@ impl BudgetKind {
     /// Accepted characters are lowercase ASCII letters, digits, `.`, `_`,
     /// and `-`. A key must contain at least one dot. Empty segments and
     /// leading or trailing separators are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn custom(name: impl Into<String>) -> ZcirConfigResult<Self> {
         let name = name.into();
 
@@ -471,7 +479,7 @@ impl ZcirConfig {
 
     /// Return a read-only view of all configured budgets.
     #[must_use]
-    pub fn budgets(&self) -> &BTreeMap<BudgetKind, WorkBudget> {
+    pub const fn budgets(&self) -> &BTreeMap<BudgetKind, WorkBudget> {
         &self.budgets
     }
 
@@ -489,28 +497,28 @@ impl ZcirConfig {
 
     /// Set the verification policy.
     #[must_use]
-    pub fn with_verification_policy(mut self, policy: VerificationPolicy) -> Self {
+    pub const fn with_verification_policy(mut self, policy: VerificationPolicy) -> Self {
         self.verification = policy;
         self
     }
 
     /// Set the compatibility policy.
     #[must_use]
-    pub fn with_compatibility_policy(mut self, policy: CompatibilityPolicy) -> Self {
+    pub const fn with_compatibility_policy(mut self, policy: CompatibilityPolicy) -> Self {
         self.compatibility = policy;
         self
     }
 
     /// Set the extension policy.
     #[must_use]
-    pub fn with_extension_policy(mut self, policy: ExtensionPolicy) -> Self {
+    pub const fn with_extension_policy(mut self, policy: ExtensionPolicy) -> Self {
         self.extensions = policy;
         self
     }
 
     /// Set the diagnostic retention-limit policy.
     #[must_use]
-    pub fn with_diagnostic_limit_policy(mut self, policy: DiagnosticLimitPolicy) -> Self {
+    pub const fn with_diagnostic_limit_policy(mut self, policy: DiagnosticLimitPolicy) -> Self {
         self.diagnostic_limit_policy = policy;
         self
     }
@@ -541,6 +549,10 @@ impl ZcirConfig {
     /// This validates the configuration schema and budget-key invariants.
     /// It does not validate IR, target feasibility, registered extensions,
     /// or compatibility of an external artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate(&self) -> ZcirConfigResult<()> {
         if self.schema_version != CONFIG_SCHEMA_VERSION {
             return Err(ZcirConfigError::UnsupportedSchemaVersion {
@@ -570,6 +582,10 @@ impl ZcirConfig {
     }
 
     /// Check an amount against the configured budget for a dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the check fails.
     pub fn check_budget(&self, kind: &BudgetKind, amount: u64) -> ZcirConfigResult<()> {
         self.budget(kind).check(amount, kind.as_str())
     }
@@ -769,7 +785,7 @@ mod tests {
             supported: CONFIG_SCHEMA_VERSION,
         };
 
-        assert!(error.to_string().contains("9"));
+        assert!(error.to_string().contains('9'));
         assert!(error
             .to_string()
             .contains(&CONFIG_SCHEMA_VERSION.to_string()));

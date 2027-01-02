@@ -156,13 +156,13 @@ pub struct StructuralNode<I> {
 impl<I> StructuralNode<I> {
     /// Constructs a structural node view.
     #[must_use]
-    pub fn new(id: I, children: Vec<I>) -> Self {
+    pub const fn new(id: I, children: Vec<I>) -> Self {
         Self { id, children }
     }
 
     /// Constructs a structural node with no outgoing references.
     #[must_use]
-    pub fn leaf(id: I) -> Self {
+    pub const fn leaf(id: I) -> Self {
         Self {
             id,
             children: Vec::new(),
@@ -200,6 +200,10 @@ pub trait StructuralGraph {
     /// Returns the requested node, or `None` when the ID does not exist.
     ///
     /// The returned node's `id` must equal `id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn node(&self, id: Self::Id) -> Result<Option<StructuralNode<Self::Id>>, Self::Error>;
 }
 
@@ -534,6 +538,18 @@ where
 }
 
 /// Validates the structure reachable from `root` under an explicit policy.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] in these cases: A provider/storage failure occurred; the root node was required but could not be resolved; or when `node` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn validate_structure_with_config<G>(
     graph: &G,
     root: G::Id,
@@ -726,15 +742,15 @@ mod tests {
     }
 
     impl TestGraph {
+        #[allow(
+            dead_code,
+            reason = "unused in the default build; kept with its module for code still behind the full switch"
+        )]
         fn with_nodes(nodes: impl IntoIterator<Item = StructuralNode<u64>>) -> Self {
             Self {
                 nodes: nodes.into_iter().map(|node| (node.id, node)).collect(),
                 failures: BTreeSet::new(),
             }
-        }
-
-        fn insert(&mut self, node: StructuralNode<u64>) {
-            self.nodes.insert(node.id, node);
         }
     }
 

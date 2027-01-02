@@ -189,7 +189,7 @@ impl ScalarTypeDescriptor {
 
     /// Return the canonical floating-point format name, if applicable.
     #[must_use]
-    pub fn float_format(&self) -> Option<&crate::zuir::schema::types::QualifiedName> {
+    pub const fn float_format(&self) -> Option<&crate::zuir::schema::types::QualifiedName> {
         match &self.kind {
             TypeKind::Float { format } => Some(format),
             _ => None,
@@ -198,7 +198,7 @@ impl ScalarTypeDescriptor {
 
     /// Return the canonical decimal format name, if applicable.
     #[must_use]
-    pub fn decimal_format(&self) -> Option<&crate::zuir::schema::types::QualifiedName> {
+    pub const fn decimal_format(&self) -> Option<&crate::zuir::schema::types::QualifiedName> {
         match &self.kind {
             TypeKind::Decimal { format } => Some(format),
             _ => None,
@@ -209,6 +209,10 @@ impl ScalarTypeDescriptor {
     ///
     /// This is useful at trust boundaries after data has been deserialized
     /// or assembled by code that bypasses this constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScalarTypeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ScalarTypeError> {
         validate_scalar_kind(&self.kind)
     }
@@ -218,6 +222,10 @@ impl ScalarTypeDescriptor {
 ///
 /// This function deliberately accepts the canonical `TypeKind` directly,
 /// allowing callers to validate before creating a descriptor.
+///
+/// # Errors
+///
+/// Returns a [`ScalarTypeError`] when validation finds a violated invariant.
 pub fn validate_scalar_kind(kind: &TypeKind) -> Result<(), ScalarTypeError> {
     match kind {
         TypeKind::Never
@@ -238,6 +246,10 @@ pub fn validate_scalar_kind(kind: &TypeKind) -> Result<(), ScalarTypeError> {
     }
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_integer_width(width: &IntegerWidth) -> Result<(), ScalarTypeError> {
     match width {
         IntegerWidth::Unbounded => Ok(()),

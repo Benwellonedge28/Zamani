@@ -360,25 +360,25 @@ impl ExecutionRequirements {
 
     /// Return the number of resource requirements.
     #[must_use]
-    pub fn resource_requirement_count(&self) -> usize {
+    pub const fn resource_requirement_count(&self) -> usize {
         self.resource_requirements.len()
     }
 
     /// Return the number of resource constraints.
     #[must_use]
-    pub fn resource_constraint_count(&self) -> usize {
+    pub const fn resource_constraint_count(&self) -> usize {
         self.resource_constraints.len()
     }
 
     /// Return the number of capability requirements.
     #[must_use]
-    pub fn capability_requirement_count(&self) -> usize {
+    pub const fn capability_requirement_count(&self) -> usize {
         self.capability_requirements.len()
     }
 
     /// Return the number of recorded preparation issues.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -387,7 +387,11 @@ impl ExecutionRequirements {
     /// A successful result certifies only that this aggregate has no recorded
     /// preparation issues. It does not certify that symbolic quantities have
     /// been evaluated or that any execution target is feasible.
-    pub fn ensure_complete(&self) -> ExecutionRequirementsResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub const fn ensure_complete(&self) -> ExecutionRequirementsResult<()> {
         if self.is_complete() {
             Ok(())
         } else {

@@ -223,7 +223,7 @@ impl FloatTypeDescriptor {
     /// This is a structural classification only; it does not validate the
     /// format name or establish numerical semantics.
     #[must_use]
-    pub fn is_float_kind(kind: &TypeKind) -> bool {
+    pub const fn is_float_kind(kind: &TypeKind) -> bool {
         matches!(kind, TypeKind::Float { .. })
     }
 }
@@ -326,7 +326,8 @@ mod tests {
     }
 
     #[test]
-    fn adapts_a_canonical_zuiR_float_type() {
+    #[allow(non_snake_case, reason = "method name mirrors the type name it builds")]
+    fn adapts_a_canonical_zuir_float_type() {
         let kind = TypeKind::Float {
             format: name("core::binary64"),
         };

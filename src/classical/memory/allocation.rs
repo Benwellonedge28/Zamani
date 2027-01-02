@@ -181,6 +181,10 @@ impl AllocationRequest {
     ///
     /// Space and class identifiers must be nonempty after trimming.
     /// Zero-byte allocations are permitted by this API.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         bytes: u128,
         space: impl Into<String>,
@@ -210,6 +214,7 @@ impl AllocationRequest {
     }
 
     /// Create a request for the built-in host backend.
+    #[must_use]
     pub fn host(bytes: u128) -> Self {
         Self {
             bytes,
@@ -372,6 +377,10 @@ pub trait AllocationBackend: Send + Sync + 'static {
     fn supports_space(&self, space: &str) -> bool;
 
     /// Allocate storage for a validated request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn allocate(&self, request: &AllocationRequest)
         -> AllocationResult<Box<dyn AllocationStorage>>;
 }
@@ -436,11 +445,15 @@ impl MemoryAllocator {
 
     /// Configured budget policy.
     #[must_use]
-    pub const fn limits(&self) -> AllocationLimits {
+    pub fn limits(&self) -> AllocationLimits {
         self.inner.limits
     }
 
     /// Return a consistent snapshot of current and peak accounting.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `lock_accounting` fails.
     pub fn accounting(&self) -> AllocationResult<AllocationAccounting> {
         let state = self.lock_accounting()?;
         Ok(*state)
@@ -450,6 +463,14 @@ impl MemoryAllocator {
     ///
     /// Reservation happens before the backend call. A backend failure or
     /// size mismatch rolls the reservation back before returning the error.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `reserve` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn allocate(&self, request: AllocationRequest) -> AllocationResult<MemoryAllocation> {
         if !self.inner.backend.supports_space(request.space()) {
             return Err(AllocationError::UnsupportedSpace {
@@ -509,6 +530,10 @@ impl MemoryAllocator {
             .map_err(|_| AllocationError::AccountingPoisoned)
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn reserve(&self, bytes: u128) -> AllocationResult<()> {
         let mut state = self.lock_accounting()?;
 
@@ -592,7 +617,7 @@ impl fmt::Debug for MemoryAllocation {
             .field("space", &self.space())
             .field("label", &self.label)
             .field("is_live", &self.is_live())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -676,7 +701,7 @@ fn release_shared_accounting(inner: &AllocatorInner, bytes: u128) {
 pub struct HostAllocationBackend;
 
 impl AllocationBackend for HostAllocationBackend {
-    fn backend_id(&self) -> &str {
+    fn backend_id(&self) -> &'static str {
         "zamani.classical.host"
     }
 
@@ -719,7 +744,7 @@ impl AllocationStorage for HostAllocationStorage {
         self.bytes.len() as u128
     }
 
-    fn space(&self) -> &str {
+    fn space(&self) -> &'static str {
         "host"
     }
 }

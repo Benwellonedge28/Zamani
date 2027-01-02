@@ -19,10 +19,10 @@
 //! # Ownership
 //!
 //! This module owns:
-//! - ScalarLoweringPlan and its derived lowering metadata.
-//! - ScalarRepresentation, describing the semantic category to be lowered.
-//! - LoweringObligation, describing work required by downstream adapters.
-//! - ScalarLoweringError and local plan validation.
+//! - `ScalarLoweringPlan` and its derived lowering metadata.
+//! - `ScalarRepresentation`, describing the semantic category to be lowered.
+//! - `LoweringObligation`, describing work required by downstream adapters.
+//! - `ScalarLoweringError` and local plan validation.
 //!
 //! It does not own:
 //! - Source syntax, ASTs, name resolution, or semantic type inference.
@@ -270,19 +270,19 @@ impl ScalarLoweringPlan {
 
     /// Returns the exact validated descriptor preserved by this plan.
     #[must_use]
-    pub fn descriptor(&self) -> &ScalarTypeDescriptor {
+    pub const fn descriptor(&self) -> &ScalarTypeDescriptor {
         &self.descriptor
     }
 
     /// Returns the target-independent semantic category.
     #[must_use]
-    pub fn representation(&self) -> &ScalarRepresentation {
+    pub const fn representation(&self) -> &ScalarRepresentation {
         &self.representation
     }
 
     /// Returns the ordered set of outstanding lowering obligations.
     #[must_use]
-    pub fn obligations(&self) -> &BTreeSet<LoweringObligation> {
+    pub const fn obligations(&self) -> &BTreeSet<LoweringObligation> {
         &self.obligations
     }
 
@@ -300,6 +300,10 @@ impl ScalarLoweringPlan {
     /// This recomputes the plan from the preserved descriptor and compares
     /// the result. It is useful at trust boundaries and after deserialization
     /// performed by a future adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `from_descriptor` fails.
     pub fn validate(&self) -> ScalarLoweringResult<()> {
         let expected = Self::from_descriptor(&self.descriptor)?;
 
@@ -314,19 +318,19 @@ impl ScalarLoweringPlan {
 
     /// Returns whether the plan preserves an unresolved symbolic width.
     #[must_use]
-    pub fn has_symbolic_width(&self) -> bool {
+    pub const fn has_symbolic_width(&self) -> bool {
         matches!(self.descriptor.width(), ScalarWidth::Symbolic(_))
     }
 
     /// Returns whether the plan requests an arbitrary-width representation.
     #[must_use]
-    pub fn requires_arbitrary_width(&self) -> bool {
+    pub const fn requires_arbitrary_width(&self) -> bool {
         matches!(self.descriptor.width(), ScalarWidth::Arbitrary)
     }
 
     /// Returns whether the category is extension-defined.
     #[must_use]
-    pub fn is_extension_category(&self) -> bool {
+    pub const fn is_extension_category(&self) -> bool {
         matches!(self.descriptor.kind(), ScalarKind::Extension(_))
     }
 }

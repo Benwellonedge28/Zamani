@@ -187,7 +187,7 @@ impl ZcirCapabilityRequirements {
     /// This constructor preserves the supplied order and duplicates.
     /// Call `validate` before trusting externally supplied entries.
     #[must_use]
-    pub fn from_entries(entries: Vec<CapabilityRequirement>) -> Self {
+    pub const fn from_entries(entries: Vec<CapabilityRequirement>) -> Self {
         Self { entries }
     }
 
@@ -198,13 +198,13 @@ impl ZcirCapabilityRequirements {
 
     /// Return the number of requirement entries.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Return whether the collection contains no entries.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -232,6 +232,10 @@ impl ZcirCapabilityRequirements {
     /// This checks local structure only. It does not establish that a
     /// capability is registered, supported, authorized, or feasible on any
     /// target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate(&self) -> ZcirCapabilitiesResult<()> {
         self.validate_with(&ZcirCapabilitiesValidationBudget::unlimited())
     }
@@ -240,6 +244,10 @@ impl ZcirCapabilityRequirements {
     ///
     /// On failure, the error identifies the first failing entry in stable
     /// insertion order. No entries are removed or rewritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_with` fails.
     pub fn validate_with(
         &self,
         budget: &ZcirCapabilitiesValidationBudget,
@@ -263,6 +271,7 @@ impl ZcirCapabilityRequirements {
     }
 
     /// Iterate over requirements in insertion order.
+    #[must_use]
     pub fn iter(
         &self,
     ) -> impl ExactSizeIterator<Item = &CapabilityRequirement> + DoubleEndedIterator {

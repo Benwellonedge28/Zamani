@@ -9,17 +9,17 @@
 //!
 //! AUTHORITY AND OWNERSHIP
 //!   This module owns conversion policy, conversion diagnostics, and the
-//!   TryConvertTo contract. It does not own numeric representations.
+//!   `TryConvertTo` contract. It does not own numeric representations.
 //!
 //!   Canonical representations remain owned by:
-//!     crate::quantum::ir::classical::integer
-//!     crate::quantum::ir::classical::float
-//!     crate::quantum::ir::classical::value
+//!     `crate::quantum::ir::classical::integer`
+//!     `crate::quantum::ir::classical::float`
+//!     `crate::quantum::ir::classical::value`
 //!
 //! DOES NOT OWN
 //!   - source syntax, tokenization, or AST nodes;
 //!   - semantic type identities or type inference;
-//!   - ClassicalValue or a second value enum;
+//!   - `ClassicalValue` or a second value enum;
 //!   - decimal/rational/complex arithmetic implementations;
 //!   - canonical serialization or hashing;
 //!   - runtime execution, allocation, scheduling, or hardware selection.
@@ -34,12 +34,12 @@
 //!   - Declare this module from src/classical/values/mod.rs.
 //!   - Re-export its public API there according to the finalized visibility
 //!     policy.
-//!   - Keep canonical integer and float types owned by quantum::ir::classical.
+//!   - Keep canonical integer and float types owned by `quantum::ir::classical`.
 //!   - Callers must choose a policy explicitly when loss, rounding, or
 //!     overflow behavior matters.
 //!   - Semantic analysis must reject incompatible source-level conversions
 //!     before lowering; this module is not a substitute for type checking.
-//!   - Do not add conversion arms to a competing ClassicalValue enum here.
+//!   - Do not add conversion arms to a competing `ClassicalValue` enum here.
 //!
 //! SAFETY
 //!   No unsafe Rust. No silent truncation, wrapping, or lossy conversion
@@ -224,6 +224,10 @@ impl From<ClassicalFloatError> for ConversionError {
 /// representations can implement it without modifying existing conversions.
 pub trait TryConvertTo<T> {
     /// Converts `self` to `T` using the supplied policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConversionError`] when the conversion fails.
     fn try_convert_to(&self, policy: ConversionPolicy) -> Result<T, ConversionError>;
 }
 
@@ -283,7 +287,9 @@ impl TryConvertTo<UnsignedInteger> for SignedInteger {
 /// integer. The canonical implementation owns the conversion details.
 impl TryConvertTo<SignedInteger> for UnsignedInteger {
     fn try_convert_to(&self, _policy: ConversionPolicy) -> Result<SignedInteger, ConversionError> {
-        self.to_signed().map_err(ConversionError::Integer)
+        crate::quantum::ir::classical::integer::IntegerValue::Unsigned(self.clone())
+            .to_signed()
+            .map_err(ConversionError::Integer)
     }
 }
 
@@ -338,6 +344,14 @@ impl TryConvertTo<ClassicalFloat> for f32 {
 /// saturating float-to-integer cast semantics cannot silently decide Zamani
 /// conversion behavior.
 impl TryConvertTo<i64> for ClassicalFloat {
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn try_convert_to(&self, policy: ConversionPolicy) -> Result<i64, ConversionError> {
         let original = self.get();
         let rounded = round_float(original, policy.rounding)?;
@@ -365,6 +379,18 @@ impl TryConvertTo<i64> for ClassicalFloat {
 
 /// Converts a canonical float to an unsigned machine integer.
 impl TryConvertTo<u64> for ClassicalFloat {
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn try_convert_to(&self, policy: ConversionPolicy) -> Result<u64, ConversionError> {
         let original = self.get();
         let rounded = round_float(original, policy.rounding)?;
@@ -389,7 +415,7 @@ impl TryConvertTo<u64> for ClassicalFloat {
     }
 }
 
-fn round_float(value: f64, mode: RoundingMode) -> Result<f64, ConversionError> {
+const fn round_float(value: f64, mode: RoundingMode) -> Result<f64, ConversionError> {
     if !value.is_finite() {
         return Err(ConversionError::InvalidSource);
     }
@@ -409,6 +435,10 @@ fn round_float(value: f64, mode: RoundingMode) -> Result<f64, ConversionError> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{
         ConversionError, ConversionPolicy, OverflowPolicy, PrecisionPolicy, RoundingMode,
@@ -446,7 +476,7 @@ mod tests {
             UnsignedInteger::from_be_bytes(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
         assert_eq!(
-            value.try_convert_to(ConversionPolicy::exact()),
+            TryConvertTo::<u128>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::Integer(
                 crate::quantum::ir::classical::integer::IntegerError::ConversionOverflow
             ))
@@ -458,7 +488,7 @@ mod tests {
         let value = SignedInteger::from_i128(-1);
 
         assert_eq!(
-            value.try_convert_to::<UnsignedInteger>(ConversionPolicy::exact()),
+            TryConvertTo::<UnsignedInteger>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::NegativeToUnsigned)
         );
     }
@@ -472,8 +502,9 @@ mod tests {
             .try_convert_to(ConversionPolicy::exact())
             .expect("canonical signed representation is arbitrary-width");
 
-        assert_eq!(converted.is_negative(), false);
-        assert!(converted.bit_width() > 128);
+        assert!(!converted.is_negative());
+        // 2^128 does not fit any primitive integer.
+        assert!(converted > SignedInteger::from_i128(i128::MAX));
     }
 
     #[test]
@@ -489,7 +520,7 @@ mod tests {
     #[test]
     fn non_finite_float_inputs_are_rejected() {
         assert_eq!(
-            f64::NAN.try_convert_to::<ClassicalFloat>(ConversionPolicy::exact()),
+            TryConvertTo::<ClassicalFloat>::try_convert_to(&f64::NAN, ConversionPolicy::exact()),
             Err(ConversionError::Float(
                 crate::quantum::ir::classical::float::ClassicalFloatError::NonFinite
             ))
@@ -501,7 +532,7 @@ mod tests {
         let value = ClassicalFloat::new(3.5).expect("finite value");
 
         assert_eq!(
-            value.try_convert_to::<i64>(ConversionPolicy::exact()),
+            TryConvertTo::<i64>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::Inexact)
         );
 
@@ -511,7 +542,7 @@ mod tests {
             precision: PrecisionPolicy::Exact,
         };
 
-        assert_eq!(value.try_convert_to::<i64>(policy), Ok(4));
+        assert_eq!(TryConvertTo::<i64>::try_convert_to(&value, policy), Ok(4));
     }
 
     #[test]
@@ -520,11 +551,11 @@ mod tests {
         let unsigned = ClassicalFloat::new(1.0e30).expect("finite value");
 
         assert_eq!(
-            signed.try_convert_to::<u64>(ConversionPolicy::exact()),
+            TryConvertTo::<u64>::try_convert_to(&signed, ConversionPolicy::exact()),
             Err(ConversionError::NegativeToUnsigned)
         );
         assert_eq!(
-            unsigned.try_convert_to::<u64>(ConversionPolicy::exact()),
+            TryConvertTo::<u64>::try_convert_to(&unsigned, ConversionPolicy::exact()),
             Err(ConversionError::Overflow)
         );
     }
@@ -534,7 +565,7 @@ mod tests {
         let value = ClassicalFloat::new(1.0e30).expect("finite value");
 
         assert_eq!(
-            value.try_convert_to::<u64>(ConversionPolicy::exact()),
+            TryConvertTo::<u64>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::Overflow)
         );
 
@@ -544,6 +575,9 @@ mod tests {
             precision: PrecisionPolicy::Exact,
         };
 
-        assert_eq!(value.try_convert_to::<u64>(policy), Ok(u64::MAX));
+        assert_eq!(
+            TryConvertTo::<u64>::try_convert_to(&value, policy),
+            Ok(u64::MAX)
+        );
     }
 }

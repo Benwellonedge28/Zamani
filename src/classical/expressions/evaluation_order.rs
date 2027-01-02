@@ -22,13 +22,13 @@
 //! `crate::frontend::ast::node::expressions::expression`.
 //!
 //! The grammar owns syntax, precedence, and associativity. The frontend AST
-//! owns source structure and NodeId identity. Semantic analysis owns operator
+//! owns source structure and `NodeId` identity. Semantic analysis owns operator
 //! meaning, effects, overload resolution, and language-defined evaluation
 //! rules. The canonical IR owns the representation used by later compiler
 //! phases.
 //!
 //! This module owns only the structural evaluation-plan representation and
-//! the mapping from canonical ExpressionKind variants to those plans.
+//! the mapping from canonical `ExpressionKind` variants to those plans.
 //!
 //! ## Important semantic boundary
 //!
@@ -281,7 +281,7 @@ pub type ShortCircuitClassifier<'a> = dyn Fn(&OperatorRef) -> Option<ShortCircui
 /// about user-defined, dialect-specific, quantum, or future-domain operators.
 ///
 /// The returned plan does not execute any node and does not validate that
-/// referenced NodeIds exist. The aggregate AST validator owns graph integrity.
+/// referenced `NodeIds` exist. The aggregate AST validator owns graph integrity.
 ///
 /// # Examples
 ///
@@ -298,6 +298,14 @@ pub type ShortCircuitClassifier<'a> = dyn Fn(&OperatorRef) -> Option<ShortCircui
 /// The names above are illustrative integration examples, not a claim that
 /// they are the repository's finalized semantic operator identities.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn plan_expression(
     kind: &ExpressionKind,
     classify_short_circuit: &ShortCircuitClassifier<'_>,
@@ -451,7 +459,7 @@ pub fn plan_expression(
 /// This is useful for callers that need to ensure every extension has an
 /// installed evaluation contract before attempting execution or lowering.
 #[must_use]
-pub fn requires_extension_evaluation_contract(plan: &EvaluationPlan) -> bool {
+pub const fn requires_extension_evaluation_contract(plan: &EvaluationPlan) -> bool {
     matches!(plan, EvaluationPlan::ExtensionDefined { .. })
 }
 

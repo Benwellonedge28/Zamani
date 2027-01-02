@@ -321,9 +321,9 @@ mod tests {
     use std::io;
 
     #[test]
-    fn aliases_use_the_canonical_zuiR_error_contract() {
-        let result: ZcirResult<()> = Err(invalid_input("invalid builder argument"));
-        let error = result.expect_err("the supplied argument is invalid");
+    #[allow(non_snake_case, reason = "method name mirrors the type name it builds")]
+    fn aliases_use_the_canonical_zuir_error_contract() {
+        let error = invalid_input("invalid builder argument");
 
         assert_eq!(error.kind(), ZuirErrorKind::InvalidInput);
         assert_eq!(error.code().as_str(), "ZMN-IR-INVALID-INPUT");

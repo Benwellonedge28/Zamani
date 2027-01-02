@@ -168,7 +168,7 @@ impl AggregateFieldPlan {
 
     /// Returns the member's planned type reference.
     #[must_use]
-    pub fn member(&self) -> &AggregateMemberPlan {
+    pub const fn member(&self) -> &AggregateMemberPlan {
         &self.member
     }
 }
@@ -208,7 +208,7 @@ pub struct AggregateNodePlan {
 impl AggregateNodePlan {
     /// Returns the language-level aggregate category.
     #[must_use]
-    pub fn kind(&self) -> &AggregateKind {
+    pub const fn kind(&self) -> &AggregateKind {
         &self.kind
     }
 
@@ -246,6 +246,10 @@ impl AggregateLoweringPlan {
     /// name resolution, generic substitution, recursive-type legality
     /// analysis, or canonical IR verification; those remain prerequisites
     /// owned by the appropriate compiler stages.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate`, `try_reserve`, `charge_work` or `lower_field` fails.
     pub fn build(
         descriptor: &AggregateTypeDescriptor,
         options: &AggregateLoweringOptions,
@@ -361,7 +365,7 @@ impl AggregateLoweringPlan {
 
     /// Returns unresolved obligations in deterministic order.
     #[must_use]
-    pub fn obligations(&self) -> &BTreeSet<AggregateLoweringObligation> {
+    pub const fn obligations(&self) -> &BTreeSet<AggregateLoweringObligation> {
         &self.obligations
     }
 
@@ -381,6 +385,10 @@ impl AggregateLoweringPlan {
     ///
     /// This does not prove semantic validity, target feasibility, concrete
     /// layout, or canonical IR legality.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_member` fails.
     pub fn validate(&self) -> AggregateLoweringResult<()> {
         let root = self
             .nodes
@@ -434,11 +442,11 @@ impl AggregateLoweringPlan {
         Ok(())
     }
 
-    fn lower_field(
+    fn lower_field<'d>(
         &mut self,
-        field: &AggregateField,
+        field: &'d AggregateField,
         options: &AggregateLoweringOptions,
-        pending: &mut Vec<PendingAggregate<'_>>,
+        pending: &mut Vec<PendingAggregate<'d>>,
     ) -> AggregateLoweringResult<AggregateFieldPlan> {
         let member = self.lower_member(field.ty(), options, pending)?;
 
@@ -448,11 +456,11 @@ impl AggregateLoweringPlan {
         })
     }
 
-    fn lower_variant(
+    fn lower_variant<'d>(
         &mut self,
-        variant: &AggregateVariant,
+        variant: &'d AggregateVariant,
         options: &AggregateLoweringOptions,
-        pending: &mut Vec<PendingAggregate<'_>>,
+        pending: &mut Vec<PendingAggregate<'d>>,
     ) -> AggregateLoweringResult<AggregateVariantPlan> {
         let mut fields = Vec::new();
         fields
@@ -470,11 +478,11 @@ impl AggregateLoweringPlan {
         })
     }
 
-    fn lower_member(
+    fn lower_member<'d>(
         &mut self,
-        member: &AggregateMemberType,
+        member: &'d AggregateMemberType,
         options: &AggregateLoweringOptions,
-        pending: &mut Vec<PendingAggregate<'_>>,
+        pending: &mut Vec<PendingAggregate<'d>>,
     ) -> AggregateLoweringResult<AggregateMemberPlan> {
         match member {
             AggregateMemberType::Scalar(scalar) => {

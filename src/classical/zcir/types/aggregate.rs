@@ -235,7 +235,7 @@ impl AggregateTypeDescriptor {
     /// This accessor does not allocate an array or convert its dimension
     /// to a host index.
     #[must_use]
-    pub fn array_parts(&self) -> Option<(&TypeRef, &Dimension)> {
+    pub const fn array_parts(&self) -> Option<(&TypeRef, &Dimension)> {
         match &self.kind {
             TypeKind::Array { element, length } => Some((element, length)),
             _ => None,
@@ -244,7 +244,7 @@ impl AggregateTypeDescriptor {
 
     /// Returns the array's element type reference, if this is an array.
     #[must_use]
-    pub fn array_element(&self) -> Option<&TypeRef> {
+    pub const fn array_element(&self) -> Option<&TypeRef> {
         match &self.kind {
             TypeKind::Array { element, .. } => Some(element),
             _ => None,
@@ -253,7 +253,7 @@ impl AggregateTypeDescriptor {
 
     /// Returns the array's canonical dimension, if this is an array.
     #[must_use]
-    pub fn array_dimension(&self) -> Option<&Dimension> {
+    pub const fn array_dimension(&self) -> Option<&Dimension> {
         match &self.kind {
             TypeKind::Array { length, .. } => Some(length),
             _ => None,
@@ -329,7 +329,7 @@ impl AggregateTypeDescriptor {
     ///
     /// This classification does not perform validation.
     #[must_use]
-    pub fn classify(kind: &TypeKind) -> Option<AggregateKind> {
+    pub const fn classify(kind: &TypeKind) -> Option<AggregateKind> {
         match kind {
             TypeKind::Tuple { .. } => Some(AggregateKind::Tuple),
             TypeKind::Array { .. } => Some(AggregateKind::Array),

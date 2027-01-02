@@ -238,13 +238,13 @@ impl ParallelizationPolicy {
     /// Configures whether the caller requires a parallelization plan.
     ///
     /// This cannot override legality or target capability checks.
-    pub fn set_require_parallelization(&mut self, required: bool) {
+    pub const fn set_require_parallelization(&mut self, required: bool) {
         self.require_parallelization = required;
     }
 
     /// Returns whether a parallelization plan is required.
     #[must_use]
-    pub fn requires_parallelization(&self) -> bool {
+    pub const fn requires_parallelization(&self) -> bool {
         self.require_parallelization
     }
 }
@@ -279,19 +279,19 @@ impl ParallelizationTargetProfile {
     ///
     /// A preferred model is selected only when it is supported and appears
     /// in the policy's preference order.
-    pub fn set_preferred_model(&mut self, model: Option<ParallelExecutionModel>) {
+    pub const fn set_preferred_model(&mut self, model: Option<ParallelExecutionModel>) {
         self.preferred_model = model;
     }
 
     /// Returns the supported execution models in deterministic order.
     #[must_use]
-    pub fn supported_models(&self) -> &BTreeSet<ParallelExecutionModel> {
+    pub const fn supported_models(&self) -> &BTreeSet<ParallelExecutionModel> {
         &self.supported_models
     }
 
     /// Returns the preferred model, if configured.
     #[must_use]
-    pub fn preferred_model(&self) -> Option<ParallelExecutionModel> {
+    pub const fn preferred_model(&self) -> Option<ParallelExecutionModel> {
         self.preferred_model
     }
 
@@ -326,6 +326,10 @@ impl ParallelizationCandidate {
     ///
     /// Reduction candidates additionally require integer and floating-point
     /// semantics. Extra obligations may be added by an adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         id: impl Into<String>,
         kind: ParallelizationKind,
@@ -380,13 +384,13 @@ impl ParallelizationCandidate {
 
     /// Returns the candidate's transformation contract.
     #[must_use]
-    pub fn contract(&self) -> &TransformationContract {
+    pub const fn contract(&self) -> &TransformationContract {
         &self.contract
     }
 
     /// Returns the supplied legality evidence.
     #[must_use]
-    pub fn evidence(&self) -> &LegalityEvidence {
+    pub const fn evidence(&self) -> &LegalityEvidence {
         &self.evidence
     }
 
@@ -450,7 +454,7 @@ impl ParallelizationPlan {
 
     /// Returns the optimization pass identifier.
     #[must_use]
-    pub fn pass_id(&self) -> &PassId {
+    pub const fn pass_id(&self) -> &PassId {
         &self.pass_id
     }
 }
@@ -485,6 +489,10 @@ pub enum ParallelizationDecision {
 /// A preferred model is considered first only if it is also present in the
 /// policy's explicit preference order. Otherwise, the configured order applies.
 /// No hash iteration or physical discovery order affects the result.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn plan_parallelization(
     candidate: &ParallelizationCandidate,
     target: &ParallelizationTargetProfile,
@@ -544,6 +552,10 @@ pub trait ParallelizationAdapter {
     type Error: Error + Send + Sync + 'static;
 
     /// Applies a plan transactionally to the current canonical IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the change cannot be applied.
     fn apply_parallelization_transactionally(
         &mut self,
         plan: &ParallelizationPlan,
@@ -576,7 +588,11 @@ impl ParallelizationOutcome {
     /// Creates an outcome describing a committed change.
     ///
     /// A committed change must report at least one changed operation.
-    pub fn changed(changed_operations: u64) -> ParallelizationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub const fn changed(changed_operations: u64) -> ParallelizationResult<Self> {
         if changed_operations == 0 {
             return Err(ParallelizationError::InconsistentOutcome {
                 changed: true,
@@ -591,7 +607,11 @@ impl ParallelizationOutcome {
     }
 
     /// Validates consistency between the change flag and operation count.
-    pub fn validate(&self) -> ParallelizationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
+    pub const fn validate(&self) -> ParallelizationResult<()> {
         if self.changed != (self.changed_operations > 0) {
             return Err(ParallelizationError::InconsistentOutcome {
                 changed: self.changed,
@@ -683,9 +703,10 @@ mod tests {
     fn legal_candidate(kind: ParallelizationKind) -> ParallelizationCandidate {
         let mut candidate = candidate(kind);
 
-        for property in candidate.contract().obligations() {
+        let obligations: Vec<_> = candidate.contract().obligations().iter().cloned().collect();
+        for property in obligations {
             candidate.record_evidence(
-                property.clone(),
+                property,
                 ProofEvidence::proven("established by the test's trusted analysis fixture"),
             );
         }
@@ -737,8 +758,9 @@ mod tests {
     fn disproven_concurrency_evidence_blocks_parallelization() {
         let mut candidate = candidate(ParallelizationKind::DataParallel);
 
-        for property in candidate.contract().obligations() {
-            candidate.record_evidence(property.clone(), ProofEvidence::proven("test fixture"));
+        let obligations: Vec<_> = candidate.contract().obligations().iter().cloned().collect();
+        for property in obligations {
+            candidate.record_evidence(property, ProofEvidence::proven("test fixture"));
         }
 
         candidate.record_evidence(

@@ -207,6 +207,10 @@ pub type ClassicalEffectValidationResult<T> = Result<T, ClassicalEffectValidatio
 /// An empty row is structurally valid. Its emptiness must not be interpreted
 /// as a proof of purity unless the enclosing semantic contract establishes
 /// that conclusion.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_row(row: &EffectRow) -> ClassicalEffectValidationResult<()> {
     validate_effect_row_with_role(row, EffectRowRole::Standalone)
 }
@@ -216,6 +220,10 @@ pub fn validate_effect_row(row: &EffectRow) -> ClassicalEffectValidationResult<(
 ///
 /// The role affects only the structured error context. It does not alter the
 /// language semantics or the validation rules.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_row_with_role(
     row: &EffectRow,
     role: EffectRowRole,
@@ -244,6 +252,10 @@ pub fn validate_effect_row_with_role(
 ///
 /// This function does not perform inference, substitution, authorization,
 /// capability checking, or target-feasibility analysis.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_contract(
     inferred: &EffectRow,
     declared: &EffectRow,
@@ -263,6 +275,10 @@ pub fn validate_effect_contract(
 /// permits a particular widening. The caller is responsible for ensuring
 /// that the applicable semantic rules, bounds, substitutions, and policies
 /// have already been checked.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_contract_with<R>(
     inferred: &EffectRow,
     declared: &EffectRow,
@@ -285,6 +301,10 @@ where
 /// `EffectCheckingPolicy::strict()` rejects implicit widening.
 /// `EffectCheckingPolicy::allow_widening_for_open_rows()` allows the
 /// canonical checker to apply its documented open-row widening behavior.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_contract_with_exact_matching(
     inferred: &EffectRow,
     declared: &EffectRow,

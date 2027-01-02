@@ -268,8 +268,11 @@ impl ContinuePlan {
 /// unreachable/trap also remain with the canonical IR and lowering layers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TerminationPlan {
+    /// Leave the function with its return plan.
     Return(ReturnPlan),
+    /// Leave the innermost matching loop.
     Break(BreakPlan),
+    /// Start the next iteration of the innermost matching loop.
     Continue(ContinuePlan),
 }
 

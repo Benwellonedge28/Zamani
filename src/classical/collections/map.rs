@@ -178,6 +178,10 @@ impl<K, V> ClassicalMap<K, V> {
     ///
     /// The requested capacity is a reservation request, not a semantic
     /// maximum. The map can grow beyond it through fallible insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMapError`] when `try_reserve_exact` fails.
     pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalMapError> {
         let mut entries = Vec::new();
 
@@ -195,6 +199,10 @@ impl<K, V> ClassicalMap<K, V> {
     ///
     /// If allocation fails, the partially built map is dropped and the error
     /// is returned. Duplicate keys replace earlier values, as with `insert`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMapError`] when `try_extend` fails.
     pub fn try_from_iter<I>(iter: I) -> Result<Self, ClassicalMapError>
     where
         I: IntoIterator<Item = (K, V)>,
@@ -207,13 +215,13 @@ impl<K, V> ClassicalMap<K, V> {
 
     /// Returns the number of key/value pairs.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns true when the map contains no entries.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -222,7 +230,7 @@ impl<K, V> ClassicalMap<K, V> {
     /// This is an implementation detail useful for diagnostics and capacity
     /// planning, not a language-level map limit.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.entries.capacity()
     }
 
@@ -235,6 +243,10 @@ impl<K, V> ClassicalMap<K, V> {
     /// the map's current length.
     ///
     /// On failure, the map's logical contents remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMapError`] when the conversion fails.
     pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalMapError> {
         self.entries
             .try_reserve(additional)
@@ -246,6 +258,10 @@ impl<K, V> ClassicalMap<K, V> {
 
     /// Fallibly reserves capacity for at least `additional` entries beyond
     /// the current length, requesting an exact reservation where supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMapError`] when the conversion fails.
     pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalMapError> {
         self.entries.try_reserve_exact(additional).map_err(|_| {
             ClassicalMapError::AllocationFailed {
@@ -314,6 +330,10 @@ impl<K, V> ClassicalMap<K, V> {
     /// before the map is modified. If reservation fails, the map remains
     /// unchanged and ownership of `key` and `value` is dropped with the
     /// returned error path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMapError`] when `try_reserve` fails.
     pub fn try_insert(&mut self, key: K, value: V) -> Result<Option<V>, ClassicalMapError>
     where
         K: Ord,
@@ -340,6 +360,10 @@ impl<K, V> ClassicalMap<K, V> {
     /// if an allocation fails, earlier successful updates are retained.
     /// `entries_processed` in the error counts successful input entries,
     /// including replacements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMapError`] when the conversion fails.
     pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalMapError>
     where
         I: IntoIterator<Item = (K, V)>,
@@ -397,6 +421,7 @@ impl<K, V> ClassicalMap<K, V> {
     }
 
     /// Returns an iterator over key/value pairs in ascending key order.
+    #[must_use]
     pub fn iter(
         &self,
     ) -> impl DoubleEndedIterator<Item = (&K, &V)> + ExactSizeIterator + FusedIterator {
@@ -413,6 +438,7 @@ impl<K, V> ClassicalMap<K, V> {
     }
 
     /// Returns an iterator over keys in ascending key order.
+    #[must_use]
     pub fn keys(&self) -> impl DoubleEndedIterator<Item = &K> + ExactSizeIterator + FusedIterator {
         self.entries.iter().map(|(key, _)| key)
     }
@@ -420,6 +446,7 @@ impl<K, V> ClassicalMap<K, V> {
     /// Returns an iterator over values in ascending key order.
     ///
     /// Value order therefore follows the corresponding key order.
+    #[must_use]
     pub fn values(
         &self,
     ) -> impl DoubleEndedIterator<Item = &V> + ExactSizeIterator + FusedIterator {
@@ -495,7 +522,7 @@ impl<'a, K, V> IntoIterator for &'a ClassicalMap<K, V> {
     type IntoIter = std::iter::Map<slice::Iter<'a, (K, V)>, fn(&(K, V)) -> (&K, &V)>;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn borrow_pair<K, V>((key, value): &(K, V)) -> (&K, &V) {
+        const fn borrow_pair<K, V>((key, value): &(K, V)) -> (&K, &V) {
             (key, value)
         }
 
@@ -509,7 +536,7 @@ impl<'a, K, V> IntoIterator for &'a mut ClassicalMap<K, V> {
         std::iter::Map<slice::IterMut<'a, (K, V)>, fn(&'a mut (K, V)) -> (&'a K, &'a mut V)>;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn borrow_pair_mut<K, V>((key, value): &mut (K, V)) -> (&K, &mut V) {
+        const fn borrow_pair_mut<K, V>((key, value): &mut (K, V)) -> (&K, &mut V) {
             (&*key, value)
         }
 

@@ -212,6 +212,10 @@ impl ProvenanceArtifact {
     /// The caller supplies identity and kind. This constructor does not
     /// calculate a fingerprint or assert that an identifier is globally
     /// unique.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A required field is empty.
     pub fn new(id: impl Into<String>, kind: impl Into<String>) -> ProvenanceResult<Self> {
         let id = id.into();
         let kind = kind.into();
@@ -259,6 +263,10 @@ impl ProvenanceArtifact {
     /// Empty keys are rejected. Existing keys are replaced explicitly by
     /// this builder operation; use `CompilationProvenance::register_artifact`
     /// to control duplicate artifact identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the value is rejected.
     pub fn with_attribute(
         mut self,
         key: impl Into<String>,
@@ -300,7 +308,7 @@ impl ProvenanceArtifact {
 
     /// Return descriptive metadata in deterministic key order.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, String> {
+    pub const fn attributes(&self) -> &BTreeMap<String, String> {
         &self.attributes
     }
 }
@@ -331,6 +339,10 @@ impl ProvenanceActivity {
     /// IDs and activity kinds are supplied by the caller. This type does
     /// not generate timestamps or claim that the activity actually ran;
     /// it records what the caller reports.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A required field is empty.
     pub fn new(id: impl Into<String>, kind: impl Into<String>) -> ProvenanceResult<Self> {
         let id = id.into();
         let kind = kind.into();
@@ -387,6 +399,10 @@ impl ProvenanceActivity {
     }
 
     /// Add descriptive metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the value is rejected.
     pub fn with_attribute(
         mut self,
         key: impl Into<String>,
@@ -428,19 +444,19 @@ impl ProvenanceActivity {
 
     /// Return input artifact IDs in deterministic order.
     #[must_use]
-    pub fn inputs(&self) -> &BTreeSet<String> {
+    pub const fn inputs(&self) -> &BTreeSet<String> {
         &self.inputs
     }
 
     /// Return output artifact IDs in deterministic order.
     #[must_use]
-    pub fn outputs(&self) -> &BTreeSet<String> {
+    pub const fn outputs(&self) -> &BTreeSet<String> {
         &self.outputs
     }
 
     /// Return activity metadata in deterministic key order.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, String> {
+    pub const fn attributes(&self) -> &BTreeMap<String, String> {
         &self.attributes
     }
 }
@@ -468,6 +484,10 @@ impl CompilationProvenance {
     }
 
     /// Register an artifact without replacing an existing artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when registration conflicts with an existing entry.
     pub fn register_artifact(&mut self, artifact: ProvenanceArtifact) -> ProvenanceResult<()> {
         let id = artifact.id.clone();
 
@@ -483,6 +503,10 @@ impl CompilationProvenance {
     ///
     /// The operation is atomic with respect to this registry: validation
     /// completes before the activity is inserted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the record is rejected.
     pub fn record_activity(&mut self, activity: ProvenanceActivity) -> ProvenanceResult<()> {
         if self.activities.contains_key(&activity.id) {
             return Err(ProvenanceError::DuplicateActivity {
@@ -542,14 +566,20 @@ impl CompilationProvenance {
     }
 
     /// Return recorded activities that produce an artifact.
-    pub fn producers_of(&self, artifact_id: &str) -> impl Iterator<Item = &ProvenanceActivity> {
+    pub fn producers_of<'a>(
+        &'a self,
+        artifact_id: &'a str,
+    ) -> impl Iterator<Item = &'a ProvenanceActivity> + 'a {
         self.activities
             .values()
             .filter(move |activity| activity.outputs.contains(artifact_id))
     }
 
     /// Return recorded activities that consume an artifact.
-    pub fn consumers_of(&self, artifact_id: &str) -> impl Iterator<Item = &ProvenanceActivity> {
+    pub fn consumers_of<'a>(
+        &'a self,
+        artifact_id: &'a str,
+    ) -> impl Iterator<Item = &'a ProvenanceActivity> + 'a {
         self.activities
             .values()
             .filter(move |activity| activity.inputs.contains(artifact_id))
@@ -560,6 +590,10 @@ impl CompilationProvenance {
     /// This is useful after importing provenance through a deserializer or
     /// another external adapter. Normal insertion already validates these
     /// relationships.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ProvenanceResult<()> {
         for (id, artifact) in &self.artifacts {
             if id.trim().is_empty() || artifact.kind.trim().is_empty() {
@@ -739,13 +773,13 @@ mod tests {
 
     #[test]
     fn metadata_is_ordered_and_empty_keys_are_rejected() {
-        let activity = activity("build:1", "compile")
+        let built = activity("build:1", "compile")
             .with_attribute("z-policy", "portable")
             .expect("valid metadata")
             .with_attribute("a-profile", "release")
             .expect("valid metadata");
 
-        let keys: Vec<_> = activity.attributes().keys().map(String::as_str).collect();
+        let keys: Vec<_> = built.attributes().keys().map(String::as_str).collect();
 
         assert_eq!(keys, vec!["a-profile", "z-policy"]);
 

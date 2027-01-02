@@ -18,7 +18,7 @@
 //! `crate::zuir::ids` exclusively owns general-purpose ZUIR identifiers,
 //! their nonzero-value invariant, allocation, and exhaustion behavior.
 //!
-//! `crate::source_map` owns the legacy source-location representation.
+//! `crate::classical::source_map` owns the legacy source-location representation.
 //! `crate::zuir::source_map` owns ZUIR source provenance and its associations.
 //! `crate::quantum::ir` owns quantum-domain identities.
 //! `crate::quantum::ir::classical::bit::ClassicalBitId` remains the canonical

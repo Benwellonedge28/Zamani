@@ -220,6 +220,10 @@ where
 ///
 /// assert_eq!(result, Ok(Some(6)));
 /// ```
+///
+/// # Errors
+///
+/// Returns an error when `combine` fails.
 pub fn try_reduce<I, F, E>(iterable: I, mut combine: F) -> Result<Option<I::Item>, E>
 where
     I: IntoIterator,
@@ -254,6 +258,10 @@ where
 ///
 /// assert_eq!(result, Ok(24));
 /// ```
+///
+/// # Errors
+///
+/// Returns an error when `combine` fails.
 pub fn try_reduce_with_identity<I, A, F, E>(
     iterable: I,
     identity: A,
@@ -288,6 +296,10 @@ where
 /// Performs a fallible fold.
 ///
 /// This is an alias for [`try_reduce_with_identity`].
+///
+/// # Errors
+///
+/// Returns an error when the conversion fails.
 pub fn try_fold<I, A, F, E>(iterable: I, initial: A, combine: F) -> Result<A, E>
 where
     I: IntoIterator,
@@ -362,8 +374,9 @@ mod tests {
 
     #[test]
     fn fallible_identity_fold_propagates_errors() {
-        let result =
-            try_reduce_with_identity([i32::MAX, 1], 0, |a, b| a.checked_add(b).ok_or("overflow"));
+        let result = try_reduce_with_identity([i32::MAX, 1], 0, |a: i32, b| {
+            a.checked_add(b).ok_or("overflow")
+        });
 
         assert_eq!(result, Err("overflow"));
     }

@@ -306,13 +306,13 @@ impl ExecutionCapabilityAssessment {
 
     /// Return the number of capability requirements assessed.
     #[must_use]
-    pub fn requirement_count(&self) -> usize {
+    pub const fn requirement_count(&self) -> usize {
         self.report.len()
     }
 
     /// Return whether the report contains no requirements.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.report.is_empty()
     }
 
@@ -324,7 +324,7 @@ impl ExecutionCapabilityAssessment {
     /// `Satisfied`.
     #[must_use]
     pub fn status(&self) -> ExecutionCapabilityStatus {
-        aggregate_status(self.report.iter().map(|record| record.status()))
+        aggregate_status(self.report.iter().map(crate::frontend::semantic::capabilities::compatibility::CapabilityCompatibilityRecord::status))
     }
 
     /// Return whether all assessed requirements are established as satisfied.

@@ -44,8 +44,10 @@
 //!
 //! The current native syntax supports:
 //!
+//! ```text
 //!     while expression { ... }
 //!     for binding in expression { ... }
+//! ```
 //!
 //! This file intentionally does not introduce a third unconditional-loop
 //! construct, do-while loop, or C-style three-clause loop.
@@ -127,7 +129,7 @@ impl WhileLoopPlan {
     /// This constructor performs structural construction only. It does not
     /// prove that the referenced blocks or value exist in an IR.
     #[must_use]
-    pub fn new(condition: ValueId, header: BlockId, body: BlockId, exit: BlockId) -> Self {
+    pub const fn new(condition: ValueId, header: BlockId, body: BlockId, exit: BlockId) -> Self {
         Self {
             condition,
             header,
@@ -138,25 +140,25 @@ impl WhileLoopPlan {
 
     /// Returns the canonical condition value.
     #[must_use]
-    pub fn condition(&self) -> &ValueId {
+    pub const fn condition(&self) -> &ValueId {
         &self.condition
     }
 
     /// Returns the loop header block.
     #[must_use]
-    pub fn header(&self) -> &BlockId {
+    pub const fn header(&self) -> &BlockId {
         &self.header
     }
 
     /// Returns the loop body block.
     #[must_use]
-    pub fn body(&self) -> &BlockId {
+    pub const fn body(&self) -> &BlockId {
         &self.body
     }
 
     /// Returns the normal loop exit block.
     #[must_use]
-    pub fn exit(&self) -> &BlockId {
+    pub const fn exit(&self) -> &BlockId {
         &self.exit
     }
 
@@ -165,13 +167,13 @@ impl WhileLoopPlan {
     /// Lowering may introduce a distinct latch or condition-evaluation block
     /// when the canonical IR requires one.
     #[must_use]
-    pub fn continue_target(&self) -> &BlockId {
+    pub const fn continue_target(&self) -> &BlockId {
         &self.header
     }
 
     /// Consumes the plan and returns its canonical identities.
     #[must_use]
-    pub fn into_parts(self) -> (ValueId, BlockId, BlockId, BlockId) {
+    pub const fn into_parts(self) -> (ValueId, BlockId, BlockId, BlockId) {
         (self.condition, self.header, self.body, self.exit)
     }
 }
@@ -201,7 +203,7 @@ impl ForLoopPlan {
     /// the iterable and that ownership, borrowing, and iteration effects
     /// are respected.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         iterable: ValueId,
         binding: SymbolId,
         header: BlockId,
@@ -219,31 +221,31 @@ impl ForLoopPlan {
 
     /// Returns the resolved iterable value.
     #[must_use]
-    pub fn iterable(&self) -> &ValueId {
+    pub const fn iterable(&self) -> &ValueId {
         &self.iterable
     }
 
     /// Returns the symbol bound for each iteration.
     #[must_use]
-    pub fn binding(&self) -> &SymbolId {
+    pub const fn binding(&self) -> &SymbolId {
         &self.binding
     }
 
     /// Returns the loop header block.
     #[must_use]
-    pub fn header(&self) -> &BlockId {
+    pub const fn header(&self) -> &BlockId {
         &self.header
     }
 
     /// Returns the loop body block.
     #[must_use]
-    pub fn body(&self) -> &BlockId {
+    pub const fn body(&self) -> &BlockId {
         &self.body
     }
 
     /// Returns the normal loop exit block.
     #[must_use]
-    pub fn exit(&self) -> &BlockId {
+    pub const fn exit(&self) -> &BlockId {
         &self.exit
     }
 
@@ -252,13 +254,13 @@ impl ForLoopPlan {
     /// The canonical lowering layer is responsible for any iterator-advance
     /// or latch blocks needed before returning to the header.
     #[must_use]
-    pub fn continue_target(&self) -> &BlockId {
+    pub const fn continue_target(&self) -> &BlockId {
         &self.header
     }
 
     /// Consumes the plan and returns its canonical identities.
     #[must_use]
-    pub fn into_parts(self) -> (ValueId, SymbolId, BlockId, BlockId, BlockId) {
+    pub const fn into_parts(self) -> (ValueId, SymbolId, BlockId, BlockId, BlockId) {
         (
             self.iterable,
             self.binding,
@@ -282,12 +284,20 @@ pub enum LoopPlan {
 impl LoopPlan {
     /// Constructs a while-loop plan.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn while_loop(condition: ValueId, header: BlockId, body: BlockId, exit: BlockId) -> Self {
         Self::While(WhileLoopPlan::new(condition, header, body, exit))
     }
 
     /// Constructs a for-loop plan.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn for_loop(
         iterable: ValueId,
         binding: SymbolId,
@@ -300,6 +310,10 @@ impl LoopPlan {
 
     /// Returns the loop header block.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn header(&self) -> &BlockId {
         match self {
             Self::While(plan) => plan.header(),
@@ -309,6 +323,10 @@ impl LoopPlan {
 
     /// Returns the loop body block.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn body(&self) -> &BlockId {
         match self {
             Self::While(plan) => plan.body(),
@@ -318,6 +336,10 @@ impl LoopPlan {
 
     /// Returns the normal loop exit block.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn exit(&self) -> &BlockId {
         match self {
             Self::While(plan) => plan.exit(),
@@ -327,6 +349,10 @@ impl LoopPlan {
 
     /// Returns the continuation destination represented by this plan.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn continue_target(&self) -> &BlockId {
         match self {
             Self::While(plan) => plan.continue_target(),
@@ -375,6 +401,10 @@ impl LoopPlan {
 /// required identities are present, so this function is deliberately narrow.
 /// It is an integration seam for the semantic/IR verifier, not a substitute
 /// for that verifier.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalMemoryError`] when validation finds a violated invariant.
 pub fn validate_loop_plan(plan: &LoopPlan) -> ClassicalResult<()> {
     // The required IDs are typed canonical references. Their existence and
     // membership in a particular IR must be verified by the IR owner.
@@ -421,12 +451,7 @@ mod tests {
         let body = block_id(3);
         let exit = block_id(4);
 
-        let plan = WhileLoopPlan::new(
-            condition.clone(),
-            header.clone(),
-            body.clone(),
-            exit.clone(),
-        );
+        let plan = WhileLoopPlan::new(condition, header, body, exit);
 
         assert_eq!(plan.condition(), &condition);
         assert_eq!(plan.header(), &header);
@@ -443,13 +468,7 @@ mod tests {
         let body = block_id(4);
         let exit = block_id(5);
 
-        let plan = ForLoopPlan::new(
-            iterable.clone(),
-            binding.clone(),
-            header.clone(),
-            body.clone(),
-            exit.clone(),
-        );
+        let plan = ForLoopPlan::new(iterable, binding, header, body, exit);
 
         assert_eq!(plan.iterable(), &iterable);
         assert_eq!(plan.binding(), &binding);
@@ -522,7 +541,7 @@ mod tests {
         let body = block_id(3);
         let exit = block_id(4);
 
-        let plan = WhileLoopPlan::new(value.clone(), header.clone(), body, exit);
+        let plan = WhileLoopPlan::new(value, header, body, exit);
 
         assert_eq!(plan.condition(), &value);
         assert_eq!(plan.header(), &header);

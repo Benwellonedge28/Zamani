@@ -18,9 +18,9 @@
 //!   for comparing canonical classical values.
 //!
 //!   The canonical value representations remain owned by:
-//!     crate::quantum::ir::classical::value
+//!     `crate::quantum::ir::classical::value`
 //!
-//!   This file does not define a second ClassicalValue, integer, float,
+//!   This file does not define a second `ClassicalValue`, integer, float,
 //!   complex number, symbolic parameter, AST, type system, or IR.
 //!
 //! DOES NOT OWN
@@ -74,9 +74,7 @@
 use core::cmp::Ordering;
 use core::fmt;
 
-use crate::quantum::ir::classical::value::{
-    BigInt, BigUint, ClassicalValue, ClassicalValueKind, Sign,
-};
+use crate::quantum::ir::classical::value::{BigInt, BigUint, ClassicalValue, ClassicalValueKind};
 
 /// Result of a relational comparison.
 ///
@@ -231,6 +229,14 @@ impl std::error::Error for ComparisonError {}
 ///
 /// Integer/float mixed comparisons are rejected instead of silently
 /// converting arbitrary-width integers to finite-precision floats.
+///
+/// # Errors
+///
+/// Returns a [`ComparisonError`] when `validate_integer` or `validate_unsigned` fails.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn compare(
     left: &ClassicalValue,
     right: &ClassicalValue,
@@ -343,6 +349,18 @@ pub fn compare(
 ///
 /// Distinct symbolic parameters produce `Indeterminate`: this function does
 /// not invoke a symbolic solver or evaluate runtime bindings.
+///
+/// # Errors
+///
+/// Returns a [`ComparisonError`] when `validate_integer` or `validate_unsigned` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 pub fn semantic_equal(
     left: &ClassicalValue,
     right: &ClassicalValue,
@@ -481,6 +499,10 @@ pub fn semantic_equal(
 ///
 /// This helper is public so callers that already hold canonical integer
 /// representations can reuse the same cross-representation contract.
+///
+/// # Errors
+///
+/// Returns a [`ComparisonError`] when `validate_unsigned` fails.
 pub fn compare_unsigned(
     left: &BigUint,
     right: &BigUint,
@@ -492,6 +514,10 @@ pub fn compare_unsigned(
 }
 
 /// Performs exact ordering for two signed arbitrary-width integers.
+///
+/// # Errors
+///
+/// Returns a [`ComparisonError`] when `validate_integer` fails.
 pub fn compare_signed(left: &BigInt, right: &BigInt) -> Result<ComparisonResult, ComparisonError> {
     validate_integer(left, ClassicalValueKind::Integer)?;
     validate_integer(right, ClassicalValueKind::Integer)?;
@@ -609,10 +635,10 @@ mod tests {
     #[test]
     fn symbolic_parameter_equality_is_not_guessed() {
         let value = ClassicalValue::Parameter(
-            crate::quantum::ir::parameter::Parameter::new("x").expect("valid parameter"),
+            crate::quantum::ir::parameter::Parameter::symbol("x").expect("valid parameter"),
         );
         let other = ClassicalValue::Parameter(
-            crate::quantum::ir::parameter::Parameter::new("y").expect("valid parameter"),
+            crate::quantum::ir::parameter::Parameter::symbol("y").expect("valid parameter"),
         );
 
         assert_eq!(semantic_equal(&value, &value), Ok(EqualityResult::Equal));

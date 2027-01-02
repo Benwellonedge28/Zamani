@@ -23,7 +23,7 @@
 //! # Authority
 //!
 //! - `crate::classical::error` owns classical error kinds and stable error codes.
-//! - `crate::source_map` owns `FileId`, `BytePos`, and `Span`.
+//! - `crate::classical::source_map` owns `FileId`, `BytePos`, and `Span`.
 //! - `crate::compiler::diagnostics` remains the compiler-wide diagnostic API.
 //! - `grammar/spec/diagnostics.md` and `grammar/spec/source-spans.md` define
 //!   the normative diagnostic and source-location contracts.
@@ -53,7 +53,7 @@ use std::fmt;
 use serde_json::{json, Value};
 
 use crate::classical::error::{ClassicalError, ClassicalErrorSeverity};
-use crate::source_map::Span;
+use crate::classical::source_map::Span;
 
 /// Result returned by diagnostic construction and validation.
 pub type DiagnosticResult<T> = Result<T, DiagnosticBuildError>;
@@ -68,6 +68,10 @@ pub struct DiagnosticCode(String);
 impl DiagnosticCode {
     /// Constructs a code containing only ASCII letters, digits, `.`, `_`, or
     /// `-`. Empty codes and whitespace are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> DiagnosticResult<Self> {
         let value = value.into();
 
@@ -159,6 +163,9 @@ impl DiagnosticPhase {
     pub const RUNTIME: &'static str = "runtime";
     pub const UNKNOWN: &'static str = "unknown";
 
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> DiagnosticResult<Self> {
         Self::new_identifier(value, "phase")
     }
@@ -191,6 +198,9 @@ impl DiagnosticPhase {
 pub struct DiagnosticDomain(String);
 
 impl DiagnosticDomain {
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> DiagnosticResult<Self> {
         let value = value.into();
 
@@ -237,6 +247,9 @@ pub struct DiagnosticLabel {
 }
 
 impl DiagnosticLabel {
+    /// # Errors
+    ///
+    /// Returns an error when `validate_span` fails.
     pub fn new(kind: LabelKind, span: Span, message: impl Into<String>) -> DiagnosticResult<Self> {
         validate_span(&span)?;
 
@@ -286,6 +299,9 @@ pub struct DiagnosticFix {
 }
 
 impl DiagnosticFix {
+    /// # Errors
+    ///
+    /// Returns an error when `validate_span` fails.
     pub fn new(
         span: Span,
         replacement: impl Into<String>,
@@ -384,6 +400,10 @@ impl Diagnostic {
     ///
     /// This preserves the error's stable code and classifies severity. It
     /// deliberately does not parse `Display` text or infer source locations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input is invalid.
     pub fn from_classical_error(
         error: &ClassicalError,
         phase: DiagnosticPhase,
@@ -406,6 +426,10 @@ impl Diagnostic {
     }
 
     /// Adds a primary source label. A second primary label is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the value is rejected.
     pub fn with_primary_label(
         mut self,
         span: Span,
@@ -425,6 +449,10 @@ impl Diagnostic {
     }
 
     /// Adds a related source location.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the value is rejected.
     pub fn with_secondary_label(
         mut self,
         span: Span,
@@ -447,6 +475,7 @@ impl Diagnostic {
         self
     }
 
+    #[must_use]
     pub fn with_fix(mut self, fix: DiagnosticFix) -> Self {
         self.fixes.push(fix);
         self
@@ -456,6 +485,10 @@ impl Diagnostic {
     ///
     /// Returns an error for an invalid key. Reusing a key deliberately
     /// replaces its prior value, making the behavior explicit and predictable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the value is rejected.
     pub fn with_data(
         mut self,
         key: impl Into<String>,
@@ -476,13 +509,13 @@ impl Diagnostic {
     }
 
     #[must_use]
-    pub fn with_recovery(mut self, recovery: RecoveryStatus) -> Self {
+    pub const fn with_recovery(mut self, recovery: RecoveryStatus) -> Self {
         self.recovery = recovery;
         self
     }
 
     #[must_use]
-    pub fn is_error(&self) -> bool {
+    pub const fn is_error(&self) -> bool {
         self.severity.is_error()
     }
 
@@ -496,7 +529,7 @@ impl Diagnostic {
 
     /// Converts the structured diagnostic into a stable JSON-compatible
     /// representation. Source positions are byte offsets; line and column
-    /// values retain the conventions of `crate::source_map::Span`.
+    /// values retain the conventions of `crate::classical::source_map::Span`.
     #[must_use]
     pub fn to_json_value(&self) -> Value {
         let labels: Vec<Value> = self
@@ -633,7 +666,7 @@ pub struct DiagnosticStore {
 
 impl DiagnosticStore {
     #[must_use]
-    pub fn new(policy: DiagnosticPolicy) -> Self {
+    pub const fn new(policy: DiagnosticPolicy) -> Self {
         Self {
             policy,
             diagnostics: Vec::new(),
@@ -642,17 +675,17 @@ impl DiagnosticStore {
     }
 
     #[must_use]
-    pub fn policy(&self) -> DiagnosticPolicy {
+    pub const fn policy(&self) -> DiagnosticPolicy {
         self.policy
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
@@ -661,6 +694,9 @@ impl DiagnosticStore {
         &self.diagnostics
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticStoreError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(
         &mut self,
         diagnostic: Diagnostic,
@@ -688,7 +724,9 @@ impl DiagnosticStore {
     /// Sorts diagnostics using a stable, source-first key. This operation is
     /// deterministic and independent of insertion order for distinct keys.
     pub fn sort_deterministically(&mut self) {
-        self.diagnostics.sort_by_key(DiagnosticSortKey::from);
+        self.diagnostics.sort_by(|left, right| {
+            DiagnosticSortKey::from(left).cmp(&DiagnosticSortKey::from(right))
+        });
     }
 }
 
@@ -748,6 +786,10 @@ struct DiagnosticSortKey {
 }
 
 impl From<&Diagnostic> for DiagnosticSortKey {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn from(diagnostic: &Diagnostic) -> Self {
         let source = diagnostic
             .primary_span()
@@ -836,7 +878,7 @@ impl fmt::Display for DiagnosticStoreError {
 
 impl std::error::Error for DiagnosticStoreError {}
 
-fn validate_span(span: &Span) -> DiagnosticResult<()> {
+const fn validate_span(span: &Span) -> DiagnosticResult<()> {
     if span.start.0 > span.end.0 {
         return Err(DiagnosticBuildError::InvalidSpan {
             start: span.start.0,
@@ -861,7 +903,7 @@ fn span_to_json(span: &Span) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source_map::{BytePos, FileId};
+    use crate::classical::source_map::{BytePos, FileId};
 
     fn sample_span(start: u32, end: u32) -> Span {
         Span::new(

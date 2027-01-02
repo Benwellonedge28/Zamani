@@ -180,6 +180,10 @@ pub fn record_error(
 /// A missing primary span is valid for failures that do not originate from
 /// a particular source construct. Any provided primary, secondary, or fix-it
 /// span is validated by the canonical diagnostic API.
+///
+/// # Errors
+///
+/// Returns a [`DiagnosticValidationError`] when `validate_against` fails.
 pub fn validated_diagnostic_from_error(
     error: &ZcirError,
     primary_span: Option<SourceSpan>,
@@ -199,7 +203,11 @@ pub fn validated_diagnostic_from_error(
 /// An explicit phase supplied by a caller takes precedence through
 /// [`diagnostic_from_error_at_phase`].
 #[must_use]
-pub fn diagnostic_phase_for_error(phase: Option<ErrorPhase>) -> DiagnosticPhase {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+pub const fn diagnostic_phase_for_error(phase: Option<ErrorPhase>) -> DiagnosticPhase {
     match phase {
         Some(ErrorPhase::Construction) => DiagnosticPhase::IrGeneration,
         Some(ErrorPhase::Verification) => DiagnosticPhase::IrVerification,

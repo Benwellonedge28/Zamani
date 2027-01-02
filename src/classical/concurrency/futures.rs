@@ -27,10 +27,10 @@
 //!   source representation and compiler semantics.
 //!
 //! Owns:
-//! - BoxFuture and LocalBoxFuture.
+//! - `BoxFuture` and `LocalBoxFuture`.
 //! - Boxing helpers.
-//! - JoinAll and TryJoinAll.
-//! - join_all and try_join_all.
+//! - `JoinAll` and `TryJoinAll`.
+//! - `join_all` and `try_join_all`.
 //!
 //! Does not own:
 //! - Source syntax, AST, semantic type checking, or canonical IR.
@@ -154,17 +154,20 @@ impl<F: Future> JoinAll<F> {
     }
 
     /// Number of futures supplied at construction.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.futures.len()
     }
 
     /// Whether no futures were supplied.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.futures.is_empty()
     }
 
     /// Number of child futures that have not completed.
-    pub fn remaining(&self) -> usize {
+    #[must_use]
+    pub const fn remaining(&self) -> usize {
         self.remaining
     }
 }
@@ -172,6 +175,10 @@ impl<F: Future> JoinAll<F> {
 impl<F: Future> Future for JoinAll<F> {
     type Output = Vec<F::Output>;
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
 
@@ -182,10 +189,9 @@ impl<F: Future> Future for JoinAll<F> {
         }
 
         for index in 0..this.futures.len() {
-            let result = match this.futures[index].as_mut() {
-                Some(future) => Some(future.as_mut().poll(context)),
-                None => None,
-            };
+            let result = this.futures[index]
+                .as_mut()
+                .map(|future| future.as_mut().poll(context));
 
             if let Some(Poll::Ready(output)) = result {
                 // The child is complete; never poll it again.
@@ -281,17 +287,20 @@ where
     }
 
     /// Number of futures supplied at construction.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.futures.len()
     }
 
     /// Whether no futures were supplied.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.futures.is_empty()
     }
 
     /// Number of child futures that have not completed.
-    pub fn remaining(&self) -> usize {
+    #[must_use]
+    pub const fn remaining(&self) -> usize {
         self.remaining
     }
 
@@ -308,6 +317,10 @@ where
 {
     type Output = Result<Vec<T>, E>;
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         let this = self.get_mut();
 
@@ -317,10 +330,9 @@ where
         }
 
         for index in 0..this.futures.len() {
-            let result = match this.futures[index].as_mut() {
-                Some(future) => Some(future.as_mut().poll(context)),
-                None => None,
-            };
+            let result = this.futures[index]
+                .as_mut()
+                .map(|future| future.as_mut().poll(context));
 
             match result {
                 Some(Poll::Ready(Ok(value))) => {
@@ -388,19 +400,10 @@ mod tests {
     use std::future::{pending, poll_fn, ready};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
-    use std::task::{Wake, Waker};
-
-    struct NoopWake;
-
-    impl Wake for NoopWake {
-        fn wake(self: Arc<Self>) {}
-
-        fn wake_by_ref(self: &Arc<Self>) {}
-    }
+    use std::task::Waker;
 
     fn with_context<R>(f: impl FnOnce(&mut Context<'_>) -> R) -> R {
-        let waker = Waker::from(Arc::new(NoopWake));
-        let mut context = Context::from_waker(&waker);
+        let mut context = Context::from_waker(Waker::noop());
         f(&mut context)
     }
 
@@ -460,7 +463,7 @@ mod tests {
 
     #[test]
     fn join_tracks_remaining_futures() {
-        let futures = [ready(1), pending::<u8>()];
+        let futures = [boxed(ready(1_u8)), boxed(pending::<u8>())];
         let mut future = Box::pin(join_all(futures));
 
         assert_eq!(future.as_ref().get_ref().len(), 2);
@@ -513,7 +516,7 @@ mod tests {
             Poll::Ready(Ok::<_, &'static str>(2_u8))
         });
 
-        let futures = [ready(Err::<u8, _>("stop")), later];
+        let futures = [boxed(ready(Err::<u8, _>("stop"))), boxed(later)];
         let mut future = Box::pin(try_join_all(futures));
 
         with_context(|context| {
@@ -536,7 +539,7 @@ mod tests {
 
     #[test]
     fn pending_child_keeps_join_pending() {
-        let futures = [ready(3), pending::<u8>()];
+        let futures = [boxed(ready(3_u8)), boxed(pending::<u8>())];
         let mut future = Box::pin(join_all(futures));
 
         with_context(|context| {

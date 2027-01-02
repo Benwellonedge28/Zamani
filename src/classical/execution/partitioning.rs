@@ -242,7 +242,7 @@ impl LogicalPartition {
 
     /// Return the number of member steps.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.steps.len()
     }
 
@@ -250,7 +250,7 @@ impl LogicalPartition {
     ///
     /// Partitions produced by [`partition_plan`] are never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
 }
@@ -283,7 +283,7 @@ impl PartitionedPlan {
     ///
     /// Iteration order is lexicographic by partition identifier.
     #[must_use]
-    pub fn partitions(&self) -> &BTreeMap<PartitionId, LogicalPartition> {
+    pub const fn partitions(&self) -> &BTreeMap<PartitionId, LogicalPartition> {
         &self.partitions
     }
 
@@ -301,7 +301,7 @@ impl PartitionedPlan {
 
     /// Return the partition-level dependencies in deterministic order.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<PartitionDependency> {
+    pub const fn dependencies(&self) -> &BTreeSet<PartitionDependency> {
         &self.dependencies
     }
 
@@ -331,6 +331,10 @@ impl PartitionedPlan {
     ///
     /// This method validates only the partitioned view. It does not prove
     /// target feasibility, resource sufficiency, or runtime correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `topological_order` fails.
     pub fn validate(&self) -> PartitioningResult<()> {
         let mut seen_steps = BTreeSet::new();
 
@@ -619,6 +623,10 @@ impl Error for PartitioningError {
 /// Returns a structured error if the plan is invalid, an assignment is
 /// missing, duplicated, or references an unknown step, or the derived
 /// partition dependency graph is cyclic.
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn partition_plan(
     plan: &ExecutionPlan,
     assignments: impl IntoIterator<Item = PartitionAssignment>,

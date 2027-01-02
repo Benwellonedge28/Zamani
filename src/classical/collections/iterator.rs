@@ -182,6 +182,10 @@ pub trait ClassicalIteratorExt: Iterator {
     /// Time is O(n) for n yielded elements, excluding the cost of producing
     /// each item. Amortized vector growth is O(n) total; actual allocation
     /// behavior depends on the allocator and requested element layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalIteratorError`] when `try_reserve` fails.
     fn try_collect_vec(self) -> Result<Vec<Self::Item>, ClassicalIteratorError>
     where
         Self: Sized,
@@ -223,6 +227,10 @@ impl<I> ClassicalIteratorExt for I where I: Iterator {}
 /// surrounding scope is undesirable.
 ///
 /// See [`ClassicalIteratorExt::try_collect_vec`] for full failure semantics.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalIteratorError`] when the conversion fails.
 pub fn try_collect_vec<I>(iterator: I) -> Result<Vec<I::Item>, ClassicalIteratorError>
 where
     I: IntoIterator,

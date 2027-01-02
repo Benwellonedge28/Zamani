@@ -162,7 +162,7 @@ pub type StatisticsResult<T> = Result<T, StatisticsError>;
 /// `sample_variance` and `sample_standard_deviation` are `None` when fewer
 /// than two observations are supplied. Population statistics remain defined
 /// for a single observation.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StatisticsSummary {
     /// Number of observations.
     pub count: usize,
@@ -203,7 +203,7 @@ struct RunningMoments {
 }
 
 impl RunningMoments {
-    fn new(first: ClassicalFloat) -> Self {
+    const fn new(first: ClassicalFloat) -> Self {
         Self {
             count: 1,
             mean: first,
@@ -213,6 +213,10 @@ impl RunningMoments {
         }
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn push(&mut self, value: ClassicalFloat) -> StatisticsResult<()> {
         let next_count = self
             .count
@@ -238,12 +242,20 @@ impl RunningMoments {
         Ok(())
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn population_variance(self) -> StatisticsResult<ClassicalFloat> {
         self.sum_squared_deviations
             .checked_div(ClassicalFloat::new(self.count as f64)?)
             .map_err(StatisticsError::from)
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn sample_variance(self) -> StatisticsResult<ClassicalFloat> {
         if self.count < 2 {
             return Err(StatisticsError::InsufficientSamples {
@@ -269,7 +281,7 @@ fn moments(values: &[ClassicalFloat]) -> StatisticsResult<RunningMoments> {
     Ok(state)
 }
 
-fn require_pair(left: &[ClassicalFloat], right: &[ClassicalFloat]) -> StatisticsResult<()> {
+const fn require_pair(left: &[ClassicalFloat], right: &[ClassicalFloat]) -> StatisticsResult<()> {
     if left.len() != right.len() {
         return Err(StatisticsError::LengthMismatch {
             left: left.len(),
@@ -288,6 +300,10 @@ fn require_pair(left: &[ClassicalFloat], right: &[ClassicalFloat]) -> Statistics
 ///
 /// A finite result is required. If the sum overflows the canonical floating
 /// representation, this function returns an error rather than infinity.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when the input violates this function's preconditions.
 pub fn sum(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
     if values.is_empty() {
         return Err(StatisticsError::EmptyInput);
@@ -307,17 +323,29 @@ pub fn sum(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
 /// This avoids requiring a potentially overflowing total merely to calculate
 /// the mean. The result is still subject to the canonical float's range and
 /// rounding behavior.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `moments` fails.
 pub fn mean(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
     Ok(moments(values)?.mean)
 }
 
 /// Returns the minimum and maximum observations.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `moments` fails.
 pub fn min_max(values: &[ClassicalFloat]) -> StatisticsResult<(ClassicalFloat, ClassicalFloat)> {
     let state = moments(values)?;
     Ok((state.minimum, state.maximum))
 }
 
 /// Computes population variance with divisor N.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `moments` fails.
 pub fn population_variance(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
     moments(values)?.population_variance()
 }
@@ -325,11 +353,19 @@ pub fn population_variance(values: &[ClassicalFloat]) -> StatisticsResult<Classi
 /// Computes sample variance with divisor N - 1.
 ///
 /// At least two observations are required.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `moments` fails.
 pub fn sample_variance(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
     moments(values)?.sample_variance()
 }
 
 /// Computes population standard deviation.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `population_variance` or `sqrt` fails.
 pub fn population_standard_deviation(
     values: &[ClassicalFloat],
 ) -> StatisticsResult<ClassicalFloat> {
@@ -339,6 +375,10 @@ pub fn population_standard_deviation(
 /// Computes sample standard deviation.
 ///
 /// At least two observations are required.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `sample_variance` or `sqrt` fails.
 pub fn sample_standard_deviation(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
     Ok(sample_variance(values)?.sqrt()?)
 }
@@ -348,6 +388,10 @@ pub fn sample_standard_deviation(values: &[ClassicalFloat]) -> StatisticsResult<
 /// The sum is also calculated with checked arithmetic. Consequently, the
 /// summary can fail when the sum is not representable even if the mean and
 /// variance individually would be representable.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `moments`, `sum`, `population_variance` or `sqrt` fails.
 pub fn summarize(values: &[ClassicalFloat]) -> StatisticsResult<StatisticsSummary> {
     let state = moments(values)?;
     let total = sum(values)?;
@@ -379,6 +423,22 @@ pub fn summarize(values: &[ClassicalFloat]) -> StatisticsResult<StatisticsSummar
 /// `probability` must be finite and in [0, 1]. The input is copied and sorted,
 /// so this operation allocates O(N) working storage and takes O(N log N) time.
 /// The input is never modified.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `try_reserve_exact` fails.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn quantile(values: &[ClassicalFloat], probability: f64) -> StatisticsResult<ClassicalFloat> {
     if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
         return Err(StatisticsError::InvalidQuantile);
@@ -423,6 +483,10 @@ pub fn quantile(values: &[ClassicalFloat], probability: f64) -> StatisticsResult
 }
 
 /// Computes the median using the R-7 quantile convention.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when the input violates this function's preconditions.
 pub fn median(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
     quantile(values, 0.5)
 }
@@ -431,6 +495,14 @@ pub fn median(values: &[ClassicalFloat]) -> StatisticsResult<ClassicalFloat> {
 ///
 /// Both inputs must have the same non-zero length. The online update avoids
 /// first forming potentially large sums of raw observations.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `paired_moments` or `checked_div` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn population_covariance(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -443,6 +515,14 @@ pub fn population_covariance(
 /// Computes sample covariance for paired observations.
 ///
 /// At least two paired observations are required.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] in these cases: A statistical interval was requested without enough observations; or when `require_pair` or `paired_moments` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn sample_covariance(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -462,6 +542,10 @@ pub fn sample_covariance(
 }
 
 #[derive(Debug, Clone, Copy)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct PairedMoments {
     mean_left: ClassicalFloat,
     mean_right: ClassicalFloat,
@@ -470,6 +554,10 @@ struct PairedMoments {
     co_moment: ClassicalFloat,
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn paired_moments(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -520,6 +608,10 @@ fn paired_moments(
 /// The result is mathematically in [-1, 1], subject to floating-point
 /// rounding. A constant series has zero variance, so correlation is undefined
 /// and returns `UndefinedCorrelation`.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `paired_moments`, `sqrt` or `checked_div` fails.
 pub fn pearson_correlation(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -625,7 +717,7 @@ mod tests {
     #[test]
     fn quantile_does_not_modify_input() {
         let values = floats(&[4.0, 1.0, 3.0, 2.0]);
-        let original = values;
+        let original = values.clone();
 
         let _ = quantile(&values, 0.5).expect("median");
 

@@ -208,6 +208,10 @@ fn unicode_and_escaped_strings_are_preserved() {
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn zcir_and_zuir_entry_points_produce_identical_bytes() {
     let value = representative_payload();
 

@@ -114,6 +114,8 @@ impl ForeignCallError {
     pub fn into_classical_error(self) -> crate::classical::error::ClassicalError {
         use crate::classical::error::ClassicalError;
 
+        let code = self.code();
+
         match self {
             Self::InvalidContract { message }
             | Self::FunctionNotFound { name: message }
@@ -133,7 +135,7 @@ impl ForeignCallError {
                 function: message, ..
             }
             | Self::IrValidationFailed { message } => {
-                ClassicalError::validation_failed(format!("{}: {}", self.code(), message))
+                ClassicalError::validation_failed(format!("{code}: {message}"))
             }
         }
     }
@@ -232,6 +234,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     /// Finds and validates a callable declaration by its ABI function name.
     ///
     /// Contract validation is performed before exposing the binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` or `find` fails.
     pub fn resolve(contract: &'a AbiContract, function_name: &str) -> ForeignCallResult<Self> {
         contract.validate()?;
 
@@ -287,6 +293,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     /// This does not replace semantic type checking: the frontend or semantic
     /// analyzer must also prove that each operand has a compatible boundary
     /// type and representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate_arity(
         &self,
         argument_count: usize,
@@ -330,6 +340,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     ///
     /// Empty or unknown effect sets remain conservative. This adapter does
     /// not infer purity from a function name, library, or target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate_effects(&self) -> ForeignCallResult<()> {
         for effect in self.function.effects() {
             if effect.as_str().trim().is_empty() {
@@ -356,6 +370,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     ///
     /// This function constructs IR only. It does not resolve a symbol or call
     /// foreign code.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_effects`, `validate_arity`, `push_result` or `push_capability` fails.
     pub fn build_ir_call(
         &self,
         operation_id: OperationId,
@@ -415,6 +433,7 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     /// ABI linkage is intentionally not translated here: the canonical IR
     /// distinguishes linkage categories differently. The caller supplies the
     /// corresponding explicit `ExternalLinkage` to `build_ir_call`.
+    #[must_use]
     pub fn external_abi(&self) -> ExternalAbi {
         let mut abi = ExternalAbi::new();
 
@@ -448,7 +467,7 @@ impl<'a> ForeignFunctionDeclaration<'a> {
 
             match effect {
                 Some("pure") => return ExternalExecutionProperties::pure(),
-                Some("read_only") | Some("readonly") => {
+                Some("read_only" | "readonly") => {
                     return ExternalExecutionProperties::conservative()
                         .with_effect(ExternalEffect::ReadOnly);
                 }
@@ -479,6 +498,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     ///
     /// This deliberately does not equate static and dynamic linking: the
     /// canonical IR currently has no direct static-vs-dynamic distinction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate_linkage_mapping(&self, mapping: &ExternalLinkage) -> ForeignCallResult<()> {
         match self.profile.linkage() {
             AbiLinkage::Static | AbiLinkage::Dynamic => {
@@ -559,6 +582,6 @@ mod tests {
     fn unknown_effects_are_not_assumed_pure() {
         // This invariant is exercised by declaration-level integration tests
         // after the ABI fixture constructors are wired into this module.
-        assert_eq!(ExternalEffect::Unknown.may_have_side_effects(), true);
+        assert!(ExternalEffect::Unknown.may_have_side_effects());
     }
 }

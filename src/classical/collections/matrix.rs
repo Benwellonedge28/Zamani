@@ -193,6 +193,10 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// This allocates shape metadata only. It does not allocate `rows ×
     /// columns` element storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `make_shape` fails.
     pub fn unmaterialized(rows: usize, columns: usize) -> Result<Self, ClassicalMatrixError> {
         let shape = Self::make_shape(rows, columns)?;
         Ok(Self {
@@ -204,6 +208,10 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// Only explicitly inserted values are stored. Missing sparse entries
     /// return `None`; this abstraction does not invent default values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `make_shape` fails.
     pub fn sparse(rows: usize, columns: usize) -> Result<Self, ClassicalMatrixError> {
         let shape = Self::make_shape(rows, columns)?;
         Ok(Self {
@@ -215,6 +223,10 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// The number of supplied values must equal the checked logical matrix
     /// size. The supplied vector is moved without copying its elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `make_shape` or `from_dense` fails.
     pub fn from_row_major(
         rows: usize,
         columns: usize,
@@ -232,6 +244,10 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// Allocation failure is returned as an error. A panic inside the
     /// supplied closure is not converted into an allocation error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `make_shape` or `try_dense_with` fails.
     pub fn try_dense_with<F>(
         rows: usize,
         columns: usize,
@@ -251,6 +267,10 @@ impl<T> ClassicalMatrix<T> {
     /// shape `0 × 0`, because no column count can be inferred from its input.
     ///
     /// The element vector is reserved fallibly before row contents are moved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `make_shape`, `logical_size`, `try_reserve_exact` or `from_dense` fails.
     pub fn try_from_rows(values: Vec<Vec<T>>) -> Result<Self, ClassicalMatrixError> {
         let rows = values.len();
         let columns = values.first().map_or(0, Vec::len);
@@ -284,6 +304,10 @@ impl<T> ClassicalMatrix<T> {
     /// dimensions.
     ///
     /// The array's shape and storage strategy are preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when the conversion fails.
     pub fn try_from_array(array: ClassicalArray<T>) -> Result<Self, ClassicalMatrixError> {
         if array.shape().rank() != 2 {
             return Err(ClassicalMatrixError::Array(
@@ -305,7 +329,7 @@ impl<T> ClassicalMatrix<T> {
 
     /// Borrows the underlying canonical array.
     #[must_use]
-    pub fn as_array(&self) -> &ClassicalArray<T> {
+    pub const fn as_array(&self) -> &ClassicalArray<T> {
         &self.array
     }
 
@@ -313,7 +337,7 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// This is provided for interoperability with APIs that already operate
     /// on `ClassicalArray<T>`. The array's own invariants remain authoritative.
-    pub fn as_array_mut(&mut self) -> &mut ClassicalArray<T> {
+    pub const fn as_array_mut(&mut self) -> &mut ClassicalArray<T> {
         &mut self.array
     }
 
@@ -342,6 +366,10 @@ impl<T> ClassicalMatrix<T> {
     /// Returns the checked logical element count.
     ///
     /// For an unrepresentable product, the canonical array error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `logical_size` fails.
     pub fn logical_size(&self) -> Result<usize, ClassicalMatrixError> {
         Ok(self.array.logical_size()?)
     }
@@ -369,6 +397,10 @@ impl<T> ClassicalMatrix<T> {
 
     /// Returns a shared reference to the canonical storage representation.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn storage(&self) -> &ClassicalArrayStorage<T> {
         self.array.storage()
     }
@@ -381,6 +413,10 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// Returns `Ok(None)` for a missing sparse entry or an unmaterialized
     /// matrix. Invalid coordinates return a structured error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `validate_coordinates` fails.
     pub fn get(&self, row: usize, column: usize) -> Result<Option<&T>, ClassicalMatrixError> {
         self.validate_coordinates(row, column)?;
         Ok(self.array.get(&[row, column])?)
@@ -389,6 +425,10 @@ impl<T> ClassicalMatrix<T> {
     /// Returns a mutable reference to an explicitly stored element, if present.
     ///
     /// An absent sparse entry is not implicitly inserted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `validate_coordinates` or `get_mut` fails.
     pub fn get_mut(
         &mut self,
         row: usize,
@@ -405,6 +445,10 @@ impl<T> ClassicalMatrix<T> {
     /// error instead of silently allocating the matrix.
     ///
     /// Returns the previous value when one was stored.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `validate_coordinates` or `set` fails.
     pub fn set(
         &mut self,
         row: usize,
@@ -416,11 +460,19 @@ impl<T> ClassicalMatrix<T> {
     }
 
     /// Reads an element by row-major flat index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `get_flat` fails.
     pub fn get_flat(&self, index: usize) -> Result<Option<&T>, ClassicalMatrixError> {
         Ok(self.array.get_flat(index)?)
     }
 
     /// Inserts or replaces an element by row-major flat index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `set_flat` fails.
     pub fn set_flat(&mut self, index: usize, value: T) -> Result<Option<T>, ClassicalMatrixError> {
         Ok(self.array.set_flat(index, value)?)
     }
@@ -428,6 +480,10 @@ impl<T> ClassicalMatrix<T> {
     /// Returns the row-major flat index for valid matrix coordinates.
     ///
     /// This delegates overflow and coordinate checks to the canonical shape.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `validate_coordinates` or `flatten` fails.
     pub fn flat_index(&self, row: usize, column: usize) -> Result<usize, ClassicalMatrixError> {
         self.validate_coordinates(row, column)?;
         Ok(self.array.shape().flatten(&[row, column])?)
@@ -442,6 +498,10 @@ impl<T> ClassicalMatrix<T> {
     /// Each item is `None` if the matrix is sparse and that coordinate is
     /// absent, or if the matrix is unmaterialized. The result has one item
     /// per column and reserves its output storage fallibly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `try_reserve_exact` fails.
     pub fn try_row(&self, row: usize) -> Result<Vec<Option<&T>>, ClassicalMatrixError> {
         if row >= self.rows() {
             return Err(ClassicalMatrixError::RowOutOfBounds {
@@ -469,6 +529,10 @@ impl<T> ClassicalMatrix<T> {
     /// Each item is `None` for an absent sparse entry or unmaterialized
     /// storage. The result has one item per row and reserves its output
     /// storage fallibly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when `try_reserve_exact` fails.
     pub fn try_column(&self, column: usize) -> Result<Vec<Option<&T>>, ClassicalMatrixError> {
         if column >= self.columns() {
             return Err(ClassicalMatrixError::ColumnOutOfBounds {
@@ -499,6 +563,14 @@ impl<T> ClassicalMatrix<T> {
     ///
     /// Only dense matrices can be converted without choosing a policy for
     /// missing sparse values or unmaterialized elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMatrixError`] when the conversion fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn try_into_dense(self) -> Result<Vec<T>, ClassicalMatrixError> {
         match self.array.storage() {
             ClassicalArrayStorage::Dense(_) => {

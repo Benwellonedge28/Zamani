@@ -364,6 +364,10 @@ pub fn validate_classical_type_with_config(
 ///
 /// This helper is useful for function signatures, generic argument lists,
 /// aggregate members, and other ordered semantic type collections.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalTypeValidationError`] when `validate_classical_type_with_config` fails.
 pub fn validate_classical_types(
     types: &[SemanticType],
     config: &ClassicalTypeValidationConfig,

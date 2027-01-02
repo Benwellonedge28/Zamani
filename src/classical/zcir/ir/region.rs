@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -150,9 +149,7 @@ pub type ZcirRegionResult<T> = RegionResult<T>;
 mod tests {
     use super::*;
 
-    use crate::zuir::ids::{
-        BlockId, FunctionId, OperationId, RegionId, ValueId,
-    };
+    use crate::zuir::ids::{BlockId, FunctionId, OperationId, RegionId, ValueId};
 
     fn region_id(raw: u128) -> RegionId {
         RegionId::new(raw).expect("test region ID must be nonzero")
@@ -200,10 +197,7 @@ mod tests {
             core::any::type_name::<ZuirRegion>(),
         );
         assert_eq!(region.id(), region_id(1));
-        assert_eq!(
-            region.owner(),
-            ZcirRegionOwner::Function(function_id(2)),
-        );
+        assert_eq!(region.owner(), ZcirRegionOwner::Function(function_id(2)),);
     }
 
     #[test]
@@ -229,10 +223,7 @@ mod tests {
             .add_block(block_id(3))
             .expect_err("duplicate block reference must be rejected");
 
-        assert_eq!(
-            error,
-            ZcirRegionError::DuplicateBlock(block_id(3)),
-        );
+        assert_eq!(error, ZcirRegionError::DuplicateBlock(block_id(3)),);
         assert_eq!(region.blocks(), &[block_id(3)]);
     }
 
@@ -266,10 +257,7 @@ mod tests {
             .add_capture(value_id(5), ZcirCaptureMode::Read)
             .expect_err("isolated regions cannot declare captures");
 
-        assert_eq!(
-            error,
-            ZcirRegionError::CaptureInIsolatedRegion(value_id(5)),
-        );
+        assert_eq!(error, ZcirRegionError::CaptureInIsolatedRegion(value_id(5)),);
         assert_eq!(region.capture_count(), 0);
     }
 
@@ -310,10 +298,7 @@ mod tests {
         )
         .expect("operation-owned region should be valid");
 
-        assert_eq!(
-            region.owner(),
-            ZcirRegionOwner::Operation(operation_id(8)),
-        );
+        assert_eq!(region.owner(), ZcirRegionOwner::Operation(operation_id(8)),);
         assert_eq!(region.kind(), &ZcirRegionKind::ControlFlow);
         assert_eq!(region.isolation(), ZcirRegionIsolation::Isolated);
         assert!(region.validate().is_ok());
@@ -329,10 +314,7 @@ mod tests {
         );
 
         assert!(!region.has_blocks());
-        assert_eq!(
-            region.validate(),
-            Err(ZcirRegionError::EmptyRegion),
-        );
+        assert_eq!(region.validate(), Err(ZcirRegionError::EmptyRegion),);
     }
 
     #[test]
@@ -343,10 +325,7 @@ mod tests {
             .set_blocks(vec![block_id(12), block_id(12)])
             .expect_err("replacement with duplicate IDs must fail");
 
-        assert_eq!(
-            error,
-            ZcirRegionError::DuplicateBlock(block_id(12)),
-        );
+        assert_eq!(error, ZcirRegionError::DuplicateBlock(block_id(12)),);
         assert_eq!(region.blocks(), &[block_id(3)]);
     }
 

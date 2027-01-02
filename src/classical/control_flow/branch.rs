@@ -127,7 +127,11 @@ impl BranchPlan {
     /// It does not verify that the referenced values or blocks exist in a
     /// particular IR, or that the condition has Boolean type.
     #[must_use]
-    pub fn new(condition: ValueId, then_target: BlockId, else_target: Option<BlockId>) -> Self {
+    pub const fn new(
+        condition: ValueId,
+        then_target: BlockId,
+        else_target: Option<BlockId>,
+    ) -> Self {
         Self {
             condition,
             then_target,
@@ -137,13 +141,13 @@ impl BranchPlan {
 
     /// Returns the condition value identifier.
     #[must_use]
-    pub fn condition(&self) -> &ValueId {
+    pub const fn condition(&self) -> &ValueId {
         &self.condition
     }
 
     /// Returns the destination selected when the condition is true.
     #[must_use]
-    pub fn then_target(&self) -> &BlockId {
+    pub const fn then_target(&self) -> &BlockId {
         &self.then_target
     }
 
@@ -153,7 +157,7 @@ impl BranchPlan {
     /// The enclosing CFG or lowering contract must determine the appropriate
     /// fall-through or merge behavior.
     #[must_use]
-    pub fn else_target(&self) -> Option<&BlockId> {
+    pub const fn else_target(&self) -> Option<&BlockId> {
         self.else_target.as_ref()
     }
 
@@ -161,23 +165,23 @@ impl BranchPlan {
     ///
     /// The caller must re-run semantic and IR validation after changing a
     /// plan already incorporated into a compilation pipeline.
-    pub fn replace_condition(&mut self, condition: ValueId) -> ValueId {
+    pub const fn replace_condition(&mut self, condition: ValueId) -> ValueId {
         core::mem::replace(&mut self.condition, condition)
     }
 
     /// Replaces the true destination and returns the previous identifier.
-    pub fn replace_then_target(&mut self, target: BlockId) -> BlockId {
+    pub const fn replace_then_target(&mut self, target: BlockId) -> BlockId {
         core::mem::replace(&mut self.then_target, target)
     }
 
     /// Replaces the optional false destination and returns the previous value.
-    pub fn replace_else_target(&mut self, target: Option<BlockId>) -> Option<BlockId> {
+    pub const fn replace_else_target(&mut self, target: Option<BlockId>) -> Option<BlockId> {
         core::mem::replace(&mut self.else_target, target)
     }
 
     /// Consumes the plan and returns its canonical references.
     #[must_use]
-    pub fn into_parts(self) -> (ValueId, BlockId, Option<BlockId>) {
+    pub const fn into_parts(self) -> (ValueId, BlockId, Option<BlockId>) {
         (self.condition, self.then_target, self.else_target)
     }
 }
@@ -195,25 +199,25 @@ pub struct ConditionalArm {
 impl ConditionalArm {
     /// Creates an ordered conditional arm.
     #[must_use]
-    pub fn new(condition: ValueId, target: BlockId) -> Self {
+    pub const fn new(condition: ValueId, target: BlockId) -> Self {
         Self { condition, target }
     }
 
     /// Returns the condition value identifier.
     #[must_use]
-    pub fn condition(&self) -> &ValueId {
+    pub const fn condition(&self) -> &ValueId {
         &self.condition
     }
 
     /// Returns the destination selected by this arm.
     #[must_use]
-    pub fn target(&self) -> &BlockId {
+    pub const fn target(&self) -> &BlockId {
         &self.target
     }
 
     /// Consumes the arm and returns its canonical references.
     #[must_use]
-    pub fn into_parts(self) -> (ValueId, BlockId) {
+    pub const fn into_parts(self) -> (ValueId, BlockId) {
         (self.condition, self.target)
     }
 }
@@ -263,19 +267,19 @@ impl BranchChain {
 
     /// Returns the optional fallback destination.
     #[must_use]
-    pub fn fallback(&self) -> Option<&BlockId> {
+    pub const fn fallback(&self) -> Option<&BlockId> {
         self.fallback.as_ref()
     }
 
     /// Returns the number of conditional arms.
     #[must_use]
-    pub fn arm_count(&self) -> usize {
+    pub const fn arm_count(&self) -> usize {
         self.arms.len()
     }
 
     /// Returns whether a final fallback destination exists.
     #[must_use]
-    pub fn has_fallback(&self) -> bool {
+    pub const fn has_fallback(&self) -> bool {
         self.fallback.is_some()
     }
 
@@ -295,7 +299,7 @@ impl BranchChain {
     }
 
     /// Replaces the fallback destination and returns the previous value.
-    pub fn replace_fallback(&mut self, fallback: Option<BlockId>) -> Option<BlockId> {
+    pub const fn replace_fallback(&mut self, fallback: Option<BlockId>) -> Option<BlockId> {
         core::mem::replace(&mut self.fallback, fallback)
     }
 }
@@ -318,11 +322,7 @@ mod tests {
         let then_target = block_id(2);
         let else_target = block_id(3);
 
-        let plan = BranchPlan::new(
-            condition.clone(),
-            then_target.clone(),
-            Some(else_target.clone()),
-        );
+        let plan = BranchPlan::new(condition, then_target, Some(else_target));
 
         assert_eq!(plan.condition(), &condition);
         assert_eq!(plan.then_target(), &then_target);

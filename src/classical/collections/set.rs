@@ -158,6 +158,10 @@ impl<T> ClassicalSet<T> {
     /// elements.
     ///
     /// The requested capacity is not a maximum. The set may grow beyond it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_reserve_exact` fails.
     pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalSetError> {
         let mut elements = Vec::new();
 
@@ -175,6 +179,10 @@ impl<T> ClassicalSet<T> {
     ///
     /// Duplicate-equivalent values are ignored after their first occurrence.
     /// On failure, the partially constructed set is dropped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_extend` fails.
     pub fn try_from_iter<I>(iter: I) -> Result<Self, ClassicalSetError>
     where
         I: IntoIterator<Item = T>,
@@ -187,13 +195,13 @@ impl<T> ClassicalSet<T> {
 
     /// Returns the number of distinct stored values.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Returns whether the set contains no values.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
@@ -201,7 +209,7 @@ impl<T> ClassicalSet<T> {
     ///
     /// Capacity is an implementation detail, not a semantic size limit.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.elements.capacity()
     }
 
@@ -214,6 +222,10 @@ impl<T> ClassicalSet<T> {
     /// the current length.
     ///
     /// Logical contents are unchanged if reservation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when the conversion fails.
     pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalSetError> {
         self.elements
             .try_reserve(additional)
@@ -225,6 +237,10 @@ impl<T> ClassicalSet<T> {
 
     /// Fallibly reserves capacity for at least `additional` elements,
     /// requesting an exact reservation where supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when the conversion fails.
     pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalSetError> {
         self.elements.try_reserve_exact(additional).map_err(|_| {
             ClassicalSetError::AllocationFailed {
@@ -281,13 +297,16 @@ impl<T> ClassicalSet<T> {
     /// Returns `Ok(true)` if inserted, `Ok(false)` if an equivalent value
     /// already existed, and an error if required storage could not be
     /// reserved. On reservation failure, the existing set is unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_reserve` fails.
     pub fn try_insert(&mut self, value: T) -> Result<bool, ClassicalSetError>
     where
         T: Ord,
     {
-        let index = match self.search(&value) {
-            Ok(_) => return Ok(false),
-            Err(index) => index,
+        let Err(index) = self.search(&value) else {
+            return Ok(false);
         };
 
         self.elements
@@ -307,6 +326,10 @@ impl<T> ClassicalSet<T> {
     /// if a later reservation fails, earlier successful insertions remain.
     /// `entries_processed` counts successfully processed input values,
     /// including duplicates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when the conversion fails.
     pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalSetError>
     where
         I: IntoIterator<Item = T>,
@@ -382,6 +405,7 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Returns an iterator over values in ascending order.
+    #[must_use]
     pub fn iter(&self) -> impl DoubleEndedIterator<Item = &T> + ExactSizeIterator + FusedIterator {
         self.elements.iter()
     }
@@ -409,10 +433,10 @@ impl<T> ClassicalSet<T> {
     where
         T: Ord,
     {
-        let mut left = self.elements.iter().peekable();
+        let left = self.elements.iter();
         let mut right = other.elements.iter().peekable();
 
-        while let Some(value) = left.next() {
+        for value in left {
             loop {
                 match right.peek() {
                     Some(candidate) if *candidate < value => {
@@ -485,7 +509,7 @@ impl<T> ClassicalSet<T> {
                     right.next();
                 }
                 Ordering::Equal => {
-                    let result = *left.next()?;
+                    let result = left.next()?;
                     right.next();
                     return Some(result);
                 }
@@ -555,6 +579,10 @@ impl<T> ClassicalSet<T> {
     /// The result contains one representative per equivalence class.
     /// When equivalent values occur in both inputs, the representative from
     /// `self` is retained. Values unique to `other` are cloned from `other`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_with_capacity` or `try_insert` fails.
     pub fn try_union(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
@@ -574,6 +602,10 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Creates the intersection of two sets using fallible insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_insert` fails.
     pub fn try_intersection(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
@@ -588,6 +620,10 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Creates the difference `self - other` using fallible insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_insert` fails.
     pub fn try_difference(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
@@ -602,6 +638,10 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Creates the symmetric difference using fallible insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_insert` fails.
     pub fn try_symmetric_difference(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
@@ -619,6 +659,10 @@ impl<T> ClassicalSet<T> {
     ///
     /// This is useful at trust boundaries and in diagnostics. Ordinary
     /// operations preserve the invariant without requiring this check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetInvariantError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ClassicalSetInvariantError>
     where
         T: Ord,
@@ -873,7 +917,7 @@ mod tests {
 
     #[test]
     fn try_extend_counts_duplicates_as_processed_inputs() {
-        let mut set: ClassicalSet<i32> = [1].into_iter().collect();
+        let mut set: ClassicalSet<i32> = std::iter::once(1).collect();
 
         set.try_extend([1, 2, 2, 3]).expect("extend");
 
@@ -947,7 +991,7 @@ mod tests {
             entries_processed: 2,
         };
 
-        assert!(error.to_string().contains("4"));
-        assert!(error.to_string().contains("2"));
+        assert!(error.to_string().contains('4'));
+        assert!(error.to_string().contains('2'));
     }
 }

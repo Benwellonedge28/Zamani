@@ -190,6 +190,10 @@ pub type ArithmeticResult<T> = Result<T, ArithmeticError>;
 ///
 /// Exponentiation uses exponentiation by squaring. The exponent is itself
 /// arbitrary-width; it is not converted to `u32`, `u64`, or `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_div` or `checked_rem` fails.
 pub fn apply_unsigned(
     operator: ArithmeticOperator,
     lhs: &UnsignedInteger,
@@ -218,6 +222,10 @@ pub fn apply_unsigned(
 /// Division truncates toward zero according to the canonical integer
 /// implementation. Integer exponentiation rejects negative exponents because
 /// negative powers generally require a rational or floating-point domain.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_div`, `checked_rem` or `unsigned_power` fails.
 pub fn apply_signed(
     operator: ArithmeticOperator,
     lhs: &SignedInteger,
@@ -253,6 +261,10 @@ pub fn apply_signed(
 /// This boundary uses the canonical float constructor to reject non-finite
 /// results. It does not introduce implicit conversions, approximate equality,
 /// alternate rounding modes, or target-specific floating-point behavior.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the change cannot be applied.
 pub fn apply_float(
     operator: ArithmeticOperator,
     lhs: ClassicalFloat,
@@ -298,6 +310,10 @@ pub fn apply_float(
 ///
 /// The algorithm does not impose an architectural size ceiling. The resulting
 /// integer can nevertheless require substantial memory and computation.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `bit` fails.
 pub fn unsigned_power(
     base: &UnsignedInteger,
     exponent: &UnsignedInteger,
@@ -331,6 +347,10 @@ pub fn unsigned_power(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{
         apply_float, apply_signed, apply_unsigned, unsigned_power, ArithmeticError,
@@ -352,9 +372,12 @@ mod tests {
         let product = apply_unsigned(ArithmeticOperator::Multiply, &a, &b)
             .expect("arbitrary-width multiplication should succeed");
 
-        assert_eq!(sum, UnsignedInteger::from_u128(u64::MAX as u128 + 2));
+        assert_eq!(sum, UnsignedInteger::from_u128(u128::from(u64::MAX) + 2));
 
-        assert_eq!(product, UnsignedInteger::from_u128(u64::MAX as u128 * 2));
+        assert_eq!(
+            product,
+            UnsignedInteger::from_u128(u128::from(u64::MAX) * 2)
+        );
     }
 
     #[test]

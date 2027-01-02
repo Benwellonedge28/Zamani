@@ -218,7 +218,7 @@ impl FunctionTypeDescriptor {
     /// target-specific interpretation and realization belong to downstream
     /// linkage and lowering contracts.
     #[must_use]
-    pub fn calling_convention(&self) -> Option<&QualifiedName> {
+    pub const fn calling_convention(&self) -> Option<&QualifiedName> {
         self.calling_convention.as_ref()
     }
 
@@ -227,13 +227,13 @@ impl FunctionTypeDescriptor {
     /// This is the length of the in-memory collection, not a language-level
     /// parameter limit. The return type follows Rust's collection API.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Returns the number of declared result types.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 
@@ -242,7 +242,7 @@ impl FunctionTypeDescriptor {
     /// This does not imply that the function is pure, has no effects, or
     /// requires no runtime resources.
     #[must_use]
-    pub fn has_no_parameters(&self) -> bool {
+    pub const fn has_no_parameters(&self) -> bool {
         self.parameters.is_empty()
     }
 
@@ -251,7 +251,7 @@ impl FunctionTypeDescriptor {
     /// The meaning of a function with no result types is defined by the
     /// language semantics. This method does not synthesize a unit type.
     #[must_use]
-    pub fn has_no_results(&self) -> bool {
+    pub const fn has_no_results(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -262,6 +262,10 @@ impl FunctionTypeDescriptor {
     ///
     /// It does not resolve named references, infer effects, validate a
     /// function body, or establish target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionTypeError`] when `validate_parameter_names` fails.
     pub fn validate(&self) -> Result<(), FunctionTypeError> {
         self.validate_parameter_names()?;
 

@@ -58,8 +58,8 @@ use std::fmt;
 use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
 use std::sync::{
-    Barrier, BarrierWaitResult, Condvar, LockResult, Mutex, MutexGuard, OnceLock, PoisonError,
-    RwLock, RwLockReadGuard, RwLockWriteGuard, WaitTimeoutResult,
+    Barrier, BarrierWaitResult, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, RwLock,
+    RwLockReadGuard, RwLockWriteGuard, WaitTimeoutResult,
 };
 use std::time::Duration;
 
@@ -169,6 +169,9 @@ pub struct SynchronizationIntent {
 }
 
 impl SynchronizationIntent {
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the arguments are invalid.
     pub fn new(
         scope: SynchronizationScope,
         kind: SynchronizationKind,
@@ -187,18 +190,22 @@ impl SynchronizationIntent {
         })
     }
 
-    pub fn scope(&self) -> &SynchronizationScope {
+    #[must_use]
+    pub const fn scope(&self) -> &SynchronizationScope {
         &self.scope
     }
 
-    pub fn kind(&self) -> &SynchronizationKind {
+    #[must_use]
+    pub const fn kind(&self) -> &SynchronizationKind {
         &self.kind
     }
 
+    #[must_use]
     pub const fn memory_order(&self) -> Option<MemoryOrder> {
         self.memory_order
     }
 
+    #[must_use]
     pub const fn is_required(&self) -> bool {
         self.required
     }
@@ -285,10 +292,16 @@ impl<T> SyncMutex<T> {
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn lock(&self) -> Result<MutexGuard<'_, T>, SynchronizationError> {
         self.inner.lock().map_err(map_poison)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the conversion fails.
     pub fn try_lock(&self) -> Result<Option<MutexGuard<'_, T>>, SynchronizationError> {
         match self.inner.try_lock() {
             Ok(guard) => Ok(Some(guard)),
@@ -305,6 +318,10 @@ impl<T> SyncMutex<T> {
     }
 
     /// Consumes the mutex and returns its value, reporting poison explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn into_inner(self) -> Result<T, SynchronizationError> {
         self.inner.into_inner().map_err(map_poison)
     }
@@ -327,14 +344,23 @@ impl<T> SyncRwLock<T> {
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when reading fails.
     pub fn read(&self) -> Result<RwLockReadGuard<'_, T>, SynchronizationError> {
         self.inner.read().map_err(map_poison)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when writing fails.
     pub fn write(&self) -> Result<RwLockWriteGuard<'_, T>, SynchronizationError> {
         self.inner.write().map_err(map_poison)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the conversion fails.
     pub fn try_read(&self) -> Result<Option<RwLockReadGuard<'_, T>>, SynchronizationError> {
         match self.inner.try_read() {
             Ok(guard) => Ok(Some(guard)),
@@ -343,6 +369,9 @@ impl<T> SyncRwLock<T> {
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the conversion fails.
     pub fn try_write(&self) -> Result<Option<RwLockWriteGuard<'_, T>>, SynchronizationError> {
         match self.inner.try_write() {
             Ok(guard) => Ok(Some(guard)),
@@ -355,6 +384,9 @@ impl<T> SyncRwLock<T> {
         self.inner.is_poisoned()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn into_inner(self) -> Result<T, SynchronizationError> {
         self.inner.into_inner().map_err(map_poison)
     }
@@ -374,6 +406,7 @@ pub struct SyncCondvar {
 }
 
 impl SyncCondvar {
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             inner: Condvar::new(),
@@ -388,6 +421,9 @@ impl SyncCondvar {
         self.inner.notify_all();
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn wait<'a, T>(
         &self,
         guard: MutexGuard<'a, T>,
@@ -397,6 +433,10 @@ impl SyncCondvar {
 
     /// Waits for at most `timeout`, returning the reacquired guard and whether
     /// the wait timed out. Spurious wakeups remain possible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when `wait_timeout` fails.
     pub fn wait_timeout<'a, T>(
         &self,
         guard: MutexGuard<'a, T>,
@@ -426,7 +466,10 @@ pub struct SyncBarrier {
 }
 
 impl SyncBarrier {
-    pub fn new(participants: NonZeroUsize) -> Result<Self, SynchronizationError> {
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the arguments are invalid.
+    pub const fn new(participants: NonZeroUsize) -> Result<Self, SynchronizationError> {
         Ok(Self {
             participants,
             inner: Barrier::new(participants.get()),
@@ -463,6 +506,7 @@ impl<T> Default for SyncOnceCell<T> {
 }
 
 impl<T> SyncOnceCell<T> {
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             inner: OnceLock::new(),
@@ -480,6 +524,9 @@ impl<T> SyncOnceCell<T> {
         self.inner.get_or_init(initializer)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`T`] when the new value is rejected.
     pub fn set(&self, value: T) -> Result<(), T> {
         self.inner.set(value)
     }
@@ -503,12 +550,16 @@ pub struct SyncAtomicBool {
 }
 
 impl SyncAtomicBool {
+    #[must_use]
     pub const fn new(value: bool) -> Self {
         Self {
             inner: AtomicBool::new(value),
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn load(&self, order: MemoryOrder) -> Result<bool, SynchronizationError> {
         if !order.is_valid_for_load() {
             return Err(SynchronizationError::InvalidMemoryOrder {
@@ -519,6 +570,9 @@ impl SyncAtomicBool {
         Ok(self.inner.load(order.to_rust()))
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn store(&self, value: bool, order: MemoryOrder) -> Result<(), SynchronizationError> {
         if !order.is_valid_for_store() {
             return Err(SynchronizationError::InvalidMemoryOrder {
@@ -534,6 +588,9 @@ impl SyncAtomicBool {
         self.inner.swap(value, order.to_rust())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when `validate_compare_exchange_orders` fails.
     pub fn compare_exchange(
         &self,
         current: bool,
@@ -563,12 +620,16 @@ pub struct SyncAtomicUsize {
 }
 
 impl SyncAtomicUsize {
+    #[must_use]
     pub const fn new(value: usize) -> Self {
         Self {
             inner: AtomicUsize::new(value),
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn load(&self, order: MemoryOrder) -> Result<usize, SynchronizationError> {
         if !order.is_valid_for_load() {
             return Err(SynchronizationError::InvalidMemoryOrder {
@@ -579,6 +640,9 @@ impl SyncAtomicUsize {
         Ok(self.inner.load(order.to_rust()))
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when the input violates this function's preconditions.
     pub fn store(&self, value: usize, order: MemoryOrder) -> Result<(), SynchronizationError> {
         if !order.is_valid_for_store() {
             return Err(SynchronizationError::InvalidMemoryOrder {
@@ -618,6 +682,9 @@ impl SyncAtomicUsize {
             .ok()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`SynchronizationError`] when `validate_compare_exchange_orders` fails.
     pub fn compare_exchange(
         &self,
         current: usize,
@@ -632,7 +699,7 @@ impl SyncAtomicUsize {
     }
 }
 
-fn validate_compare_exchange_orders(
+const fn validate_compare_exchange_orders(
     success: MemoryOrder,
     failure: MemoryOrder,
 ) -> Result<(), SynchronizationError> {
@@ -707,6 +774,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn condition_variable_waits_for_predicate() {
         let pair = Arc::new((SyncMutex::new(false), SyncCondvar::new()));
         let producer_pair = Arc::clone(&pair);
@@ -729,6 +800,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn condition_variable_timeout_is_explicit() {
         let lock = SyncMutex::new(false);
         let condition = SyncCondvar::new();

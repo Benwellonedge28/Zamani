@@ -236,9 +236,11 @@ mod tests {
         let _ = validate_effect_row;
         let _ = validate_effect_row_with_role;
         let _ = validate_effect_contract;
-        let _ = validate_effect_contract_with;
+        let _ = validate_effect_contract_with::<
+            crate::frontend::semantic::effects::checking::ExactEffectRelation,
+        >;
         let _ = validate_effect_contract_with_exact_matching;
-        let _ = validate_resource_requirements;
+        let _ = validate_resource_requirements::<dyn resources::ResourceSemanticsValidator>;
         let _ = ensure_valid;
     }
 
@@ -250,7 +252,7 @@ mod tests {
         type Id = u8;
         type Error = core::convert::Infallible;
 
-        fn get_node(
+        fn node(
             &self,
             _id: Self::Id,
         ) -> Result<Option<structural::StructuralNode<Self::Id>>, Self::Error> {

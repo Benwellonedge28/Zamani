@@ -103,7 +103,7 @@ fn block_id(value: u128) -> BlockId {
 /// Construct a canonical block that is valid under the block-local
 /// validation contract.
 fn valid_block(value: u128) -> ZuirBlock {
-    let mut block = ZuirBlock::new(block_id(value));
+    let block = ZuirBlock::new(block_id(value));
 
     block
         .validate()
@@ -119,6 +119,10 @@ fn valid_block(value: u128) -> ZuirBlock {
 fn assert_same_type<T>(_: &T, _: &T) {}
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn zcir_block_is_the_canonical_zuir_block_type() {
     let zcir_block = ZcirBlock::new(block_id(1));
     let zuir_block = ZuirBlock::new(block_id(2));
@@ -173,6 +177,10 @@ fn zuir_to_zcir_conversion_preserves_block_identity_and_structure() {
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn borrowed_adapters_preserve_the_original_entity() {
     let block = valid_block(12);
     let original_id = block.id();
@@ -228,6 +236,10 @@ fn repeated_identity_conversions_do_not_change_the_entity() {
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn zcir_and_zuir_canonical_serializers_emit_identical_bytes() {
     let value = json!({
         "artifact": "interoperability-test",
@@ -253,6 +265,10 @@ fn zcir_and_zuir_canonical_serializers_emit_identical_bytes() {
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn canonical_serializer_adapters_preserve_nested_data_and_array_order() {
     let value = json!({
         "z": [9, 4, 1],
@@ -282,7 +298,7 @@ fn canonical_serializer_adapters_preserve_nested_data_and_array_order() {
         "canonical object keys should be ordered"
     );
     assert!(
-        zcir_text.find("[9,4,1]").is_some(),
+        zcir_text.contains("[9,4,1]"),
         "canonical rendering must preserve array order"
     );
 }
@@ -387,6 +403,10 @@ fn canonical_output_budgets_are_not_silent_data_truncation() {
 }
 
 #[test]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn empty_and_scalar_json_values_interoperate_between_serializers() {
     let values = [
         Value::Null,

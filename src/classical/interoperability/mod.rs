@@ -161,7 +161,11 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn lpi_protocol_version_is_nonzero_and_explicit() {
-        assert!(LPI_PROTOCOL_VERSION.major > 0);
+        const { assert!(LPI_PROTOCOL_VERSION.major > 0) };
     }
 }

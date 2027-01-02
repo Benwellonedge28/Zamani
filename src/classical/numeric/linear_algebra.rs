@@ -274,15 +274,33 @@ fn require_same_shape(
 /// Computes a checked elementwise sum.
 ///
 /// Both operands must have identical shapes.
+///
+/// # Errors
+///
+/// Returns an error when the item cannot be added, for example because it is already present.
 pub fn add(left: &NumericMatrix, right: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
-    elementwise_binary("matrix addition", left, right, |a, b| a.checked_add(b))
+    elementwise_binary(
+        "matrix addition",
+        left,
+        right,
+        crate::quantum::ir::classical::float::ClassicalFloat::checked_add,
+    )
 }
 
 /// Computes a checked elementwise difference.
 ///
 /// Both operands must have identical shapes.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn subtract(left: &NumericMatrix, right: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
-    elementwise_binary("matrix subtraction", left, right, |a, b| a.checked_sub(b))
+    elementwise_binary(
+        "matrix subtraction",
+        left,
+        right,
+        crate::quantum::ir::classical::float::ClassicalFloat::checked_sub,
+    )
 }
 
 fn elementwise_binary<F>(
@@ -314,6 +332,10 @@ where
 }
 
 /// Multiplies every matrix element by a finite scalar using checked arithmetic.
+///
+/// # Errors
+///
+/// Returns an error when `reserve_values`, `element` or `from_row_major` fails.
 pub fn scale(matrix: &NumericMatrix, scalar: ClassicalFloat) -> LinearAlgebraResult<NumericMatrix> {
     let (rows, columns) = matrix.shape();
     let size = rows
@@ -335,6 +357,10 @@ pub fn scale(matrix: &NumericMatrix, scalar: ClassicalFloat) -> LinearAlgebraRes
 /// If `left` has shape `(m, k)`, `right` must have shape `(k, n)` and the
 /// result has shape `(m, n)`. The implementation checks dimension products
 /// and uses checked scalar arithmetic.
+///
+/// # Errors
+///
+/// Returns an error when `reserve_values`, `element` or `from_row_major` fails.
 pub fn multiply(left: &NumericMatrix, right: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
     let (left_rows, left_columns) = left.shape();
     let (right_rows, right_columns) = right.shape();
@@ -379,6 +405,10 @@ pub fn multiply(left: &NumericMatrix, right: &NumericMatrix) -> LinearAlgebraRes
 ///
 /// Transposition copies elements into a new row-major matrix. The input is
 /// unchanged.
+///
+/// # Errors
+///
+/// Returns an error when `reserve_values`, `element` or `from_row_major` fails.
 pub fn transpose(matrix: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
     let (rows, columns) = matrix.shape();
     let size = rows
@@ -396,6 +426,10 @@ pub fn transpose(matrix: &NumericMatrix) -> LinearAlgebraResult<NumericMatrix> {
 }
 
 /// Computes `matrix × vector`.
+///
+/// # Errors
+///
+/// Returns an error when `reserve_values` or `element` fails.
 pub fn multiply_vector(
     matrix: &NumericMatrix,
     vector: &[ClassicalFloat],
@@ -426,6 +460,10 @@ pub fn multiply_vector(
 }
 
 /// Computes the checked dot product of two vectors.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn dot(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -449,6 +487,10 @@ pub fn dot(
 /// Computes the Euclidean norm of a vector.
 ///
 /// This operation uses the canonical checked square-root implementation.
+///
+/// # Errors
+///
+/// Returns an error when `dot` or `sqrt` fails.
 pub fn norm2(vector: &[ClassicalFloat]) -> LinearAlgebraResult<ClassicalFloat> {
     let squared_norm = dot(vector, vector)?;
     Ok(squared_norm.sqrt()?)
@@ -465,6 +507,10 @@ pub fn norm2(vector: &[ClassicalFloat]) -> LinearAlgebraResult<ClassicalFloat> {
 /// quadratic storage. Large problems should be routed by a higher-level
 /// planner to suitable sparse, iterative, distributed, or accelerator-backed
 /// algorithms when those implementations are available.
+///
+/// # Errors
+///
+/// Returns an error when `reserve_values`, `element` or `checked_div` fails.
 pub fn solve_linear_system(
     matrix: &NumericMatrix,
     right_hand_side: &[ClassicalFloat],
@@ -579,6 +625,10 @@ pub fn solve_linear_system(
 /// The determinant is zero when an exactly zero pivot is encountered. Row
 /// swaps reverse the determinant sign. All products and updates use checked
 /// finite floating-point arithmetic.
+///
+/// # Errors
+///
+/// Returns an error when `reserve_values`, `element` or `checked_div` fails.
 pub fn determinant(matrix: &NumericMatrix) -> LinearAlgebraResult<ClassicalFloat> {
     let (rows, columns) = matrix.shape();
 
@@ -657,6 +707,10 @@ pub fn determinant(matrix: &NumericMatrix) -> LinearAlgebraResult<ClassicalFloat
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{
         add, determinant, dot, multiply, multiply_vector, norm2, scale, solve_linear_system,

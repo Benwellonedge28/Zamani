@@ -378,7 +378,7 @@ pub enum ClassicalError {
         context: String,
 
         /// Original failure.
-        source: Box<ClassicalError>,
+        source: Box<Self>,
     },
 }
 
@@ -498,6 +498,10 @@ impl ClassicalError {
 
     /// Returns the severity associated with this failure.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn severity(&self) -> ClassicalErrorSeverity {
         match self.kind() {
             ClassicalErrorKind::InvalidInput => ClassicalErrorSeverity::Input,

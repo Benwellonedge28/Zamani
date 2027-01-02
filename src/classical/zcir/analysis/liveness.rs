@@ -28,8 +28,10 @@
 //!
 //! For each block B:
 //!
+//! ```text
 //!     OUT[B] = union(IN[S]) for every successor S of B
 //!     IN[B]  = USE[B] union (OUT[B] - DEF[B])
+//! ```
 //!
 //! `USE[B]` must contain values used before their first definition in B.
 //! `DEF[B]` must contain values defined in B. An upstream operation scan
@@ -155,6 +157,10 @@ impl LivenessProblem {
     ///
     /// Duplicate registration is an error so an accidental CFG construction
     /// bug cannot silently replace previously collected facts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: the supplied block collection contains duplicate identities.
     pub fn add_block(&mut self, block: BlockId) -> LivenessResult<()> {
         if self.blocks.contains_key(&block) {
             return Err(LivenessError::DuplicateBlock { block });
@@ -170,6 +176,10 @@ impl LivenessProblem {
     /// If a value is defined earlier in the same block, it should not be
     /// recorded as a block-level upward-exposed use solely because it is
     /// used later in that block.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `get_mut` fails.
     pub fn add_use(&mut self, block: BlockId, value: ValueId) -> LivenessResult<()> {
         let facts = self
             .blocks
@@ -183,6 +193,10 @@ impl LivenessProblem {
     /// Record a value defined in this block.
     ///
     /// A definition does not automatically imply that the value is live.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `get_mut` fails.
     pub fn add_definition(&mut self, block: BlockId, value: ValueId) -> LivenessResult<()> {
         let facts = self
             .blocks
@@ -200,6 +214,10 @@ impl LivenessProblem {
     /// different orders.
     ///
     /// Duplicate edges are idempotent for block-level liveness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `get_mut` fails.
     pub fn add_successor(&mut self, source: BlockId, destination: BlockId) -> LivenessResult<()> {
         let facts = self
             .blocks
@@ -230,6 +248,14 @@ impl LivenessProblem {
     /// a block's live-in set changes.
     ///
     /// An empty graph is valid and produces an empty analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when the computation fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn compute(&self) -> LivenessResult<LivenessAnalysis> {
         let mut predecessors: BTreeMap<BlockId, BTreeSet<BlockId>> = self
             .blocks
@@ -454,13 +480,11 @@ mod tests {
         problem.add_block(entry).unwrap();
         problem.add_successor(entry, missing).unwrap();
 
-        assert_eq!(
+        assert!(matches!(
             problem.compute(),
-            Err(LivenessError::UnknownSuccessor {
-                source: entry,
-                destination: missing,
-            })
-        );
+            Err(LivenessError::UnknownSuccessor { source, destination })
+                if source == entry && destination == missing
+        ));
     }
 
     #[test]
@@ -649,6 +673,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::many_single_char_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn insertion_order_does_not_change_the_solution() {
         let a = block(1);
         let b = block(2);

@@ -57,7 +57,7 @@
 //! imposed here. Canonical collections and symbolic types are preserved.
 //!
 //! A named reference remains symbolic until the canonical type registry
-//! resolves it. An inline reference retains its complete canonical TypeKind.
+//! resolves it. An inline reference retains its complete canonical `TypeKind`.
 //! This module never substitutes a missing definition with a fallback type.
 //!
 //! Validation delegates recursive structure checks to the canonical
@@ -75,7 +75,7 @@
 //! names, prove that named definitions exist, prove reference-type safety,
 //! establish lifetimes, or guarantee that a target supports a reference.
 //!
-//! A temporary internal TypeDef name is used to invoke the canonical
+//! A temporary internal `TypeDef` name is used to invoke the canonical
 //! validator. It is never registered, returned, serialized, or used as the
 //! semantic identity of the referenced type.
 //!
@@ -96,7 +96,7 @@
 //!
 //! Freeze only after this file compiles against the actual canonical API,
 //! module registration is complete, tests pass, and downstream consumers
-//! agree on the distinction between TypeRef and TypeKind::Reference.
+//! agree on the distinction between `TypeRef` and `TypeKind::Reference`.
 
 use core::fmt;
 
@@ -134,19 +134,19 @@ impl TypeReferenceDescriptor {
 
     /// Returns the canonical reference without resolving or changing it.
     #[must_use]
-    pub fn as_type_ref(&self) -> &TypeRef {
+    pub const fn as_type_ref(&self) -> &TypeRef {
         &self.reference
     }
 
     /// Returns whether this is a named reference.
     #[must_use]
-    pub fn is_named(&self) -> bool {
+    pub const fn is_named(&self) -> bool {
         matches!(self.reference, TypeRef::Named(_))
     }
 
     /// Returns whether this is an inline structural type reference.
     #[must_use]
-    pub fn is_inline(&self) -> bool {
+    pub const fn is_inline(&self) -> bool {
         matches!(self.reference, TypeRef::Inline(_))
     }
 
@@ -155,7 +155,7 @@ impl TypeReferenceDescriptor {
     /// This does not prove that the name exists in the canonical type
     /// registry.
     #[must_use]
-    pub fn named_target(&self) -> Option<&QualifiedName> {
+    pub const fn named_target(&self) -> Option<&QualifiedName> {
         match &self.reference {
             TypeRef::Named(name) => Some(name),
             TypeRef::Inline(_) => None,
@@ -172,6 +172,10 @@ impl TypeReferenceDescriptor {
     }
 
     /// Revalidates the reference at a trust boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReferenceTypeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ReferenceTypeError> {
         validate_type_reference(&self.reference)
     }
@@ -242,11 +246,15 @@ impl ReferenceTypeDescriptor {
     ///
     /// The name is not resolved and is not a type identity.
     #[must_use]
-    pub fn target(&self) -> &QualifiedName {
+    pub const fn target(&self) -> &QualifiedName {
         &self.target
     }
 
     /// Revalidates this descriptor using canonical ZUIR validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReferenceTypeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ReferenceTypeError> {
         validate_semantic_reference_type(&self.to_type_kind())
     }
@@ -287,7 +295,11 @@ impl TryFrom<&TypeKind> for ReferenceTypeDescriptor {
 impl ReferenceTypeDescriptor {
     /// Adapts a canonical semantic reference type.
     ///
-    /// Returns `NotSemanticReference` for other TypeKind variants.
+    /// Returns `NotSemanticReference` for other `TypeKind` variants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReferenceTypeError`] when the conversion fails.
     pub fn try_from_kind(kind: &TypeKind) -> Result<Self, ReferenceTypeError> {
         match kind {
             TypeKind::Reference { target } => Self::new(target.clone()),
@@ -308,6 +320,10 @@ impl From<ReferenceTypeDescriptor> for TypeKind {
 /// inline type using the same rules it applies to all other nested types.
 /// The wrapper is internal only and does not become part of the returned
 /// descriptor or its identity.
+///
+/// # Errors
+///
+/// Returns a [`ReferenceTypeError`] when validation finds a violated invariant.
 pub fn validate_type_reference(reference: &TypeRef) -> Result<(), ReferenceTypeError> {
     let wrapped = TypeKind::Newtype {
         underlying: reference.clone(),
@@ -318,7 +334,11 @@ pub fn validate_type_reference(reference: &TypeRef) -> Result<(), ReferenceTypeE
 
 /// Validates a canonical semantic `TypeKind::Reference`.
 ///
-/// Other TypeKind variants are rejected rather than silently accepted.
+/// Other `TypeKind` variants are rejected rather than silently accepted.
+///
+/// # Errors
+///
+/// Returns a [`ReferenceTypeError`] when validation finds a violated invariant.
 pub fn validate_semantic_reference_type(kind: &TypeKind) -> Result<(), ReferenceTypeError> {
     if !matches!(kind, TypeKind::Reference { .. }) {
         return Err(ReferenceTypeError::NotSemanticReference);
@@ -339,7 +359,7 @@ fn validate_canonical_type(kind: &TypeKind) -> Result<(), ReferenceTypeError> {
 /// Errors returned by reference-type adapters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReferenceTypeError {
-    /// The supplied TypeKind is not the canonical semantic Reference variant.
+    /// The supplied `TypeKind` is not the canonical semantic Reference variant.
     NotSemanticReference,
 
     /// The internal validation name could not be constructed.

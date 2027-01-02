@@ -176,7 +176,7 @@ pub fn from_bit_pattern(
 /// No conversion or normalization is performed. The contained format and
 /// bit pattern are preserved.
 #[must_use]
-pub fn into_constant_value(value: FloatBits) -> ConstantValue {
+pub const fn into_constant_value(value: FloatBits) -> ConstantValue {
     ConstantValue::Float(value)
 }
 
@@ -190,7 +190,7 @@ pub fn into_constant_value(value: FloatBits) -> ConstantValue {
 ///
 /// This is a representation query, not a semantic type-compatibility check.
 #[must_use]
-pub fn as_float(value: &ConstantValue) -> Option<&FloatBits> {
+pub const fn as_float(value: &ConstantValue) -> Option<&FloatBits> {
     match value {
         ConstantValue::Float(float) => Some(float),
         _ => None,
@@ -214,7 +214,7 @@ pub fn into_float(value: ConstantValue) -> Option<FloatBits> {
 ///
 /// The returned name has not necessarily been resolved by a format registry.
 #[must_use]
-pub fn format_name(value: &FloatBits) -> &str {
+pub const fn format_name(value: &FloatBits) -> &str {
     value.format.as_str()
 }
 
@@ -223,7 +223,7 @@ pub fn format_name(value: &FloatBits) -> &str {
 /// This returns the representation exactly as stored. It does not interpret
 /// the encoding as an integer or convert it to a host floating-point value.
 #[must_use]
-pub fn bit_pattern_hex(value: &FloatBits) -> &str {
+pub const fn bit_pattern_hex(value: &FloatBits) -> &str {
     value.bits_hex.as_str()
 }
 
@@ -236,6 +236,10 @@ pub fn bit_pattern_hex(value: &FloatBits) -> &str {
 /// This validates the local encoding. It does not establish that the format
 /// exists in the format registry, that the bit width matches the format, or
 /// that the value is compatible with a declared semantic type.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_float(value: &FloatBits) -> Result<(), ConstantValidationError> {
     value.validate()
 }
@@ -245,6 +249,10 @@ pub fn validate_float(value: &FloatBits) -> Result<(), ConstantValidationError> 
 /// The validation behavior is delegated to ZUIR. For aggregates or other
 /// value kinds, the canonical validator checks the complete represented
 /// value according to its own rules.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_constant_value(value: &ConstantValue) -> Result<(), ConstantValidationError> {
     value.validate()
 }
@@ -254,6 +262,10 @@ pub fn validate_constant_value(value: &ConstantValue) -> Result<(), ConstantVali
 /// Budget exhaustion is returned using the canonical error variants. This
 /// function does not replace the supplied budget with a hidden default and
 /// does not treat budget exhaustion as an invalid floating-point encoding.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_constant_value_with(
     value: &ConstantValue,
     budget: &ConstantValidationBudget,

@@ -173,7 +173,7 @@ pub fn symbolic_value_with_budget(
 ///
 /// Returns `None` for every non-symbolic constant variant.
 #[must_use]
-pub fn as_symbolic(value: &ConstantValue) -> Option<&str> {
+pub const fn as_symbolic(value: &ConstantValue) -> Option<&str> {
     match value {
         ConstantValue::Symbolic { expression } => Some(expression.as_str()),
         _ => None,
@@ -198,7 +198,7 @@ pub fn into_symbolic(value: ConstantValue) -> Option<String> {
 /// This is a representation check only. It does not validate the payload
 /// or establish that the expression is meaningful.
 #[must_use]
-pub fn is_symbolic(value: &ConstantValue) -> bool {
+pub const fn is_symbolic(value: &ConstantValue) -> bool {
     matches!(value, ConstantValue::Symbolic { .. })
 }
 
@@ -214,6 +214,10 @@ pub fn is_symbolic(value: &ConstantValue) -> bool {
 ///
 /// For a constructor that guarantees a symbolic root, use
 /// [`symbolic_value`] instead.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_symbolic_representation(
     value: &ConstantValue,
 ) -> Result<(), ConstantValidationError> {
@@ -228,6 +232,10 @@ pub fn validate_symbolic_representation(
 /// The function does not require the root value to be symbolic; nested
 /// symbolic values inside aggregates are validated by the canonical
 /// validator as well.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_symbolic_representation_with_budget(
     value: &ConstantValue,
     budget: &ConstantValidationBudget,

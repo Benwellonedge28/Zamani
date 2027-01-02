@@ -284,13 +284,13 @@ impl TryExceptionPlan {
 
     /// Returns the number of catch clauses.
     #[must_use]
-    pub fn handler_count(&self) -> usize {
+    pub const fn handler_count(&self) -> usize {
         self.handlers.len()
     }
 
     /// Returns whether this construct has any catch clauses.
     #[must_use]
-    pub fn has_handlers(&self) -> bool {
+    pub const fn has_handlers(&self) -> bool {
         !self.handlers.is_empty()
     }
 

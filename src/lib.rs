@@ -104,12 +104,14 @@ pub mod compiler;
 /// Universal intermediate representation.
 pub mod zuir;
 
+/// Legacy typed IR data model consumed by the code-generation backends.
+pub mod ir_gen;
+
 // ============================================================================
 // COMPUTATIONAL DOMAINS
 // ============================================================================
 
 /// Classical computation.
-#[cfg(feature = "full")]
 pub mod classical;
 
 /// Quantum computation and quantum hardware integration.

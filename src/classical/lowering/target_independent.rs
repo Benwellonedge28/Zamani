@@ -108,19 +108,19 @@ pub struct TargetIndependentPlan {
 impl TargetIndependentPlan {
     /// Returns the upstream semantic entity associated with this plan.
     #[must_use]
-    pub fn source(&self) -> &EntityKey {
+    pub const fn source(&self) -> &EntityKey {
         &self.source
     }
 
     /// Returns the plan without discarding its semantic details.
     #[must_use]
-    pub fn kind(&self) -> &TargetIndependentPlanKind {
+    pub const fn kind(&self) -> &TargetIndependentPlanKind {
         &self.kind
     }
 
     /// Returns the scalar plan, or `None` for an aggregate plan.
     #[must_use]
-    pub fn as_scalar(&self) -> Option<&ScalarLoweringPlan> {
+    pub const fn as_scalar(&self) -> Option<&ScalarLoweringPlan> {
         match &self.kind {
             TargetIndependentPlanKind::Scalar(plan) => Some(plan),
             TargetIndependentPlanKind::Aggregate(_) => None,
@@ -129,7 +129,7 @@ impl TargetIndependentPlan {
 
     /// Returns the aggregate plan, or `None` for a scalar plan.
     #[must_use]
-    pub fn as_aggregate(&self) -> Option<&AggregateLoweringPlan> {
+    pub const fn as_aggregate(&self) -> Option<&AggregateLoweringPlan> {
         match &self.kind {
             TargetIndependentPlanKind::Aggregate(plan) => Some(plan),
             TargetIndependentPlanKind::Scalar(_) => None,
@@ -228,7 +228,7 @@ impl TargetIndependentLowerer {
     /// Passing the context preserves the caller's configured work budget,
     /// requirements, provenance, mappings, and previously recorded notes.
     #[must_use]
-    pub fn new(context: LoweringContext) -> Self {
+    pub const fn new(context: LoweringContext) -> Self {
         Self {
             context,
             plans: Vec::new(),
@@ -243,7 +243,7 @@ impl TargetIndependentLowerer {
 
     /// Returns the shared lowering context.
     #[must_use]
-    pub fn context(&self) -> &LoweringContext {
+    pub const fn context(&self) -> &LoweringContext {
         &self.context
     }
 
@@ -268,6 +268,14 @@ impl TargetIndependentLowerer {
     ///
     /// It does not choose a machine width or silently resolve symbolic,
     /// arbitrary, or unspecified widths.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_source`, `from_descriptor`, `validate` or `try_reserve` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn plan_scalar(
         &mut self,
         source: EntityKey,
@@ -322,6 +330,14 @@ impl TargetIndependentLowerer {
     ///
     /// This method preserves symbolic named-type references and layout
     /// obligations; it does not resolve names or calculate physical layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_source`, `build`, `validate` or `try_reserve` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn plan_aggregate(
         &mut self,
         source: EntityKey,
@@ -373,6 +389,10 @@ impl TargetIndependentLowerer {
             .expect("a plan was appended immediately before this lookup"))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_source(&self, source: &EntityKey) -> TargetIndependentResult<()> {
         if source.kind() != &EntityKind::Type {
             return Err(TargetIndependentLoweringError::InvalidSourceEntityKind {
@@ -437,14 +457,12 @@ mod tests {
             .plan_aggregate(type_key("EmptyTuple"), &descriptor)
             .expect("valid aggregate should be planned");
 
-        assert!(result.as_aggregate().is_some());
-        assert_eq!(
-            lowerer.context().consumed_work(),
-            result
-                .as_aggregate()
-                .expect("aggregate plan was just created")
-                .charged_work()
-        );
+        let charged = result
+            .as_aggregate()
+            .expect("aggregate plan was just created")
+            .charged_work();
+
+        assert_eq!(lowerer.context().consumed_work(), charged);
     }
 
     #[test]

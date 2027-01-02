@@ -81,7 +81,9 @@ mod tests {
         let value = UnsignedInteger::from_be_bytes(&bytes);
 
         assert_eq!(value.as_be_bytes(), bytes);
-        assert_eq!(value.bit_width(), 256);
+        // 32 bytes, but the leading byte 0x01 uses only its lowest bit:
+        // 31 * 8 + 1 significant bits.
+        assert_eq!(value.bit_width(), 249);
         assert!(value.validate().is_ok());
     }
 
@@ -90,7 +92,7 @@ mod tests {
         let value = UnsignedInteger::zero();
 
         assert!(value.is_zero());
-        assert_eq!(value.as_be_bytes(), &[]);
+        assert!(value.as_be_bytes().is_empty());
         assert_eq!(value.bit_width(), 0);
         assert!(value.validate().is_ok());
     }

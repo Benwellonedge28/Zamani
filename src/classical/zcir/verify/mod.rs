@@ -156,7 +156,7 @@ mod tests {
 
         let _: fn(&[ResourceIntentEntry<'_>]) -> _ = verify_resources;
 
-        let _: fn(&_) -> _ = verify_dialects;
+        let _: fn(&[_], &_, &[_]) -> _ = verify_dialects;
     }
 
     #[test]

@@ -246,7 +246,7 @@ mod tests {
             max_operations: Some(0),
         });
 
-        assert_eq!(result, Err(ConstraintError::InvalidConfiguration));
+        assert!(matches!(result, Err(ConstraintError::InvalidConfiguration)));
     }
 
     #[test]

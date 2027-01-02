@@ -22,7 +22,7 @@
 //!   - grammar/declarations/constants.g4
 //!   - src/frontend/ast/node/expressions/expression.rs
 //!   - src/frontend/ast/node/expressions/literal.rs
-//!   - src/frontend/ast/node/node_id.rs
+//!   - `src/frontend/ast/node/node_id.rs`
 //!   - the canonical semantic analysis and value/operator contracts
 //!
 //! OWNERSHIP
@@ -47,7 +47,7 @@
 //!   is built-in, or that two expressions are equivalent based on spelling.
 //!
 //! AST AND IR OWNERSHIP
-//!   Replacements identify existing canonical AST nodes by NodeId. This
+//!   Replacements identify existing canonical AST nodes by `NodeId`. This
 //!   module does not mutate the AST, create AST nodes, or create a second IR.
 //!   Applying a rewrite to a mutable/transformed program belongs to the
 //!   canonical AST transformation or IR infrastructure.
@@ -72,7 +72,7 @@ use std::error::Error as StdError;
 use std::fmt;
 
 use crate::frontend::ast::node::expressions::expression::{
-    Expression, ExpressionError, ExpressionKind, ExpressionValidationPolicy,
+    Expression, ExpressionError, ExpressionValidationPolicy,
 };
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -184,13 +184,12 @@ impl SimplificationReport {
     pub fn simplified_root(&self) -> NodeId {
         self.records
             .get(&self.root)
-            .map(|record| record.simplified)
-            .unwrap_or(self.root)
+            .map_or(self.root, |record| record.simplified)
     }
 
-    /// Returns all processed records in deterministic NodeId order.
+    /// Returns all processed records in deterministic `NodeId` order.
     #[must_use]
-    pub fn records(&self) -> &BTreeMap<NodeId, SimplificationRecord> {
+    pub const fn records(&self) -> &BTreeMap<NodeId, SimplificationRecord> {
         &self.records
     }
 
@@ -358,6 +357,10 @@ pub trait SimplificationSemantics {
     ///
     /// This method must not mutate the AST. The caller verifies that any
     /// returned replacement ID resolves in the same canonical AST graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn simplify(
         &self,
         expression: &Expression,
@@ -493,7 +496,11 @@ enum WorkItem {
     Exit { id: NodeId },
 }
 
-fn budget_error<E>(error: SimplificationBudgetError) -> SimplificationError<E> {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+const fn budget_error<E>(error: SimplificationBudgetError) -> SimplificationError<E> {
     match error {
         SimplificationBudgetError::WorkBudgetExceeded { consumed, budget } => {
             SimplificationError::WorkBudgetExceeded { consumed, budget }
@@ -537,6 +544,10 @@ fn budget_error<E>(error: SimplificationBudgetError) -> SimplificationError<E> {
 /// # Scalability
 ///
 /// No fixed language-level graph-size or nesting-depth limit is imposed.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn simplify_expression_graph<'a, Resolve, Semantics>(
     root: NodeId,
     mut resolve: Resolve,
@@ -666,8 +677,7 @@ where
                         // run a subsequent pass under an explicit policy.
                         records
                             .get(&replacement)
-                            .map(|record| record.simplified)
-                            .unwrap_or(replacement)
+                            .map_or(replacement, |record| record.simplified)
                     }
                 };
 

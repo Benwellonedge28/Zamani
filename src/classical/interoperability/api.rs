@@ -74,7 +74,7 @@
 //! It is not marked repository-verified until the module tree is registered
 //! and the supported workspace build, test, formatting, and lint checks pass.
 
-use crate::classical::error::{ClassicalError, ClassicalResult};
+use crate::classical::error::ClassicalResult;
 use crate::classical::interoperability::abi::AbiContract;
 use crate::classical::interoperability::compatibility::{
     CompatibilityChecker, CompatibilityPolicy, CompatibilityReport,
@@ -110,6 +110,10 @@ impl InteroperabilityApi {
     /// This validates the declaration only. It does not prove that a target
     /// supports the calling convention, that a library is installed, or that
     /// a symbol can be resolved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when validation finds a violated invariant.
     pub fn validate_abi_contract(&self, contract: &AbiContract) -> ClassicalResult<()> {
         contract.validate_classical()
     }
@@ -119,13 +123,17 @@ impl InteroperabilityApi {
     /// Structural validation does not establish schema compatibility,
     /// payload validity, codec availability, transport authorization, or
     /// target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when validation finds a violated invariant.
     pub fn validate_data_exchange_contract(
         &self,
         contract: &DataExchangeContract,
     ) -> ClassicalResult<()> {
         contract
             .validate()
-            .map_err(|error| error.into_classical_error())
+            .map_err(super::data_exchange::DataExchangeError::into_classical_error)
     }
 
     /// Resolves a declared foreign function by its ABI-level function name.
@@ -136,6 +144,10 @@ impl InteroperabilityApi {
     ///
     /// This operation does not resolve a native linker symbol or execute a
     /// foreign function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the reference cannot be resolved.
     pub fn resolve_foreign_function<'a>(
         &self,
         contract: &'a AbiContract,
@@ -150,6 +162,10 @@ impl InteroperabilityApi {
     /// This is an arity check only. Semantic analysis must still establish
     /// operand types, effects, ownership, lifetimes, capability requirements,
     /// and any target-specific ABI feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when validation finds a violated invariant.
     pub fn validate_foreign_call_arity(
         &self,
         declaration: &ForeignFunctionDeclaration<'_>,
@@ -185,13 +201,17 @@ impl InteroperabilityApi {
     /// The compatibility subsystem owns the evaluation policy and report.
     /// A report may be `Compatible`, `RequiresMigration`, `Incompatible`, or
     /// `Indeterminate`; this method does not execute migrations or exchanges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     pub fn assess_data_exchange(
         &self,
         contract: &DataExchangeContract,
         policy: CompatibilityPolicy,
     ) -> ClassicalResult<CompatibilityReport> {
         CompatibilityChecker::assess_contract(contract, policy)
-            .map_err(|error| error.into_classical_error())
+            .map_err(super::compatibility::CompatibilityError::into_classical_error)
     }
 
     /// Requires compatibility without migration or unresolved evidence.
@@ -206,6 +226,10 @@ impl InteroperabilityApi {
     ///
     /// This strict method never performs a migration, changes a data format,
     /// weakens a contract, or converts uncertainty into acceptance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `assess_data_exchange` or `ensure_compatible` fails.
     pub fn require_compatible_without_migration(
         &self,
         contract: &DataExchangeContract,

@@ -84,23 +84,27 @@ pub enum LayoutExpression {
     Symbol(String),
 
     /// Addition of two layout expressions.
-    Add(Box<LayoutExpression>, Box<LayoutExpression>),
+    Add(Box<Self>, Box<Self>),
 
     /// Multiplication of two layout expressions.
-    Multiply(Box<LayoutExpression>, Box<LayoutExpression>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// Round `value` up to a multiple of `alignment`.
     AlignUp {
-        value: Box<LayoutExpression>,
-        alignment: Box<LayoutExpression>,
+        value: Box<Self>,
+        alignment: Box<Self>,
     },
 
     /// Maximum of one or more expressions.
-    Maximum(Vec<LayoutExpression>),
+    Maximum(Vec<Self>),
 }
 
 impl LayoutExpression {
     /// Constructs a non-negative decimal constant without narrowing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the input violates this function's preconditions.
     pub fn constant_decimal(decimal: impl AsRef<str>) -> Result<Self, LayoutError> {
         let input = decimal.as_ref();
 
@@ -119,6 +123,10 @@ impl LayoutExpression {
     }
 
     /// Constructs a symbolic name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the input violates this function's preconditions.
     pub fn symbol(name: impl Into<String>) -> Result<Self, LayoutError> {
         let name = name.into();
 
@@ -171,7 +179,7 @@ impl LayoutValue {
 
     /// Returns a symbolic layout quantity.
     #[must_use]
-    pub fn symbolic(expression: LayoutExpression) -> Self {
+    pub const fn symbolic(expression: LayoutExpression) -> Self {
         Self::Symbolic(expression)
     }
 
@@ -196,13 +204,17 @@ impl LayoutValue {
     /// symbolically. An unsized operand yields `Unsized`; an unknown operand
     /// yields `Unknown`.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn add(&self, other: &Self) -> Self {
         match (self, other) {
             (Self::Known(left), Self::Known(right)) => match left.checked_add(*right) {
                 Some(value) => Self::Known(value),
-                None => Self::symbolic(Self::Add(
-                    Box::new(Self::Constant(left.to_string())),
-                    Box::new(Self::Constant(right.to_string())),
+                None => Self::symbolic(LayoutExpression::Add(
+                    Box::new(LayoutExpression::Constant(left.to_string())),
+                    Box::new(LayoutExpression::Constant(right.to_string())),
                 )),
             },
             (Self::Unsized, _) | (_, Self::Unsized) => Self::Unsized,
@@ -221,6 +233,10 @@ impl LayoutValue {
 
     /// Multiplies two quantities without wrapping.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn multiply(&self, other: &Self) -> Self {
         match (self, other) {
             (Self::Known(left), Self::Known(right)) => match left.checked_mul(*right) {
@@ -248,8 +264,16 @@ impl LayoutValue {
     ///
     /// Alignment must be positive when concrete. This implementation does
     /// not assume that every target's alignment is a power of two.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn align_up(&self, alignment: &Self) -> Result<Self, LayoutError> {
-        if let Self::Known(0) = alignment {
+        if matches!(alignment, Self::Known(0)) {
             return Err(LayoutError::ZeroAlignment);
         }
 
@@ -272,7 +296,7 @@ impl LayoutValue {
                 }
             }
             (Self::Unsized, _) => Ok(Self::Unsized),
-            (Self::Unknown, _) | (_, Self::Unknown) | (_, Self::Unsized) => Ok(Self::Unknown),
+            (Self::Unknown, _) | (_, Self::Unknown | Self::Unsized) => Ok(Self::Unknown),
             _ => {
                 let value = LayoutExpression::from_value(self);
                 let alignment = LayoutExpression::from_value(alignment);
@@ -375,7 +399,7 @@ impl FieldLayout {
     ///
     /// The offset may remain symbolic until target layout resolution.
     #[must_use]
-    pub fn offset(&self) -> &LayoutValue {
+    pub const fn offset(&self) -> &LayoutValue {
         &self.offset
     }
 
@@ -402,6 +426,10 @@ pub struct TypeLayout {
 
 impl TypeLayout {
     /// Constructs a scalar layout from a size and alignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_alignment` or `align_up` fails.
     pub fn scalar(size: LayoutValue, alignment: LayoutValue) -> Result<Self, LayoutError> {
         Self::validate_alignment(&alignment)?;
 
@@ -418,6 +446,10 @@ impl TypeLayout {
 
     /// Constructs opaque representation metadata supplied by a target or
     /// extension contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_alignment` fails.
     pub fn opaque(
         size: LayoutValue,
         alignment: LayoutValue,
@@ -435,6 +467,10 @@ impl TypeLayout {
     }
 
     /// Constructs a dynamically sized layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_alignment` fails.
     pub fn r#unsized(alignment: LayoutValue) -> Result<Self, LayoutError> {
         Self::validate_alignment(&alignment)?;
 
@@ -449,25 +485,25 @@ impl TypeLayout {
 
     /// Returns the representation category.
     #[must_use]
-    pub fn kind(&self) -> &LayoutKind {
+    pub const fn kind(&self) -> &LayoutKind {
         &self.kind
     }
 
     /// Returns the complete size, or its symbolic/unresolved state.
     #[must_use]
-    pub fn size(&self) -> &LayoutValue {
+    pub const fn size(&self) -> &LayoutValue {
         &self.size
     }
 
     /// Returns the required alignment, or its symbolic/unresolved state.
     #[must_use]
-    pub fn alignment(&self) -> &LayoutValue {
+    pub const fn alignment(&self) -> &LayoutValue {
         &self.alignment
     }
 
     /// Returns the stride used when this representation is repeated.
     #[must_use]
-    pub fn stride(&self) -> &LayoutValue {
+    pub const fn stride(&self) -> &LayoutValue {
         &self.stride
     }
 
@@ -490,7 +526,7 @@ impl TypeLayout {
                 .all(|field| field.offset.is_known() && field.layout.is_fully_concrete())
     }
 
-    fn validate_alignment(alignment: &LayoutValue) -> Result<(), LayoutError> {
+    const fn validate_alignment(alignment: &LayoutValue) -> Result<(), LayoutError> {
         match alignment {
             LayoutValue::Known(0) => Err(LayoutError::ZeroAlignment),
             LayoutValue::Unsized => Err(LayoutError::UnsizedAlignment),
@@ -520,6 +556,10 @@ impl LayoutEngine {
     /// If any field's size is unsized, this method returns an error rather
     /// than guessing flexible-array or dynamically sized aggregate rules.
     /// Such rules must be explicitly supplied by the owning target policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_alignment`, `maximum` or `align_up` fails.
     pub fn record<I>(
         &self,
         fields: I,
@@ -585,6 +625,10 @@ impl LayoutEngine {
     /// Array size is `element_stride * length`; element stride is the
     /// element size rounded up to its alignment. Symbolic dimensions remain
     /// symbolic. No conversion to a fixed host-sized length is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_alignment` or `align_up` fails.
     pub fn array(
         &self,
         element: TypeLayout,

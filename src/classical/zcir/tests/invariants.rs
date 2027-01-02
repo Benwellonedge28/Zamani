@@ -95,13 +95,11 @@ fn control_flow_region(
 
 #[test]
 fn zcir_reuses_canonical_zuir_identity_types() {
-    let _: Option<zuir::ids::BlockId> = None;
     let zcir_block: Option<ir::ids::BlockId> = None;
+    let _: Option<zuir::ids::BlockId> = zcir_block;
 
-    let _: Option<zuir::ids::RegionId> = zcir_block;
     let zcir_region: Option<ir::ids::RegionId> = None;
-
-    let _: Option<zuir::ids::FunctionId> = zcir_region;
+    let _: Option<zuir::ids::RegionId> = zcir_region;
 
     let zcir_function: Option<ir::ids::FunctionId> = None;
     let _: Option<zuir::ids::FunctionId> = zcir_function;

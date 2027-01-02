@@ -290,7 +290,8 @@ fn feature_input_order_does_not_change_the_report() {
 
     assert_eq!(first_report, second_report);
     assert_eq!(first_report.status(), CompatibilityStatus::Incompatible);
-    assert_eq!(first_report.issues().len(), 1_500 - 1_499 + 1);
+    // Exactly one required feature (number 1499) is unsupported.
+    assert_eq!(first_report.issues().len(), 1);
 }
 
 #[test]
@@ -328,13 +329,16 @@ fn very_long_valid_feature_identifiers_are_not_truncated() {
 
 #[test]
 fn version_comparison_handles_numeric_boundaries_without_overflow() {
-    let minimum = version(0, 0, 0);
+    let minimum = version(u64::MAX, 0, 0);
     let maximum = version(u64::MAX, u64::MAX, u64::MAX);
     let same_major_newer_minor = version(u64::MAX, u64::MAX, 0);
     let different_major = version(u64::MAX - 1, u64::MAX, u64::MAX);
 
+    // The oldest minor of the largest major is supported by its newest.
     assert!(minimum.is_supported_by(maximum));
     assert!(same_major_newer_minor.is_supported_by(maximum));
+    // A different major is never supported, however far apart.
+    assert!(!version(0, 0, 0).is_supported_by(maximum));
     assert!(!maximum.is_supported_by(different_major));
     assert_eq!(maximum.compare(maximum), core::cmp::Ordering::Equal);
 }
@@ -419,15 +423,14 @@ fn extended_feature_scale_is_operator_configurable() {
     // Choose it according to the machine's available memory and test budget.
     let count = std::env::var("ZAMANI_STRESS_FEATURE_COUNT")
         .ok()
-        .map(|value| {
+        .map_or(50_000, |value| {
             value
                 .parse::<usize>()
                 .expect("ZAMANI_STRESS_FEATURE_COUNT must be a valid usize")
-        })
-        .unwrap_or(50_000);
+        });
 
     let features = all_features(count);
-    let (artifact, consumer) = compatible_pair(features.clone());
+    let (artifact, consumer) = compatible_pair(features);
 
     assert_eq!(artifact.required_features().len(), count);
     assert_eq!(consumer.supported_features().len(), count);

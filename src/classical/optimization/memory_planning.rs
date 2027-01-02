@@ -106,6 +106,10 @@ impl MemorySize {
     ///
     /// Empty expressions and expressions containing control characters are
     /// rejected. No fixed expression-length ceiling is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn symbolic(expression: impl Into<String>) -> MemoryPlanningResult<Self> {
         let expression = expression.into();
 
@@ -158,6 +162,10 @@ impl MemoryObject {
     /// `alignment_bytes` must be nonzero. The planner does not assume that
     /// every architecture uses the same alignment restrictions; the
     /// downstream target adapter validates target-specific requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn new(
         id: impl Into<String>,
         size: MemorySize,
@@ -208,6 +216,10 @@ impl MemoryObject {
     /// The planner requires the relation to be recorded by both objects
     /// before it will reuse a slot. Missing or one-sided evidence therefore
     /// prevents reuse.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn prove_disjoint_from(
         &mut self,
         other_object_id: impl Into<String>,
@@ -233,7 +245,7 @@ impl MemoryObject {
 
     /// Returns the requested size.
     #[must_use]
-    pub fn size(&self) -> &MemorySize {
+    pub const fn size(&self) -> &MemorySize {
         &self.size
     }
 
@@ -269,7 +281,7 @@ impl MemoryObject {
 
     /// Returns the explicitly recorded lifetime-disjointness relations.
     #[must_use]
-    pub fn proven_disjoint_with(&self) -> &BTreeSet<String> {
+    pub const fn proven_disjoint_with(&self) -> &BTreeSet<String> {
         &self.proven_disjoint_with
     }
 }
@@ -383,7 +395,7 @@ impl MemorySlot {
 
     /// Returns the planned size or size expression.
     #[must_use]
-    pub fn size(&self) -> &MemorySize {
+    pub const fn size(&self) -> &MemorySize {
         &self.size
     }
 
@@ -432,13 +444,13 @@ impl MemoryPlan {
 
     /// Returns the object-to-slot mapping in deterministic key order.
     #[must_use]
-    pub fn object_to_slot(&self) -> &BTreeMap<String, String> {
+    pub const fn object_to_slot(&self) -> &BTreeMap<String, String> {
         &self.object_to_slot
     }
 
     /// Returns planned slots in deterministic identifier order.
     #[must_use]
-    pub fn slots(&self) -> &BTreeMap<String, MemorySlot> {
+    pub const fn slots(&self) -> &BTreeMap<String, MemorySlot> {
         &self.slots
     }
 
@@ -643,6 +655,22 @@ fn validate_identifier(field: &'static str, value: &str) -> MemoryPlanningResult
 /// estimated as zero.
 ///
 /// This function does not allocate storage, discover devices, or mutate IR.
+///
+/// # Errors
+///
+/// Returns an error when `validate_identifier` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn plan_memory(
     analysis_revision: impl Into<String>,
     objects: impl IntoIterator<Item = MemoryObject>,
@@ -657,7 +685,7 @@ pub fn plan_memory(
         if object.analysis_revision != analysis_revision {
             return Err(MemoryPlanningError::StaleAnalysisEvidence {
                 object_id: object.id,
-                expected_revision: analysis_revision.clone(),
+                expected_revision: analysis_revision,
                 actual_revision: object.analysis_revision,
             });
         }

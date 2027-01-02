@@ -77,6 +77,10 @@ impl LegalityProperty {
     ///
     /// Names must be nonempty and contain no control characters.
     /// There is no universal name-length limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalityError`] when the input violates this function's preconditions.
     pub fn custom(name: impl Into<String>) -> LegalityResult<Self> {
         let name = name.into();
 
@@ -220,7 +224,7 @@ impl TransformationContract {
 
     /// Returns the associated optimization-pass identifier.
     #[must_use]
-    pub fn pass_id(&self) -> &PassId {
+    pub const fn pass_id(&self) -> &PassId {
         &self.pass_id
     }
 
@@ -236,7 +240,7 @@ impl TransformationContract {
 
     /// Returns all obligations in deterministic order.
     #[must_use]
-    pub fn obligations(&self) -> &BTreeSet<LegalityProperty> {
+    pub const fn obligations(&self) -> &BTreeSet<LegalityProperty> {
         &self.obligations
     }
 }
@@ -270,7 +274,7 @@ impl LegalityEvidence {
 
     /// Returns all evidence in deterministic order.
     #[must_use]
-    pub fn properties(&self) -> &BTreeMap<LegalityProperty, ProofEvidence> {
+    pub const fn properties(&self) -> &BTreeMap<LegalityProperty, ProofEvidence> {
         &self.properties
     }
 }
@@ -314,13 +318,13 @@ pub struct LegalityFinding {
 impl LegalityFinding {
     /// Returns the assessed property.
     #[must_use]
-    pub fn property(&self) -> &LegalityProperty {
+    pub const fn property(&self) -> &LegalityProperty {
         &self.property
     }
 
     /// Returns the evidence used in the assessment.
     #[must_use]
-    pub fn evidence(&self) -> &ProofEvidence {
+    pub const fn evidence(&self) -> &ProofEvidence {
         &self.evidence
     }
 }
@@ -336,7 +340,7 @@ pub struct LegalityReport {
 impl LegalityReport {
     /// Returns the associated pass identifier.
     #[must_use]
-    pub fn pass_id(&self) -> &PassId {
+    pub const fn pass_id(&self) -> &PassId {
         &self.pass_id
     }
 
@@ -364,6 +368,10 @@ impl LegalityReport {
     /// Returns success only if every obligation is proven.
     ///
     /// Both illegal and unproven transformations fail closed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalityError`] when the input violates this function's preconditions.
     pub fn require_legal(&self) -> LegalityResult<()> {
         if self.status.is_legal() {
             return Ok(());
@@ -619,16 +627,28 @@ mod tests {
 
         let report = assess_legality(&contract, &LegalityEvidence::new());
 
-        let names: Vec<&str> = report
+        // The same requirements declared in another order.
+        let mut reversed = TransformationContract::new(pass_id("test.order"));
+        reversed.require(LegalityProperty::Effects);
+        reversed.require(LegalityProperty::Aliasing);
+        reversed.require(LegalityProperty::Security);
+        let reversed_report = assess_legality(&reversed, &LegalityEvidence::new());
+
+        let properties: Vec<&LegalityProperty> = report
             .findings()
             .iter()
-            .map(|finding| finding.property().as_str())
+            .map(LegalityFinding::property)
+            .collect();
+        let reversed_properties: Vec<&LegalityProperty> = reversed_report
+            .findings()
+            .iter()
+            .map(LegalityFinding::property)
             .collect();
 
-        let mut sorted = names.clone();
-        sorted.sort_unstable();
-
-        assert_eq!(names, sorted);
+        // Findings follow the property order (semantic preservation first),
+        // not the order in which requirements were declared.
+        assert_eq!(properties, reversed_properties);
+        assert!(properties.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
     #[test]

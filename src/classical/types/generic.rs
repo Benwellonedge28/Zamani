@@ -169,9 +169,8 @@ use crate::frontend::ast::node::generics::parameter::TypeParameter;
 use crate::frontend::ast::node::generics::where_clause::WhereClause;
 
 use crate::frontend::semantic::types::generics::{
-    bind_type_arguments, validate_parameters, ConstraintEvaluation, ConstraintOrigin,
-    GenericBinding, GenericError, GenericSubstitution, GenericTypeSystem, PendingConstraint,
-    GENERICS_SEMANTIC_SCHEMA_VERSION,
+    bind_type_arguments, validate_parameters, GenericBinding, GenericError, GenericSubstitution,
+    GenericTypeSystem,
 };
 
 /// Validates generic parameter declarations used by classical computation.
@@ -234,7 +233,7 @@ where
 ///
 /// Re-exported here for classical clients so they can inspect bound
 /// evaluation without defining a competing constraint-state enum.
-pub use ConstraintEvaluation as ClassicalConstraintEvaluation;
+pub use crate::frontend::semantic::types::generics::ConstraintEvaluation as ClassicalConstraintEvaluation;
 
 /// Canonical generic binding result.
 ///
@@ -249,6 +248,9 @@ pub type ClassicalGenericSubstitution<T> = GenericSubstitution<T>;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frontend::semantic::types::generics::{
+        ConstraintOrigin, PendingConstraint, GENERICS_SEMANTIC_SCHEMA_VERSION,
+    };
 
     #[test]
     fn canonical_substitution_environment_is_available() {

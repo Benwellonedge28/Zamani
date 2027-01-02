@@ -55,7 +55,7 @@
 //!
 //! The existing ownership boundaries are:
 //!
-//! - `crate::source_map`: legacy frontend source-location infrastructure.
+//! - `crate::classical::source_map`: legacy frontend source-location infrastructure.
 //! - `crate::quantum::ir`: canonical quantum intermediate representation.
 //! - `crate::quantum::ir::classical`: classical representations owned by
 //!   the quantum IR.
@@ -186,9 +186,12 @@ pub mod ids;
 /// Compilation provenance and lineage contracts.
 pub mod provenance;
 
-/// Source-span integration using the existing `span.r` file.
-#[path = "span.r"]
+/// Source-span integration.
 pub mod span;
+
+/// Source files, byte positions and spans shared by the classical
+/// subsystem and the standard library.
+pub mod source_map;
 
 // ---------------------------------------------------------------------------
 // Classical computational facilities

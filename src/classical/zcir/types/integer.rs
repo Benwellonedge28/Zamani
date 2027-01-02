@@ -194,6 +194,10 @@ impl IntegerTypeDescriptor {
     ///
     /// Call this at trust boundaries when the descriptor may have originated
     /// from unchecked construction or deserialization in another layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), IntegerTypeError> {
         validate_integer_width(&self.width)
     }
@@ -228,6 +232,10 @@ impl IntegerTypeDescriptor {
 /// empty-symbolic-width checks have a single implementation.
 ///
 /// This does not evaluate symbolic expressions or establish target support.
+///
+/// # Errors
+///
+/// Returns an [`IntegerTypeError`] when validation finds a violated invariant.
 pub fn validate_integer_type(kind: &TypeKind) -> Result<(), IntegerTypeError> {
     match kind {
         TypeKind::Integer { width, .. } => validate_integer_width(width),
@@ -239,6 +247,14 @@ pub fn validate_integer_type(kind: &TypeKind) -> Result<(), IntegerTypeError> {
 ///
 /// This function is public so adjacent type adapters can share the same
 /// invariant checks without defining competing integer-width semantics.
+///
+/// # Errors
+///
+/// Returns an [`IntegerTypeError`] in these cases: A concrete width is zero.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn validate_integer_width(width: &IntegerWidth) -> Result<(), IntegerTypeError> {
     match width {
         IntegerWidth::Unbounded => Ok(()),

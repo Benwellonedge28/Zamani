@@ -225,6 +225,10 @@ impl std::error::Error for ShapeValidationError {
 ///
 /// This function validates metadata only. It performs no element allocation,
 /// dimension inference, target selection, or memory-feasibility check.
+///
+/// # Errors
+///
+/// Returns a [`ShapeValidationError`] when `validate_dimension` fails.
 pub fn validate_shape(dimensions: &[Cardinality]) -> Result<(), ShapeValidationError> {
     for (index, dimension) in dimensions.iter().enumerate() {
         validate_dimension(dimension, index)?;
@@ -234,6 +238,10 @@ pub fn validate_shape(dimensions: &[Cardinality]) -> Result<(), ShapeValidationE
 }
 
 /// Validates one canonical semantic cardinality.
+///
+/// # Errors
+///
+/// Returns a [`ShapeValidationError`] when `validate_type_level_value` fails.
 pub fn validate_dimension(
     dimension: &Cardinality,
     index: usize,
@@ -290,6 +298,10 @@ fn is_decimal_integer(value: &str) -> bool {
 ///
 /// Known integer values are compared as arbitrary-length decimal strings,
 /// without narrowing them to `usize` or another machine integer.
+///
+/// # Errors
+///
+/// Returns a [`ShapeValidationError`] when `validate_dimension` fails.
 pub fn compare_dimensions(
     left: &Cardinality,
     right: &Cardinality,
@@ -326,6 +338,10 @@ pub fn compare_dimensions(
 /// This function reports the first statically incompatible dimension.
 /// Symbolic or unspecified dimensions that need additional proof are reported
 /// as `RequiresFurtherProof`; they are not misclassified as incompatible.
+///
+/// # Errors
+///
+/// Returns a [`ShapeValidationError`] when `validate_shape` fails.
 pub fn compare_shapes(
     left: &[Cardinality],
     right: &[Cardinality],
@@ -387,6 +403,10 @@ pub fn compare_shapes(
 /// If the operation needs runtime-dependent broadcasting, the caller should
 /// arrange an explicit runtime check rather than interpreting this error as
 /// proof that the operation is impossible.
+///
+/// # Errors
+///
+/// Returns a [`ShapeValidationError`] when `validate_shape`, `try_reserve_exact` or `broadcast_dimension` fails.
 pub fn broadcast_shapes(
     left: &[Cardinality],
     right: &[Cardinality],
