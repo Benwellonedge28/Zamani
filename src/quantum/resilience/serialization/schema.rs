@@ -268,6 +268,39 @@ impl fmt::Display for SchemaNamespace {
     }
 }
 
+impl serde::Serialize for SchemaNamespace {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(Self::as_str())
+    }
+}
+
+impl PartialEq<str> for SchemaNamespace {
+    fn eq(&self, other: &str) -> bool {
+        Self::as_str() == other
+    }
+}
+
+impl PartialEq<&str> for SchemaNamespace {
+    fn eq(&self, other: &&str) -> bool {
+        Self::as_str() == *other
+    }
+}
+
+impl PartialEq<SchemaNamespace> for &str {
+    fn eq(&self, _other: &SchemaNamespace) -> bool {
+        *self == SchemaNamespace::as_str()
+    }
+}
+
+impl PartialEq<SchemaNamespace> for String {
+    fn eq(&self, _other: &SchemaNamespace) -> bool {
+        self == SchemaNamespace::as_str()
+    }
+}
+
 /// The stable namespace value.
 pub const RESILIENCE_SCHEMA_NAMESPACE: SchemaNamespace = SchemaNamespace;
 
@@ -1095,9 +1128,10 @@ impl SchemaEnvelope {
 ///
 /// The default should be selected by `decode.rs`/`version.rs` according to
 /// the trust and compatibility requirements of the operation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum UnknownFieldPolicy {
     /// Reject unknown fields.
+    #[default]
     Reject,
 
     /// Ignore unknown optional fields while preserving all known semantics.
@@ -1106,12 +1140,6 @@ pub enum UnknownFieldPolicy {
     /// Preserve unknown fields for round-trip forwarding where the encoding
     /// layer supports lossless preservation.
     Preserve,
-}
-
-impl Default for UnknownFieldPolicy {
-    fn default() -> Self {
-        Self::Reject
-    }
 }
 
 // =============================================================================
@@ -1218,7 +1246,7 @@ pub const fn validate_schema_header(header: SchemaHeader) -> SchemaValidation {
         return SchemaValidation::RequiresCompatibilityCheck;
     }
 
-    if header.namespace().as_str().is_empty() {
+    if SchemaNamespace::as_str().is_empty() {
         return SchemaValidation::HasUnsupportedExtensions;
     }
 
@@ -1245,6 +1273,210 @@ pub const fn shares_current_major(version: SchemaVersion) -> bool {
 pub const fn is_current_schema(version: SchemaVersion) -> bool {
     version.is_exact(CURRENT_SCHEMA_VERSION)
 }
+
+/// Version of the binary canonical document framing (magic, header, length,
+/// digest). It changes only when the framing changes, independently of the
+/// schema version of the payload it carries.
+pub const FORMAT_VERSION: u16 = 1;
+
+/// Returns the schema version this build writes.
+#[must_use]
+pub const fn current_schema_version() -> SchemaVersion {
+    CURRENT_SCHEMA_VERSION
+}
+
+/// Returns whether `version` is exactly the schema version this build writes.
+#[must_use]
+pub const fn is_current_schema_version(version: SchemaVersion) -> bool {
+    is_current_schema(version)
+}
+
+// =============================================================================
+// Schema descriptor
+// =============================================================================
+
+/// Longest accepted schema name, in bytes.
+pub const MAX_SCHEMA_NAME_BYTES: usize = 256;
+
+/// Names the schema of a JSON-enveloped resilience document.
+///
+/// The name is a dotted identifier in the resilience namespace, such as
+/// `zamani.quantum.resilience.checkpoint`; the version is the schema version
+/// of the payload.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SchemaDescriptor {
+    name: String,
+    version: SchemaVersion,
+}
+
+impl SchemaDescriptor {
+    /// Creates a validated descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when the name is empty, too long, not a dotted
+    /// identifier, outside the resilience namespace, or the version has major
+    /// version zero.
+    pub fn new(name: impl Into<String>, version: SchemaVersion) -> Result<Self, SchemaError> {
+        let descriptor = Self {
+            name: name.into(),
+            version,
+        };
+
+        descriptor.validate()?;
+
+        Ok(descriptor)
+    }
+
+    /// The descriptor for a document kind at the current schema version.
+    #[must_use]
+    pub fn current(kind: DocumentKind) -> Self {
+        Self {
+            name: format!("{SCHEMA_NAMESPACE}.{}", kind.as_str()),
+            version: CURRENT_SCHEMA_VERSION,
+        }
+    }
+
+    /// The schema name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The schema version.
+    #[must_use]
+    pub const fn version(&self) -> SchemaVersion {
+        self.version
+    }
+
+    /// Checks the descriptor's invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first [`SchemaError`] the descriptor violates.
+    pub fn validate(&self) -> Result<(), SchemaError> {
+        if self.name.is_empty() {
+            return Err(SchemaError::EmptyName);
+        }
+
+        if self.name.len() > MAX_SCHEMA_NAME_BYTES {
+            return Err(SchemaError::NameTooLong {
+                length: self.name.len(),
+                limit: MAX_SCHEMA_NAME_BYTES,
+            });
+        }
+
+        let well_formed = self.name.split('.').all(|segment| {
+            !segment.is_empty()
+                && segment
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        });
+
+        if !well_formed {
+            return Err(SchemaError::InvalidName {
+                name: self.name.clone(),
+            });
+        }
+
+        let in_namespace = self.name == SCHEMA_NAMESPACE
+            || self
+                .name
+                .strip_prefix(SCHEMA_NAMESPACE)
+                .is_some_and(|rest| rest.starts_with('.'));
+
+        if !in_namespace {
+            return Err(SchemaError::OutsideNamespace {
+                name: self.name.clone(),
+            });
+        }
+
+        if self.version.major() == 0 {
+            return Err(SchemaError::UnstableVersion {
+                version: self.version,
+            });
+        }
+
+        Ok(())
+    }
+}
+
+impl serde::Serialize for SchemaDescriptor {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct as _;
+
+        let mut state = serializer.serialize_struct("SchemaDescriptor", 2)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("version", &self.version.to_string())?;
+        state.end()
+    }
+}
+
+/// Why a [`SchemaDescriptor`] was rejected.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SchemaError {
+    /// The schema name is empty.
+    EmptyName,
+
+    /// The schema name is longer than [`MAX_SCHEMA_NAME_BYTES`].
+    NameTooLong {
+        /// Length of the supplied name, in bytes.
+        length: usize,
+        /// The limit.
+        limit: usize,
+    },
+
+    /// The name is not a dotted identifier of lowercase ASCII letters,
+    /// digits and underscores.
+    InvalidName {
+        /// The supplied name.
+        name: String,
+    },
+
+    /// The name is not in the resilience schema namespace.
+    OutsideNamespace {
+        /// The supplied name.
+        name: String,
+    },
+
+    /// Major version zero is reserved for unstable schemas.
+    UnstableVersion {
+        /// The supplied version.
+        version: SchemaVersion,
+    },
+}
+
+impl fmt::Display for SchemaError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyName => formatter.write_str("schema name is empty"),
+            Self::NameTooLong { length, limit } => {
+                write!(
+                    formatter,
+                    "schema name is {length} bytes; the limit is {limit}"
+                )
+            }
+            Self::InvalidName { name } => {
+                write!(
+                    formatter,
+                    "schema name `{name}` is not a dotted lowercase identifier"
+                )
+            }
+            Self::OutsideNamespace { name } => write!(
+                formatter,
+                "schema name `{name}` is outside the `{SCHEMA_NAMESPACE}` namespace"
+            ),
+            Self::UnstableVersion { version } => {
+                write!(
+                    formatter,
+                    "schema version {version} has reserved major version zero"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for SchemaError {}
 
 // =============================================================================
 // Tests

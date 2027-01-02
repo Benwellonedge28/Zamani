@@ -120,13 +120,13 @@
 //!
 //! `error.rs` MUST import this type using:
 //!
-//! ```rust
+//! ```text
 //! use super::classification::ResilienceErrorCategory;
 //! ```
 //!
 //! `errors/mod.rs` SHOULD expose it using:
 //!
-//! ```rust
+//! ```text
 //! pub mod classification;
 //! pub use classification::ResilienceErrorCategory;
 //! ```
@@ -406,7 +406,11 @@ impl ResilienceErrorCategory {
     /// Matching is deliberately exact and case-sensitive. This prevents
     /// ambiguous external representations from being accepted silently.
     #[must_use]
-    pub const fn from_str(value: &str) -> Option<Self> {
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
+    pub fn from_str(value: &str) -> Option<Self> {
         match value {
             "validation" => Some(Self::Validation),
             "detection" => Some(Self::Detection),
@@ -433,7 +437,7 @@ impl ResilienceErrorCategory {
 
     /// Returns the category represented by a qualified machine-readable name.
     #[must_use]
-    pub const fn from_qualified_name(value: &str) -> Option<Self> {
+    pub fn from_qualified_name(value: &str) -> Option<Self> {
         match value {
             "zamani.quantum.resilience.validation" => Some(Self::Validation),
             "zamani.quantum.resilience.detection" => Some(Self::Detection),
@@ -622,6 +626,10 @@ impl ResilienceErrorCategory {
     /// compatibility would have to be coordinated with the resilience state
     /// machine.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn lifecycle_stage(self) -> &'static str {
         match self {
             Self::Validation => "input",
@@ -666,6 +674,10 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn all_categories_have_unique_stable_discriminants() {
         for (index, category) in ResilienceErrorCategory::ALL.iter().enumerate() {
             assert_eq!(category.as_u8(), (index + 1) as u8);

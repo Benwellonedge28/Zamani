@@ -261,6 +261,10 @@ impl ResourceKind {
     ///
     /// No fixed vocabulary is imposed here so that the model remains
     /// extensible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: the semantic resource kind was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, ResourceError> {
         let value = value.into();
 
@@ -617,6 +621,10 @@ impl Resource {
     /// The scope is derived from the canonical resource identity, preventing
     /// callers from accidentally constructing a logical resource with a
     /// physical scope or vice versa.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_quantity_relationship` fails.
     pub fn new(
         identity: ResourceIdentity,
         kind: ResourceKind,
@@ -635,6 +643,10 @@ impl Resource {
     }
 
     /// Creates a resource observation from an IR resource identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input is invalid.
     pub fn from_ir_resource(
         id: ResourceId,
         kind: ResourceKind,
@@ -645,6 +657,10 @@ impl Resource {
     }
 
     /// Creates a logical-qubit resource observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input is invalid.
     pub fn from_logical_qubit(
         id: QubitId,
         kind: ResourceKind,
@@ -660,6 +676,10 @@ impl Resource {
     }
 
     /// Creates a physical-qubit resource observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input is invalid.
     pub fn from_physical_qubit(
         id: PhysicalQubitId,
         kind: ResourceKind,
@@ -682,7 +702,7 @@ impl Resource {
 
     /// Returns the semantic resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -754,7 +774,7 @@ impl Resource {
         }
     }
 
-    fn validate_quantity_relationship(
+    const fn validate_quantity_relationship(
         capacity: ResourceQuantity,
         available: ResourceQuantity,
     ) -> Result<(), ResourceError> {
@@ -763,8 +783,8 @@ impl Resource {
                 if available > capacity =>
             {
                 Err(ResourceError::AvailableExceedsCapacity {
-                    capacity,
-                    available,
+                    capacity: ResourceQuantity::Finite(capacity),
+                    available: ResourceQuantity::Finite(available),
                 })
             }
 
@@ -847,6 +867,10 @@ impl ResourceSet {
     }
 
     /// Creates a resource set from an iterator.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(resources: I) -> Self
     where
         I: IntoIterator<Item = ResourceRef>,
@@ -1101,7 +1125,7 @@ mod tests {
         .unwrap();
 
         assert!(resource.is_unbounded());
-        assert!(resource.capacity_is_unknown() == false);
+        assert!(!resource.capacity_is_unknown());
     }
 
     #[test]

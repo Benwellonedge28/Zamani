@@ -35,7 +35,7 @@
 //! - assume a fixed topology;
 //! - assume a fixed retry count;
 //! - assume a fixed confidence threshold;
-//! - create resilience-local QubitId types;
+//! - create resilience-local `QubitId` types;
 //! - duplicate ZQN fault semantics;
 //! - execute recovery;
 //! - mutate hardware;
@@ -93,11 +93,14 @@
 //! crate and do not depend on an installed external crate name.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests stop at the first broken fixture with a message naming it"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 #![deny(clippy::unwrap_used)]
-#![deny(clippy::expect_used)]
-#![deny(clippy::panic)]
 #![deny(clippy::todo)]
 #![deny(clippy::unimplemented)]
 
@@ -105,24 +108,15 @@ use core::any::type_name;
 use core::num::NonZeroU64;
 
 use crate::quantum::ir::qubit::QubitId;
+use crate::quantum::resilience::detection::detector::DetectionClassification;
 use crate::quantum::resilience::diagnosis::classifier::{
-    ClassificationRule,
-    ConfidencePolicy,
-    DiagnosisClassifierConfig,
-    CLASSIFIER_SCHEMA_ID,
-    CLASSIFIER_SCHEMA_VERSION,
-    DEFAULT_CLASSIFIER_NAME,
-    DEFAULT_CLASSIFIER_VERSION,
+    ClassificationRule, ConfidencePolicy, DiagnosisClassifierConfig, CLASSIFIER_SCHEMA_ID,
+    CLASSIFIER_SCHEMA_VERSION, DEFAULT_CLASSIFIER_NAME, DEFAULT_CLASSIFIER_VERSION,
 };
 use crate::quantum::resilience::diagnosis::diagnostician::{
-    ContributorIdentity,
-    DiagnosisCategory,
-    DiagnosisConfidence,
-    DiagnosisId,
-    DIAGNOSIS_SCHEMA_ID,
+    ContributorIdentity, DiagnosisCategory, DiagnosisConfidence, DiagnosisId, DIAGNOSIS_SCHEMA_ID,
     DIAGNOSIS_SCHEMA_VERSION,
 };
-use crate::quantum::resilience::detection::detector::DetectionClassification;
 
 // =============================================================================
 // Public contract smoke tests
@@ -154,10 +148,10 @@ fn diagnosis_public_contract_is_available() {
 #[test]
 fn diagnosis_schema_identifiers_are_non_empty_and_versioned() {
     assert!(!DIAGNOSIS_SCHEMA_ID.is_empty());
-    assert!(DIAGNOSIS_SCHEMA_VERSION > 0);
+    const { assert!(DIAGNOSIS_SCHEMA_VERSION > 0) };
 
     assert!(!CLASSIFIER_SCHEMA_ID.is_empty());
-    assert!(CLASSIFIER_SCHEMA_VERSION > 0);
+    const { assert!(CLASSIFIER_SCHEMA_VERSION > 0) };
 
     assert!(!DEFAULT_CLASSIFIER_NAME.is_empty());
     assert!(!DEFAULT_CLASSIFIER_VERSION.is_empty());
@@ -174,11 +168,9 @@ fn diagnosis_id_rejects_zero() {
 
 #[test]
 fn diagnosis_id_is_stable_for_the_same_value() {
-    let first = DiagnosisId::from_u64(1)
-        .expect("non-zero test identity must be constructible");
+    let first = DiagnosisId::from_u64(1).expect("non-zero test identity must be constructible");
 
-    let second = DiagnosisId::from_u64(1)
-        .expect("non-zero test identity must be constructible");
+    let second = DiagnosisId::from_u64(1).expect("non-zero test identity must be constructible");
 
     assert_eq!(first, second);
     assert_eq!(first.value(), second.value());
@@ -187,11 +179,9 @@ fn diagnosis_id_is_stable_for_the_same_value() {
 
 #[test]
 fn diagnosis_id_distinguishes_different_values() {
-    let first = DiagnosisId::from_u64(1)
-        .expect("non-zero test identity must be constructible");
+    let first = DiagnosisId::from_u64(1).expect("non-zero test identity must be constructible");
 
-    let second = DiagnosisId::from_u64(2)
-        .expect("non-zero test identity must be constructible");
+    let second = DiagnosisId::from_u64(2).expect("non-zero test identity must be constructible");
 
     assert_ne!(first, second);
     assert_ne!(first.value(), second.value());
@@ -236,17 +226,11 @@ fn contributor_identity_requires_name_and_version() {
 
 #[test]
 fn contributor_identity_is_deterministic() {
-    let first = ContributorIdentity::new(
-        "zamani.test.diagnosis",
-        "1",
-    )
-    .expect("valid contributor identity");
+    let first =
+        ContributorIdentity::new("zamani.test.diagnosis", "1").expect("valid contributor identity");
 
-    let second = ContributorIdentity::new(
-        "zamani.test.diagnosis",
-        "1",
-    )
-    .expect("valid contributor identity");
+    let second =
+        ContributorIdentity::new("zamani.test.diagnosis", "1").expect("valid contributor identity");
 
     assert_eq!(first, second);
     assert_eq!(first.name(), second.name());
@@ -256,17 +240,11 @@ fn contributor_identity_is_deterministic() {
 
 #[test]
 fn contributor_identity_distinguishes_versions() {
-    let first = ContributorIdentity::new(
-        "zamani.test.diagnosis",
-        "1",
-    )
-    .expect("valid contributor identity");
+    let first =
+        ContributorIdentity::new("zamani.test.diagnosis", "1").expect("valid contributor identity");
 
-    let second = ContributorIdentity::new(
-        "zamani.test.diagnosis",
-        "2",
-    )
-    .expect("valid contributor identity");
+    let second =
+        ContributorIdentity::new("zamani.test.diagnosis", "2").expect("valid contributor identity");
 
     assert_ne!(first, second);
 }
@@ -341,13 +319,9 @@ fn actual_diagnosis_categories_are_actionable_candidates() {
 
 #[test]
 fn external_category_preserves_caller_supplied_identity() {
-    let category =
-        DiagnosisCategory::External("future.domain.category".to_owned());
+    let category = DiagnosisCategory::External("future.domain.category".to_owned());
 
-    assert_eq!(
-        category.as_str(),
-        "future.domain.category"
-    );
+    assert_eq!(category.as_str(), "future.domain.category");
 
     assert!(category.is_actionable());
 }
@@ -357,14 +331,14 @@ fn external_category_preserves_caller_supplied_identity() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn diagnosis_confidence_accepts_domain_endpoints() {
-    let minimum =
-        DiagnosisConfidence::new(0.0)
-            .expect("zero is a valid confidence");
+    let minimum = DiagnosisConfidence::new(0.0).expect("zero is a valid confidence");
 
-    let maximum =
-        DiagnosisConfidence::new(1.0)
-            .expect("one is a valid confidence");
+    let maximum = DiagnosisConfidence::new(1.0).expect("one is a valid confidence");
 
     assert_eq!(minimum.value(), 0.0);
     assert_eq!(maximum.value(), 1.0);
@@ -372,65 +346,43 @@ fn diagnosis_confidence_accepts_domain_endpoints() {
 
 #[test]
 fn diagnosis_confidence_rejects_non_finite_values() {
-    assert!(
-        DiagnosisConfidence::new(f64::NAN).is_err()
-    );
+    assert!(DiagnosisConfidence::new(f64::NAN).is_err());
 
-    assert!(
-        DiagnosisConfidence::new(f64::INFINITY).is_err()
-    );
+    assert!(DiagnosisConfidence::new(f64::INFINITY).is_err());
 
-    assert!(
-        DiagnosisConfidence::new(f64::NEG_INFINITY).is_err()
-    );
+    assert!(DiagnosisConfidence::new(f64::NEG_INFINITY).is_err());
 }
 
 #[test]
 fn diagnosis_confidence_rejects_values_outside_domain() {
-    assert!(
-        DiagnosisConfidence::new(-f64::EPSILON).is_err()
-    );
+    assert!(DiagnosisConfidence::new(-f64::EPSILON).is_err());
 
-    assert!(
-        DiagnosisConfidence::new(1.0 + f64::EPSILON).is_err()
-    );
+    assert!(DiagnosisConfidence::new(1.0 + f64::EPSILON).is_err());
 }
 
 #[test]
 fn diagnosis_confidence_meets_is_explicit_threshold_comparison() {
-    let observed =
-        DiagnosisConfidence::new(0.75)
-            .expect("valid confidence");
+    let observed = DiagnosisConfidence::new(0.75).expect("valid confidence");
 
-    let required =
-        DiagnosisConfidence::new(0.50)
-            .expect("valid confidence");
+    let required = DiagnosisConfidence::new(0.50).expect("valid confidence");
 
     assert!(observed.meets(required));
 }
 
 #[test]
 fn diagnosis_confidence_meets_rejects_insufficient_confidence() {
-    let observed =
-        DiagnosisConfidence::new(0.25)
-            .expect("valid confidence");
+    let observed = DiagnosisConfidence::new(0.25).expect("valid confidence");
 
-    let required =
-        DiagnosisConfidence::new(0.50)
-            .expect("valid confidence");
+    let required = DiagnosisConfidence::new(0.50).expect("valid confidence");
 
     assert!(!observed.meets(required));
 }
 
 #[test]
 fn diagnosis_confidence_minimum_is_conservative() {
-    let first =
-        DiagnosisConfidence::new(0.25)
-            .expect("valid confidence");
+    let first = DiagnosisConfidence::new(0.25).expect("valid confidence");
 
-    let second =
-        DiagnosisConfidence::new(0.75)
-            .expect("valid confidence");
+    let second = DiagnosisConfidence::new(0.75).expect("valid confidence");
 
     assert_eq!(first.minimum(second), first);
     assert_eq!(second.minimum(first), first);
@@ -438,13 +390,9 @@ fn diagnosis_confidence_minimum_is_conservative() {
 
 #[test]
 fn diagnosis_confidence_maximum_is_conservative_in_the_other_direction() {
-    let first =
-        DiagnosisConfidence::new(0.25)
-            .expect("valid confidence");
+    let first = DiagnosisConfidence::new(0.25).expect("valid confidence");
 
-    let second =
-        DiagnosisConfidence::new(0.75)
-            .expect("valid confidence");
+    let second = DiagnosisConfidence::new(0.75).expect("valid confidence");
 
     assert_eq!(first.maximum_of(second), second);
     assert_eq!(second.maximum_of(first), second);
@@ -456,87 +404,65 @@ fn diagnosis_confidence_maximum_is_conservative_in_the_other_direction() {
 
 #[test]
 fn confidence_policy_propagates_without_hidden_transformation() {
-    let confidence =
-        DiagnosisConfidence::new(0.625)
-            .expect("valid confidence");
+    let confidence = DiagnosisConfidence::new(0.625).expect("valid confidence");
 
-    let transformed =
-        ConfidencePolicy::Propagate
-            .apply(confidence)
-            .expect("propagation must succeed");
+    let transformed = ConfidencePolicy::Propagate
+        .apply(confidence)
+        .expect("propagation must succeed");
 
     assert_eq!(transformed, confidence);
 }
 
 #[test]
 fn confidence_policy_rejects_invalid_scale() {
-    assert!(
-        ConfidencePolicy::scale(-f64::EPSILON).is_err()
-    );
+    assert!(ConfidencePolicy::scale(-f64::EPSILON).is_err());
 
-    assert!(
-        ConfidencePolicy::scale(1.0 + f64::EPSILON).is_err()
-    );
+    assert!(ConfidencePolicy::scale(1.0 + f64::EPSILON).is_err());
 
-    assert!(
-        ConfidencePolicy::scale(f64::NAN).is_err()
-    );
+    assert!(ConfidencePolicy::scale(f64::NAN).is_err());
 
-    assert!(
-        ConfidencePolicy::scale(f64::INFINITY).is_err()
-    );
+    assert!(ConfidencePolicy::scale(f64::INFINITY).is_err());
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn confidence_policy_accepts_explicit_scale() {
-    let policy =
-        ConfidencePolicy::scale(0.5)
-            .expect("valid explicit scale");
+    let policy = ConfidencePolicy::scale(0.5).expect("valid explicit scale");
 
-    let confidence =
-        DiagnosisConfidence::new(0.8)
-            .expect("valid confidence");
+    let confidence = DiagnosisConfidence::new(0.8).expect("valid confidence");
 
-    let transformed =
-        policy
-            .apply(confidence)
-            .expect("valid confidence scaling");
+    let transformed = policy.apply(confidence).expect("valid confidence scaling");
 
     assert_eq!(transformed.value(), 0.4);
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn confidence_policy_scale_zero_is_valid_and_deterministic() {
-    let policy =
-        ConfidencePolicy::scale(0.0)
-            .expect("zero scaling is an explicit policy");
+    let policy = ConfidencePolicy::scale(0.0).expect("zero scaling is an explicit policy");
 
-    let confidence =
-        DiagnosisConfidence::new(1.0)
-            .expect("valid confidence");
+    let confidence = DiagnosisConfidence::new(1.0).expect("valid confidence");
 
-    let transformed =
-        policy
-            .apply(confidence)
-            .expect("zero scaling must remain valid");
+    let transformed = policy
+        .apply(confidence)
+        .expect("zero scaling must remain valid");
 
     assert_eq!(transformed.value(), 0.0);
 }
 
 #[test]
 fn confidence_policy_scale_one_preserves_confidence() {
-    let policy =
-        ConfidencePolicy::scale(1.0)
-            .expect("unit scaling is valid");
+    let policy = ConfidencePolicy::scale(1.0).expect("unit scaling is valid");
 
-    let confidence =
-        DiagnosisConfidence::new(0.73)
-            .expect("valid confidence");
+    let confidence = DiagnosisConfidence::new(0.73).expect("valid confidence");
 
-    let transformed =
-        policy
-            .apply(confidence)
-            .expect("unit scaling must succeed");
+    let transformed = policy.apply(confidence).expect("unit scaling must succeed");
 
     assert_eq!(transformed, confidence);
 }
@@ -586,17 +512,11 @@ fn standard_configuration_has_no_fixed_hardware_cardinality() {
 fn classifier_fallback_is_explicit() {
     let mut config = DiagnosisClassifierConfig::empty();
 
-    assert_eq!(
-        config.fallback_category(),
-        &DiagnosisCategory::Unknown
-    );
+    assert_eq!(config.fallback_category(), &DiagnosisCategory::Unknown);
 
     config.set_fallback_category(DiagnosisCategory::DataQuality);
 
-    assert_eq!(
-        config.fallback_category(),
-        &DiagnosisCategory::DataQuality
-    );
+    assert_eq!(config.fallback_category(), &DiagnosisCategory::DataQuality);
 }
 
 #[test]
@@ -637,10 +557,7 @@ fn classification_rule_preserves_meaningful_explanation() {
     )
     .expect("valid rule");
 
-    assert_eq!(
-        rule.explanation(),
-        Some("Canonical fault classification")
-    );
+    assert_eq!(rule.explanation(), Some("Canonical fault classification"));
 }
 
 #[test]
@@ -653,20 +570,11 @@ fn classification_rule_exposes_semantic_mapping() {
     )
     .expect("valid rule");
 
-    assert_eq!(
-        rule.detection(),
-        DetectionClassification::Timeout
-    );
+    assert_eq!(rule.detection(), DetectionClassification::Timeout);
 
-    assert_eq!(
-        rule.diagnosis(),
-        &DiagnosisCategory::Timeout
-    );
+    assert_eq!(rule.diagnosis(), &DiagnosisCategory::Timeout);
 
-    assert_eq!(
-        rule.confidence_policy(),
-        ConfidencePolicy::Propagate
-    );
+    assert_eq!(rule.confidence_policy(), ConfidencePolicy::Propagate);
 }
 
 #[test]
@@ -754,24 +662,15 @@ fn classifier_rule_replacement_is_deterministic() {
         .insert_rule(second)
         .expect("second insertion must replace the first mapping");
 
-    assert_eq!(
-        replaced.diagnosis(),
-        &DiagnosisCategory::Fault
-    );
+    assert_eq!(replaced.diagnosis(), &DiagnosisCategory::Fault);
 
     let active = config
         .rule(DetectionClassification::Fault)
         .expect("replacement rule must be present");
 
-    assert_eq!(
-        active.diagnosis(),
-        &DiagnosisCategory::Hardware
-    );
+    assert_eq!(active.diagnosis(), &DiagnosisCategory::Hardware);
 
-    assert_eq!(
-        active.explanation(),
-        Some("second")
-    );
+    assert_eq!(active.explanation(), Some("second"));
 }
 
 #[test]
@@ -786,21 +685,15 @@ fn classifier_rule_removal_is_explicit() {
     )
     .expect("valid rule");
 
-    config.insert_rule(rule);
+    let _ = config.insert_rule(rule);
 
-    assert!(
-        config.rule(DetectionClassification::Timeout).is_some()
-    );
+    assert!(config.rule(DetectionClassification::Timeout).is_some());
 
-    let removed = config.remove_rule(
-        DetectionClassification::Timeout,
-    );
+    let removed = config.remove_rule(DetectionClassification::Timeout);
 
     assert!(removed.is_some());
 
-    assert!(
-        config.rule(DetectionClassification::Timeout).is_none()
-    );
+    assert!(config.rule(DetectionClassification::Timeout).is_none());
 }
 
 // =============================================================================
@@ -813,17 +706,11 @@ fn diagnosis_identity_domain_is_not_bounded_by_hardware_size() {
     //
     // The important property is that the identity model supports the full
     // non-zero u64 domain without embedding a "maximum machine size".
-    let values = [
-        1_u64,
-        2_u64,
-        17_u64,
-        1_024_u64,
-        u64::MAX,
-    ];
+    let values = [1_u64, 2_u64, 17_u64, 1_024_u64, u64::MAX];
 
     for value in values {
-        let id = DiagnosisId::from_u64(value)
-            .expect("every non-zero u64 is a valid diagnosis identity");
+        let id =
+            DiagnosisId::from_u64(value).expect("every non-zero u64 is a valid diagnosis identity");
 
         assert_eq!(id.value(), value);
     }
@@ -835,10 +722,7 @@ fn canonical_qubit_identity_remains_outside_resilience_model() {
     // numbers. Its purpose is to ensure that the resilience diagnosis test
     // surface references the canonical IR identity type when such identity
     // is needed, rather than introducing a resilience-local substitute.
-    assert!(
-        type_name::<QubitId>().contains("quantum")
-            || !type_name::<QubitId>().is_empty()
-    );
+    assert!(type_name::<QubitId>().contains("quantum") || !type_name::<QubitId>().is_empty());
 }
 
 // =============================================================================
@@ -855,28 +739,18 @@ fn standard_configuration_is_deterministic_across_construction() {
 
 #[test]
 fn contributor_identity_ordering_is_deterministic() {
-    let first = ContributorIdentity::new(
-        "a",
-        "1",
-    )
-    .expect("valid identity");
+    let first = ContributorIdentity::new("a", "1").expect("valid identity");
 
-    let second = ContributorIdentity::new(
-        "b",
-        "1",
-    )
-    .expect("valid identity");
+    let second = ContributorIdentity::new("b", "1").expect("valid identity");
 
     assert!(first < second);
 }
 
 #[test]
 fn diagnosis_ids_have_stable_ordering() {
-    let first = DiagnosisId::from_u64(1)
-        .expect("valid id");
+    let first = DiagnosisId::from_u64(1).expect("valid id");
 
-    let second = DiagnosisId::from_u64(2)
-        .expect("valid id");
+    let second = DiagnosisId::from_u64(2).expect("valid id");
 
     assert!(first < second);
 }
@@ -973,20 +847,14 @@ fn detection_to_diagnosis_contract_can_be_composed_without_recovery() {
         .rule(DetectionClassification::Fault)
         .expect("standard classifier must expose fault mapping");
 
-    assert_eq!(
-        fault_rule.diagnosis(),
-        &DiagnosisCategory::Fault
-    );
+    assert_eq!(fault_rule.diagnosis(), &DiagnosisCategory::Fault);
 
-    let confidence =
-        DiagnosisConfidence::new(0.8)
-            .expect("valid confidence");
+    let confidence = DiagnosisConfidence::new(0.8).expect("valid confidence");
 
-    let propagated =
-        fault_rule
-            .confidence_policy()
-            .apply(confidence)
-            .expect("standard propagation must succeed");
+    let propagated = fault_rule
+        .confidence_policy()
+        .apply(confidence)
+        .expect("standard propagation must succeed");
 
     assert_eq!(propagated, confidence);
 
@@ -1003,19 +871,13 @@ fn detection_to_diagnosis_contract_can_be_composed_without_recovery() {
 #[test]
 fn diagnosis_remains_valid_when_evidence_confidence_is_uncertain() {
     let low_confidence =
-        DiagnosisConfidence::new(0.0)
-            .expect("zero confidence is still valid evidence");
+        DiagnosisConfidence::new(0.0).expect("zero confidence is still valid evidence");
 
     let category = DiagnosisCategory::Unknown;
 
     assert!(category.is_actionable());
 
-    assert!(
-        !low_confidence.meets(
-            DiagnosisConfidence::new(0.5)
-                .expect("valid confidence")
-        )
-    );
+    assert!(!low_confidence.meets(DiagnosisConfidence::new(0.5).expect("valid confidence")));
 }
 
 #[test]
@@ -1038,30 +900,28 @@ fn diagnosis_schema_is_independent_of_execution_backend() {
 
 #[test]
 fn diagnosis_id_display_is_machine_stable() {
-    let id = DiagnosisId::from_u64(42)
-        .expect("valid diagnosis id");
+    let id = DiagnosisId::from_u64(42).expect("valid diagnosis id");
 
-    assert_eq!(
-        id.to_string(),
-        "diagnosis-42"
-    );
+    assert_eq!(id.to_string(), "diagnosis-42");
 }
 
 #[test]
 fn maximum_diagnosis_id_does_not_overflow() {
-    let id = DiagnosisId::from_u64(u64::MAX)
-        .expect("maximum non-zero u64 must remain representable");
+    let id =
+        DiagnosisId::from_u64(u64::MAX).expect("maximum non-zero u64 must remain representable");
 
     assert_eq!(id.value(), u64::MAX);
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn confidence_extreme_values_remain_ordered() {
-    let zero =
-        DiagnosisConfidence::zero();
+    let zero = DiagnosisConfidence::zero();
 
-    let maximum =
-        DiagnosisConfidence::maximum();
+    let maximum = DiagnosisConfidence::maximum();
 
     assert!(zero < maximum);
     assert_eq!(zero.value(), 0.0);
@@ -1070,13 +930,9 @@ fn confidence_extreme_values_remain_ordered() {
 
 #[test]
 fn confidence_equality_is_deterministic() {
-    let first =
-        DiagnosisConfidence::new(0.5)
-            .expect("valid confidence");
+    let first = DiagnosisConfidence::new(0.5).expect("valid confidence");
 
-    let second =
-        DiagnosisConfidence::new(0.5)
-            .expect("valid confidence");
+    let second = DiagnosisConfidence::new(0.5).expect("valid confidence");
 
     assert_eq!(first, second);
 }
@@ -1097,15 +953,9 @@ fn standard_classifier_does_not_change_when_recreated() {
 
 #[test]
 fn future_external_categories_remain_provider_neutral() {
-    let category =
-        DiagnosisCategory::External(
-            "future.quantum.diagnosis".to_owned(),
-        );
+    let category = DiagnosisCategory::External("future.quantum.diagnosis".to_owned());
 
-    assert_eq!(
-        category.as_str(),
-        "future.quantum.diagnosis"
-    );
+    assert_eq!(category.as_str(), "future.quantum.diagnosis");
 
     assert!(category.is_actionable());
 }
@@ -1135,12 +985,9 @@ fn diagnosis_layer_has_no_implicit_retry_policy() {
 
 #[test]
 fn non_zero_identifier_construction_matches_canonical_std_contract() {
-    let value =
-        NonZeroU64::new(1)
-            .expect("literal non-zero test identity must be valid");
+    let value = NonZeroU64::new(1).expect("literal non-zero test identity must be valid");
 
-    let id =
-        DiagnosisId::new(value);
+    let id = DiagnosisId::new(value);
 
     assert_eq!(id.value(), 1);
 }

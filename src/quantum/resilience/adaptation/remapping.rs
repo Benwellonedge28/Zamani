@@ -265,11 +265,17 @@ pub struct RemappingId(String);
 
 impl RemappingId {
     /// Creates a remapping identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() || value.chars().any(char::is_whitespace) {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self(value))
@@ -309,11 +315,17 @@ pub struct MappingRevision(String);
 
 impl MappingRevision {
     /// Creates a mapping revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self(value))
@@ -333,87 +345,13 @@ impl fmt::Display for MappingRevision {
 }
 
 // ============================================================================
-// Execution generation
+// Execution generation and semantic revision
 // ============================================================================
 
-/// Opaque execution-generation identifier.
-///
-/// A generation changes whenever the authoritative execution state changes
-/// in a way that could invalidate a prepared remapping.
-///
-/// Examples of such changes include:
-///
-/// - a new execution;
-/// - a new compiled artifact;
-/// - an authoritative mapping replacement;
-/// - execution migration;
-/// - state restoration.
-///
-/// This type does not generate generations itself.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ExecutionGeneration(String);
-
-impl ExecutionGeneration {
-    /// Creates an execution-generation identifier.
-    pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
-        let value = value.into();
-
-        if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
-        }
-
-        Ok(Self(value))
-    }
-
-    /// Returns the opaque generation.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for ExecutionGeneration {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-// ============================================================================
-// Semantic revision
-// ============================================================================
-
-/// Opaque revision of the logical computation.
-///
-/// Remapping must preserve this revision.
-///
-/// The actual semantic representation belongs to canonical quantum IR.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct SemanticRevision(String);
-
-impl SemanticRevision {
-    /// Creates a semantic revision.
-    pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
-        let value = value.into();
-
-        if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
-        }
-
-        Ok(Self(value))
-    }
-
-    /// Returns the semantic revision.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for SemanticRevision {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
+// Remapping uses the same stale-state tokens as every other adaptation
+// adapter, so a generation or revision from the adaptation request can be
+// passed straight through.
+pub use super::adapter::{ExecutionGeneration, SemanticRevision};
 
 // ============================================================================
 // Mapping change
@@ -476,7 +414,7 @@ impl MappingChange {
 
     /// Returns whether the physical placement changed.
     #[must_use]
-    pub const fn changed(self) -> bool {
+    pub fn changed(self) -> bool {
         !matches!((self.previous, self.replacement), (None, None))
             && self.previous != self.replacement
     }
@@ -566,6 +504,10 @@ impl RemappingRequest {
     ///
     /// The constructor performs structural validation but deliberately does
     /// not validate physical hardware availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         id: RemappingId,
         scope: RemappingScope,
@@ -592,6 +534,14 @@ impl RemappingRequest {
     ///
     /// When `require_complete_mapping` is true, both current and replacement
     /// mappings are checked against the supplied domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate`, `require_complete` or `validate_logical_namespace` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new_with_domain(
         id: RemappingId,
         scope: RemappingScope,
@@ -612,8 +562,9 @@ impl RemappingRequest {
             .map_err(Self::mapping_validation_error)?;
 
         if require_complete_mapping {
-            let domain = logical_domain
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+            let domain = logical_domain.ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration)
+            })?;
 
             current_mapping
                 .require_complete(domain)
@@ -641,7 +592,7 @@ impl RemappingRequest {
 
     /// Returns the remapping identifier.
     #[must_use]
-    pub fn id(&self) -> &RemappingId {
+    pub const fn id(&self) -> &RemappingId {
         &self.id
     }
 
@@ -653,37 +604,37 @@ impl RemappingRequest {
 
     /// Returns the semantic revision.
     #[must_use]
-    pub fn semantic_revision(&self) -> &SemanticRevision {
+    pub const fn semantic_revision(&self) -> &SemanticRevision {
         &self.semantic_revision
     }
 
     /// Returns the execution generation.
     #[must_use]
-    pub fn execution_generation(&self) -> &ExecutionGeneration {
+    pub const fn execution_generation(&self) -> &ExecutionGeneration {
         &self.execution_generation
     }
 
     /// Returns the expected current mapping revision.
     #[must_use]
-    pub fn current_mapping_revision(&self) -> &MappingRevision {
+    pub const fn current_mapping_revision(&self) -> &MappingRevision {
         &self.current_mapping_revision
     }
 
     /// Returns the current mapping.
     #[must_use]
-    pub fn current_mapping(&self) -> &QubitMapping {
+    pub const fn current_mapping(&self) -> &QubitMapping {
         &self.current_mapping
     }
 
     /// Returns the replacement mapping.
     #[must_use]
-    pub fn replacement_mapping(&self) -> &QubitMapping {
+    pub const fn replacement_mapping(&self) -> &QubitMapping {
         &self.replacement_mapping
     }
 
     /// Returns the optional logical domain.
     #[must_use]
-    pub fn logical_domain(&self) -> Option<MappingDomain> {
+    pub const fn logical_domain(&self) -> Option<MappingDomain> {
         self.logical_domain
     }
 
@@ -713,7 +664,7 @@ impl RemappingRequest {
         if let Some(domain) = domain {
             for entry in replacement.iter() {
                 if !domain.contains(entry.logical()) {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::InvalidConfiguration,
                     ));
                 }
@@ -721,7 +672,7 @@ impl RemappingRequest {
 
             for entry in current.iter() {
                 if !domain.contains(entry.logical()) {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::InvalidConfiguration,
                     ));
                 }
@@ -735,7 +686,7 @@ impl RemappingRequest {
     where
         E: fmt::Display,
     {
-        ResilienceError::new(ResilienceErrorCode::InvalidConfiguration)
+        ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration)
     }
 }
 
@@ -771,31 +722,31 @@ impl PreparedRemapping {
 
     /// Returns the remapping identifier.
     #[must_use]
-    pub fn id(&self) -> &RemappingId {
+    pub const fn id(&self) -> &RemappingId {
         &self.id
     }
 
     /// Returns the semantic revision.
     #[must_use]
-    pub fn semantic_revision(&self) -> &SemanticRevision {
+    pub const fn semantic_revision(&self) -> &SemanticRevision {
         &self.semantic_revision
     }
 
     /// Returns the execution generation.
     #[must_use]
-    pub fn execution_generation(&self) -> &ExecutionGeneration {
+    pub const fn execution_generation(&self) -> &ExecutionGeneration {
         &self.execution_generation
     }
 
     /// Returns the expected source mapping revision.
     #[must_use]
-    pub fn expected_mapping_revision(&self) -> &MappingRevision {
+    pub const fn expected_mapping_revision(&self) -> &MappingRevision {
         &self.expected_mapping_revision
     }
 
     /// Returns the candidate mapping.
     #[must_use]
-    pub fn replacement_mapping(&self) -> &QubitMapping {
+    pub const fn replacement_mapping(&self) -> &QubitMapping {
         &self.replacement_mapping
     }
 
@@ -807,13 +758,13 @@ impl PreparedRemapping {
 
     /// Returns the number of changed logical assignments.
     #[must_use]
-    pub fn change_count(&self) -> usize {
+    pub const fn change_count(&self) -> usize {
         self.changes.len()
     }
 
     /// Returns whether the candidate changes no mapping entry.
     #[must_use]
-    pub fn is_noop(&self) -> bool {
+    pub const fn is_noop(&self) -> bool {
         self.changes.is_empty()
     }
 }
@@ -834,7 +785,8 @@ pub struct RemappingCommitContext {
 
 impl RemappingCommitContext {
     /// Creates a commit context.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         execution_generation: ExecutionGeneration,
         mapping_revision: MappingRevision,
         semantic_revision: SemanticRevision,
@@ -848,19 +800,19 @@ impl RemappingCommitContext {
 
     /// Returns the current execution generation.
     #[must_use]
-    pub fn execution_generation(&self) -> &ExecutionGeneration {
+    pub const fn execution_generation(&self) -> &ExecutionGeneration {
         &self.execution_generation
     }
 
     /// Returns the current mapping revision.
     #[must_use]
-    pub fn mapping_revision(&self) -> &MappingRevision {
+    pub const fn mapping_revision(&self) -> &MappingRevision {
         &self.mapping_revision
     }
 
     /// Returns the current semantic revision.
     #[must_use]
-    pub fn semantic_revision(&self) -> &SemanticRevision {
+    pub const fn semantic_revision(&self) -> &SemanticRevision {
         &self.semantic_revision
     }
 }
@@ -887,31 +839,31 @@ pub struct RemappingResult {
 impl RemappingResult {
     /// Returns the remapping identifier.
     #[must_use]
-    pub fn id(&self) -> &RemappingId {
+    pub const fn id(&self) -> &RemappingId {
         &self.id
     }
 
     /// Returns the semantic revision.
     #[must_use]
-    pub fn semantic_revision(&self) -> &SemanticRevision {
+    pub const fn semantic_revision(&self) -> &SemanticRevision {
         &self.semantic_revision
     }
 
     /// Returns the execution generation.
     #[must_use]
-    pub fn execution_generation(&self) -> &ExecutionGeneration {
+    pub const fn execution_generation(&self) -> &ExecutionGeneration {
         &self.execution_generation
     }
 
     /// Returns the previous mapping revision.
     #[must_use]
-    pub fn previous_mapping_revision(&self) -> &MappingRevision {
+    pub const fn previous_mapping_revision(&self) -> &MappingRevision {
         &self.previous_mapping_revision
     }
 
     /// Returns the committed mapping candidate.
     #[must_use]
-    pub fn mapping(&self) -> &QubitMapping {
+    pub const fn mapping(&self) -> &QubitMapping {
         &self.mapping
     }
 
@@ -923,13 +875,13 @@ impl RemappingResult {
 
     /// Returns the number of changed assignments.
     #[must_use]
-    pub fn change_count(&self) -> usize {
+    pub const fn change_count(&self) -> usize {
         self.changes.len()
     }
 
     /// Returns whether the committed candidate was a no-op.
     #[must_use]
-    pub fn is_noop(&self) -> bool {
+    pub const fn is_noop(&self) -> bool {
         self.changes.is_empty()
     }
 }
@@ -980,26 +932,32 @@ impl RemappingAdapter {
     /// - check calibration;
     /// - run routing;
     /// - mutate execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate`, `require_complete` or `validate_domain_consistency` fails.
     pub fn preflight(&self, request: &RemappingRequest) -> ResilienceResult<()> {
         request
             .current_mapping
             .validate()
-            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+            .map_err(|_| ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration))?;
 
         request
             .replacement_mapping
             .validate()
-            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+            .map_err(|_| ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration))?;
 
         if request.require_complete_mapping {
-            let domain = request
-                .logical_domain
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+            let domain = request.logical_domain.ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration)
+            })?;
 
             request
                 .replacement_mapping
                 .require_complete(domain)
-                .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+                .map_err(|_| {
+                    ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration)
+                })?;
         }
 
         if request.logical_domain.is_some() {
@@ -1012,6 +970,10 @@ impl RemappingAdapter {
     /// Prepares a remapping candidate.
     ///
     /// Preparation does not commit external execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `preflight` fails.
     pub fn prepare(&self, request: &RemappingRequest) -> ResilienceResult<PreparedRemapping> {
         self.preflight(request)?;
 
@@ -1025,6 +987,10 @@ impl RemappingAdapter {
     /// state store.
     ///
     /// Stale candidates are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn commit(
         &self,
         prepared: PreparedRemapping,
@@ -1034,15 +1000,13 @@ impl RemappingAdapter {
             || prepared.semantic_revision != *context.semantic_revision()
             || prepared.expected_mapping_revision != *context.mapping_revision()
         {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::StaleExecutionState,
-            ));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         prepared
             .replacement_mapping
             .validate()
-            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+            .map_err(|_| ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration))?;
 
         Ok(RemappingResult {
             id: prepared.id,
@@ -1058,6 +1022,10 @@ impl RemappingAdapter {
     ///
     /// This is useful for callers that require an explicit candidate before
     /// entering the transactional commit stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn prepare_remapping(
         &self,
         request: &RemappingRequest,
@@ -1068,6 +1036,10 @@ impl RemappingAdapter {
     /// Performs prepare followed by commit.
     ///
     /// The caller must still supply authoritative commit state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `prepare` fails.
     pub fn remap(
         &self,
         request: &RemappingRequest,
@@ -1078,14 +1050,13 @@ impl RemappingAdapter {
     }
 
     fn validate_domain_consistency(request: &RemappingRequest) -> ResilienceResult<()> {
-        let domain = match request.logical_domain {
-            Some(domain) => domain,
-            None => return Ok(()),
+        let Some(domain) = request.logical_domain else {
+            return Ok(());
         };
 
         for entry in request.current_mapping.iter() {
             if !domain.contains(entry.logical()) {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidConfiguration,
                 ));
             }
@@ -1093,7 +1064,7 @@ impl RemappingAdapter {
 
         for entry in request.replacement_mapping.iter() {
             if !domain.contains(entry.logical()) {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidConfiguration,
                 ));
             }
@@ -1151,36 +1122,40 @@ pub fn calculate_changes(current: &QubitMapping, replacement: &QubitMapping) -> 
                 let current_logical = current_entry.logical();
                 let replacement_logical = replacement_entry.logical();
 
-                if current_logical < replacement_logical {
-                    changes.push(MappingChange::new(
-                        current_logical,
-                        Some(current_entry.physical()),
-                        None,
-                    ));
-
-                    current_iter.next();
-                } else if replacement_logical < current_logical {
-                    changes.push(MappingChange::new(
-                        replacement_logical,
-                        None,
-                        Some(replacement_entry.physical()),
-                    ));
-
-                    replacement_iter.next();
-                } else {
-                    let current_physical = current_entry.physical();
-                    let replacement_physical = replacement_entry.physical();
-
-                    if current_physical != replacement_physical {
+                match current_logical.cmp(&replacement_logical) {
+                    core::cmp::Ordering::Less => {
                         changes.push(MappingChange::new(
                             current_logical,
-                            Some(current_physical),
-                            Some(replacement_physical),
+                            Some(current_entry.physical()),
+                            None,
                         ));
-                    }
 
-                    current_iter.next();
-                    replacement_iter.next();
+                        current_iter.next();
+                    }
+                    core::cmp::Ordering::Greater => {
+                        changes.push(MappingChange::new(
+                            replacement_logical,
+                            None,
+                            Some(replacement_entry.physical()),
+                        ));
+
+                        replacement_iter.next();
+                    }
+                    core::cmp::Ordering::Equal => {
+                        let current_physical = current_entry.physical();
+                        let replacement_physical = replacement_entry.physical();
+
+                        if current_physical != replacement_physical {
+                            changes.push(MappingChange::new(
+                                current_logical,
+                                Some(current_physical),
+                                Some(replacement_physical),
+                            ));
+                        }
+
+                        current_iter.next();
+                        replacement_iter.next();
+                    }
                 }
             }
         }
@@ -1214,6 +1189,10 @@ pub struct RemappingStatistics {
 impl RemappingStatistics {
     /// Calculates statistics from two mappings.
     #[must_use]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     pub fn from_mappings(current: &QubitMapping, replacement: &QubitMapping) -> Self {
         let changes = calculate_changes(current, replacement);
 
@@ -1236,20 +1215,22 @@ impl RemappingStatistics {
             }
         }
 
-        let current_len = current.len();
-        let changed_logical = changes.len();
-
-        let unchanged = current_len.saturating_sub(removed.saturating_add(changed));
+        // A current assignment either survives as it was, moves, or is
+        // removed; `changed` counts the latter two, so that `changed` and
+        // `unchanged` together cover every current assignment. New
+        // assignments are counted in `added`.
+        let changed_current = changed.saturating_add(removed);
+        let unchanged = current.len().saturating_sub(changed_current);
 
         Self {
-            changed: changed_logical,
+            changed: changed_current,
             added,
             removed,
             unchanged,
         }
     }
 
-    /// Number of changed logical assignments.
+    /// Number of current assignments that moved or were removed.
     #[must_use]
     pub const fn changed(self) -> usize {
         self.changed
@@ -1291,6 +1272,10 @@ impl RemappingStatistics {
 ///
 /// It is useful to routing, planning and verification integration code that
 /// needs to validate a candidate before constructing a full request.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when `validate` or `require_complete` fails.
 pub fn validate_replacement(
     current: &QubitMapping,
     replacement: &QubitMapping,
@@ -1299,16 +1284,16 @@ pub fn validate_replacement(
 ) -> ResilienceResult<()> {
     current
         .validate()
-        .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+        .map_err(|_| ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration))?;
 
     replacement
         .validate()
-        .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+        .map_err(|_| ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration))?;
 
     if let Some(domain) = logical_domain {
         for entry in current.iter() {
             if !domain.contains(entry.logical()) {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidConfiguration,
                 ));
             }
@@ -1316,19 +1301,19 @@ pub fn validate_replacement(
 
         for entry in replacement.iter() {
             if !domain.contains(entry.logical()) {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidConfiguration,
                 ));
             }
         }
 
         if require_complete {
-            replacement
-                .require_complete(domain)
-                .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?;
+            replacement.require_complete(domain).map_err(|_| {
+                ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration)
+            })?;
         }
     } else if require_complete {
-        return Err(ResilienceError::new(
+        return Err(ResilienceError::from_code(
             ResilienceErrorCode::InvalidConfiguration,
         ));
     }
@@ -1667,7 +1652,7 @@ mod tests {
             generation("execution-1"),
             revision("mapping-1"),
             current.clone(),
-            current.clone(),
+            current,
         )
         .expect("no-op request should be valid");
 

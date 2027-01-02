@@ -235,7 +235,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionOutput, DetectionSequence,
-    DetectionSignal, DetectorIdentity, ObservationId, SignalId,
+    DetectionSignal, ObservationId, SignalId,
 };
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 use crate::quantum::resilience::model::incident::Incident;
@@ -278,7 +278,7 @@ impl DiagnosisId {
     ///
     /// Returns `None` for zero.
     #[must_use]
-    pub const fn from_u64(value: u64) -> Option<Self> {
+    pub fn from_u64(value: u64) -> Option<Self> {
         NonZeroU64::new(value).map(Self)
     }
 
@@ -306,7 +306,7 @@ impl fmt::Display for DiagnosisId {
 /// - classifier.rs;
 /// - correlation.rs;
 /// - localization.rs;
-/// - root_cause.rs;
+/// - `root_cause.rs`;
 /// - confidence.rs;
 /// - future domain-specific diagnosis modules.
 ///
@@ -322,12 +322,18 @@ impl ContributorIdentity {
     ///
     /// Empty names and versions are rejected because they cannot form a stable
     /// machine-readable identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>, version: impl Into<String>) -> ResilienceResult<Self> {
         let name = name.into();
         let version = version.into();
 
         if name.trim().is_empty() || version.trim().is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         Ok(Self { name, version })
@@ -429,7 +435,7 @@ pub enum DiagnosisCategory {
 impl DiagnosisCategory {
     /// Returns a stable machine-readable category string.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::NoCondition => "no_condition",
             Self::Anomaly => "anomaly",
@@ -471,14 +477,20 @@ impl DiagnosisCategory {
 /// recovery success probability.
 ///
 /// The value is finite and lies in `[0, 1]`.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DiagnosisConfidence(f64);
 
 impl DiagnosisConfidence {
     /// Creates validated diagnosis confidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: f64) -> ResilienceResult<Self> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         Ok(Self(value))
@@ -532,9 +544,17 @@ impl DiagnosisConfidence {
 
 impl Eq for DiagnosisConfidence {}
 
+impl PartialOrd for DiagnosisConfidence {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 impl Ord for DiagnosisConfidence {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.partial_cmp(other).unwrap_or(Ordering::Equal)
+        // The value is finite by construction, so the numeric comparison is
+        // always defined.
+        self.0.partial_cmp(&other.0).unwrap_or(Ordering::Equal)
     }
 }
 
@@ -569,6 +589,10 @@ impl EvidenceReference {
     /// The floating-point confidence is represented by its exact bit pattern
     /// for deterministic equality and ordering. No arithmetic interpretation
     /// is performed here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input is invalid.
     pub fn from_signal(signal: &DetectionSignal) -> ResilienceResult<Self> {
         let detector =
             ContributorIdentity::new(signal.detector().name(), signal.detector().version())?;
@@ -597,7 +621,7 @@ impl EvidenceReference {
 
     /// Returns the detector identity.
     #[must_use]
-    pub fn detector(&self) -> &ContributorIdentity {
+    pub const fn detector(&self) -> &ContributorIdentity {
         &self.detector
     }
 
@@ -611,6 +635,10 @@ impl EvidenceReference {
     ///
     /// The original detection contract guarantees a normalized finite value,
     /// therefore reconstruction is expected to succeed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn confidence(&self) -> ResilienceResult<DetectionConfidence> {
         let value = f64::from_bits(self.confidence_bits);
 
@@ -699,7 +727,7 @@ impl DiagnosisFinding {
 
     /// Returns the contributor that produced the finding.
     #[must_use]
-    pub fn contributor(&self) -> &ContributorIdentity {
+    pub const fn contributor(&self) -> &ContributorIdentity {
         &self.contributor
     }
 
@@ -714,13 +742,13 @@ impl DiagnosisFinding {
 
     /// Returns whether this finding has actionable semantic content.
     #[must_use]
-    pub fn is_actionable(&self) -> bool {
+    pub const fn is_actionable(&self) -> bool {
         self.category.is_actionable()
     }
 
     /// Returns the number of distinct evidence references.
     #[must_use]
-    pub fn evidence_count(&self) -> usize {
+    pub const fn evidence_count(&self) -> usize {
         self.evidence.len()
     }
 }
@@ -735,7 +763,7 @@ impl DiagnosisFinding {
 ///
 /// A large distributed system can provide many detector outputs; a small
 /// system can provide one. No fixed cardinality is assumed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DiagnosisRequest {
     diagnosis_id: DiagnosisId,
     sequence: DetectionSequence,
@@ -793,7 +821,7 @@ impl DiagnosisRequest {
 
     /// Returns the associated incident, if one exists.
     #[must_use]
-    pub fn incident(&self) -> Option<&Incident> {
+    pub const fn incident(&self) -> Option<&Incident> {
         self.incident.as_ref()
     }
 
@@ -811,13 +839,13 @@ impl DiagnosisRequest {
 
     /// Returns whether the request contains any detector output.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.outputs.is_empty()
     }
 
     /// Returns the number of detector outputs.
     #[must_use]
-    pub fn output_count(&self) -> usize {
+    pub const fn output_count(&self) -> usize {
         self.outputs.len()
     }
 }
@@ -852,7 +880,11 @@ pub struct Diagnosis {
 }
 
 impl Diagnosis {
-    fn new(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    const fn new(
         id: DiagnosisId,
         sequence: DetectionSequence,
         findings: Vec<DiagnosisFinding>,
@@ -924,7 +956,7 @@ impl Diagnosis {
 
     /// Returns whether no diagnosis finding was produced.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.findings.is_empty()
     }
 
@@ -996,6 +1028,10 @@ pub trait DiagnosisContributor {
     fn identity(&self) -> &ContributorIdentity;
 
     /// Produces diagnosis findings from the supplied request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>>;
 
     /// Returns whether the contributor is currently available.
@@ -1024,6 +1060,10 @@ pub trait DiagnosisContributorObject {
     fn identity(&self) -> &ContributorIdentity;
 
     /// Runs diagnosis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>>;
 
     /// Returns availability.
@@ -1245,6 +1285,10 @@ impl Diagnostician {
     /// ```
     ///
     /// No recovery or adaptation occurs here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_request`, `collect_evidence`, `diagnose` or `validate_finding` fails.
     pub fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Diagnosis> {
         self.validate_request(request)?;
 
@@ -1260,7 +1304,9 @@ impl Diagnostician {
                     continue;
                 }
 
-                return Err(ResilienceError::new(ResilienceErrorCode::DiagnosisFailed));
+                return Err(ResilienceError::from_code(
+                    ResilienceErrorCode::DiagnosisFailed,
+                ));
             }
 
             let contributor_identity = contributor.identity().clone();
@@ -1280,7 +1326,9 @@ impl Diagnostician {
         let conflict = detect_conflict(&findings);
 
         if conflict && self.config.reject_conflicting_findings() {
-            return Err(ResilienceError::new(ResilienceErrorCode::DiagnosisConflict));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::DiagnosisConflict,
+            ));
         }
 
         let contributors = contributors.into_iter().collect();
@@ -1299,21 +1347,21 @@ impl Diagnostician {
 
     fn validate_request(&self, request: &DiagnosisRequest) -> ResilienceResult<()> {
         if self.config.reject_empty_input() && request.is_empty() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InsufficientEvidence,
             ));
         }
 
         for output in request.outputs() {
             if output.metadata().sequence() != request.sequence() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::DetectionInconsistent,
                 ));
             }
 
             for signal in output.signals() {
                 if signal.sequence() != request.sequence() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::DetectionInconsistent,
                     ));
                 }
@@ -1322,7 +1370,7 @@ impl Diagnostician {
 
         if let Some(incident) = request.incident() {
             if !incident.is_structurally_valid() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvariantViolation,
                 ));
             }
@@ -1385,7 +1433,7 @@ fn validate_finding(finding: &DiagnosisFinding) -> ResilienceResult<()> {
     if finding.contributor().name().trim().is_empty()
         || finding.contributor().version().trim().is_empty()
     {
-        return Err(ResilienceError::new(
+        return Err(ResilienceError::from_code(
             ResilienceErrorCode::InvariantViolation,
         ));
     }
@@ -1395,7 +1443,7 @@ fn validate_finding(finding: &DiagnosisFinding) -> ResilienceResult<()> {
     for evidence in finding.evidence() {
         if let Some(previous) = previous {
             if previous >= evidence {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvariantViolation,
                 ));
             }
@@ -1482,12 +1530,16 @@ fn detect_conflict(findings: &[DiagnosisFinding]) -> bool {
 ///
 /// For long-running systems, prefer [`Diagnostician`] so contributor state and
 /// configuration remain explicit.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn diagnose_with_contributors(
     request: &DiagnosisRequest,
     config: DiagnosticianConfig,
-    contributors: &mut [Box<dyn DiagnosisContributorObject>],
+    contributors: Vec<Box<dyn DiagnosisContributorObject>>,
 ) -> ResilienceResult<Diagnosis> {
-    let mut diagnostician = Diagnostician::new(config, std::mem::take(&mut contributors.to_vec()));
+    let mut diagnostician = Diagnostician::new(config, contributors);
 
     diagnostician.diagnose(request)
 }
@@ -1513,13 +1565,21 @@ pub struct DetectionClassificationContributor {
 
 impl DetectionClassificationContributor {
     /// Creates the baseline contributor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(version: impl Into<String>) -> ResilienceResult<Self> {
         Ok(Self {
             identity: ContributorIdentity::new("zamani.detection-classification", version)?,
         })
     }
 
-    fn category(classification: DetectionClassification) -> DiagnosisCategory {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    const fn category(classification: DetectionClassification) -> DiagnosisCategory {
         match classification {
             DetectionClassification::NoCondition => DiagnosisCategory::NoCondition,
             DetectionClassification::Anomaly => DiagnosisCategory::Anomaly,
@@ -1589,6 +1649,10 @@ mod tests {
     }
 
     impl StaticContributor {
+        #[allow(
+            clippy::expect_used,
+            reason = "tests stop at the first broken fixture with a message naming it"
+        )]
         fn new(name: &str, category: DiagnosisCategory, confidence: DiagnosisConfidence) -> Self {
             Self {
                 identity: ContributorIdentity::new(name, "1")
@@ -1620,10 +1684,18 @@ mod tests {
         }
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn diagnosis_id(value: u64) -> DiagnosisId {
         DiagnosisId::new(NonZeroU64::new(value).expect("test diagnosis ID must be non-zero"))
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn sequence(value: u64) -> DetectionSequence {
         DetectionSequence::new(NonZeroU64::new(value).expect("test sequence must be non-zero"))
     }
@@ -1710,6 +1782,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn finding_normalizes_evidence_order() {
         let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
@@ -1727,6 +1803,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn strongest_finding_is_deterministic() {
         let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
@@ -1766,6 +1846,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn conflict_detection_is_conservative() {
         let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
@@ -1789,6 +1873,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn multiple_actionable_categories_are_not_automatically_conflicts() {
         let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
@@ -1812,6 +1900,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn security_plus_other_actionable_category_is_conflict() {
         let contributor = ContributorIdentity::new("test", "1").expect("valid test contributor");
 
@@ -1832,5 +1924,109 @@ mod tests {
         );
 
         assert!(detect_conflict(&[security, hardware]));
+    }
+
+    fn empty_request() -> DiagnosisRequest {
+        DiagnosisRequest::new(
+            diagnosis_id(1),
+            sequence(1),
+            None,
+            Vec::<DetectionOutput>::new(),
+            false,
+        )
+    }
+
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
+    fn contributor(
+        name: &str,
+        category: DiagnosisCategory,
+        confidence: f64,
+    ) -> Box<dyn DiagnosisContributorObject> {
+        Box::new(StaticContributor::new(
+            name,
+            category,
+            DiagnosisConfidence::new(confidence).expect("valid test confidence"),
+        ))
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
+    fn registered_contributors_all_report_findings() {
+        let mut diagnostician = Diagnostician::empty();
+        diagnostician.register(contributor("hardware", DiagnosisCategory::Hardware, 0.9));
+        diagnostician.register(contributor("routing", DiagnosisCategory::Routing, 0.4));
+
+        assert_eq!(diagnostician.contributor_count(), 2);
+
+        let diagnosis = diagnostician
+            .diagnose(&empty_request())
+            .expect("diagnosis must succeed");
+
+        assert_eq!(diagnosis.findings().len(), 2);
+        assert_eq!(diagnosis.contributors().len(), 2);
+        assert_eq!(
+            diagnosis
+                .strongest_finding()
+                .map(|finding| finding.category().clone()),
+            Some(DiagnosisCategory::Hardware)
+        );
+    }
+
+    #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
+    fn diagnosis_does_not_depend_on_registration_order() {
+        let forward = diagnose_with_contributors(
+            &empty_request(),
+            DiagnosticianConfig::default(),
+            vec![
+                contributor("a", DiagnosisCategory::Hardware, 0.7),
+                contributor("b", DiagnosisCategory::Scheduling, 0.7),
+            ],
+        )
+        .expect("forward diagnosis must succeed");
+
+        let reverse = diagnose_with_contributors(
+            &empty_request(),
+            DiagnosticianConfig::default(),
+            vec![
+                contributor("b", DiagnosisCategory::Scheduling, 0.7),
+                contributor("a", DiagnosisCategory::Hardware, 0.7),
+            ],
+        )
+        .expect("reverse diagnosis must succeed");
+
+        assert_eq!(forward.findings(), reverse.findings());
+        assert_eq!(forward.contributors(), reverse.contributors());
+    }
+
+    #[test]
+    fn conflicting_findings_are_rejected_when_configured() {
+        let contributors = || {
+            vec![
+                contributor("security", DiagnosisCategory::Security, 0.8),
+                contributor("hardware", DiagnosisCategory::Hardware, 0.8),
+            ]
+        };
+
+        // Tolerated by default.
+        assert!(diagnose_with_contributors(
+            &empty_request(),
+            DiagnosticianConfig::default(),
+            contributors()
+        )
+        .is_ok());
+
+        // Refused when the caller asks for it.
+        let strict = DiagnosticianConfig::new(true, false, true);
+        assert!(diagnose_with_contributors(&empty_request(), strict, contributors()).is_err());
     }
 }

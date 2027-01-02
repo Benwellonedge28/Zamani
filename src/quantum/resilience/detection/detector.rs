@@ -407,14 +407,20 @@ impl DetectorIdentity {
     ///
     /// Empty names or versions are rejected because they cannot provide a
     /// stable machine-readable identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>, version: impl Into<String>) -> ResilienceResult<Self> {
         let name = name.into();
         let version = version.into();
 
         if name.trim().is_empty() || version.trim().is_empty() {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidArgument,
+                ),
+            );
         }
 
         Ok(Self { name, version })
@@ -458,11 +464,13 @@ impl ObservationId {
     ///
     /// Zero is rejected because it is reserved as the absence/default value
     /// and therefore cannot be a valid observation identity.
+    #[must_use]
     pub const fn new(value: NonZeroU64) -> Self {
         Self(value)
     }
 
     /// Creates an observation ID from a raw non-zero value.
+    #[must_use]
     pub const fn from_u64(value: u64) -> Option<Self> {
         match NonZeroU64::new(value) {
             Some(value) => Some(Self(value)),
@@ -498,11 +506,13 @@ pub struct DetectionSequence(NonZeroU64);
 
 impl DetectionSequence {
     /// Creates a sequence identity.
+    #[must_use]
     pub const fn new(value: NonZeroU64) -> Self {
         Self(value)
     }
 
     /// Creates a sequence identity from a raw non-zero value.
+    #[must_use]
     pub const fn from_u64(value: u64) -> Option<Self> {
         match NonZeroU64::new(value) {
             Some(value) => Some(Self(value)),
@@ -554,7 +564,7 @@ pub enum ObservationSource {
 impl ObservationSource {
     /// Returns a stable machine-readable representation.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Runtime => "runtime",
             Self::Hardware => "hardware",
@@ -699,7 +709,7 @@ pub enum ObservationPayload {
 impl ObservationPayload {
     /// Returns whether this payload contains a finite floating-point value.
     #[must_use]
-    pub fn is_finite(&self) -> bool {
+    pub const fn is_finite(&self) -> bool {
         match self {
             Self::Float(value) => value.is_finite(),
             _ => true,
@@ -741,6 +751,10 @@ impl DetectionObservation {
     /// Validation is intentionally limited to structural properties owned by
     /// this contract. Domain-specific validation remains with the producer and
     /// concrete detector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         id: ObservationId,
         sequence: DetectionSequence,
@@ -750,9 +764,11 @@ impl DetectionObservation {
         payload: ObservationPayload,
     ) -> ResilienceResult<Self> {
         if !payload.is_finite() {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidDetectionInput,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidDetectionInput,
+                ),
+            );
         }
 
         Ok(Self {
@@ -879,7 +895,7 @@ where
 {
     /// Creates detector input from an explicit context and observation stream.
     #[must_use]
-    pub fn new(context: &'a DetectionContext, observations: I) -> Self {
+    pub const fn new(context: &'a DetectionContext, observations: I) -> Self {
         Self {
             context,
             observations,
@@ -988,11 +1004,17 @@ pub struct DetectionConfidence(f64);
 
 impl DetectionConfidence {
     /// Creates confidence after validating that it is finite and in `[0, 1]`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: f64) -> ResilienceResult<Self> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidArgument,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidArgument,
+                ),
+            );
         }
 
         Ok(Self(value))
@@ -1027,11 +1049,13 @@ pub struct SignalId(NonZeroU64);
 
 impl SignalId {
     /// Creates a signal ID from a non-zero value.
+    #[must_use]
     pub const fn new(value: NonZeroU64) -> Self {
         Self(value)
     }
 
     /// Creates a signal ID from a raw value.
+    #[must_use]
     pub const fn from_u64(value: u64) -> Option<Self> {
         match NonZeroU64::new(value) {
             Some(value) => Some(Self(value)),
@@ -1066,7 +1090,8 @@ pub struct DetectionSignal {
 
 impl DetectionSignal {
     /// Creates a normalized detection signal.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: SignalId,
         detector: DetectorIdentity,
         classification: DetectionClassification,
@@ -1204,7 +1229,7 @@ impl DetectionOutput {
     /// The caller owns the collection size and therefore controls resource
     /// consumption according to its execution policy.
     #[must_use]
-    pub fn new(metadata: DetectionMetadata, signals: Vec<DetectionSignal>) -> Self {
+    pub const fn new(metadata: DetectionMetadata, signals: Vec<DetectionSignal>) -> Self {
         Self { metadata, signals }
     }
 
@@ -1222,13 +1247,13 @@ impl DetectionOutput {
 
     /// Returns whether no signals were produced.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.signals.is_empty()
     }
 
     /// Returns the number of normalized signals.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.signals.len()
     }
 
@@ -1282,6 +1307,10 @@ pub trait Detector {
     /// The input iterator is single-pass. Implementations that require
     /// multiple passes must explicitly buffer or summarize the observations
     /// according to their own resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn detect<'a, I>(&mut self, input: DetectionInput<'a, I>) -> ResilienceResult<DetectionOutput>
     where
         I: Iterator<Item = &'a DetectionObservation>;
@@ -1320,6 +1349,10 @@ pub trait DetectorObject {
     ///
     /// This adapter intentionally exists at the object boundary. It avoids
     /// exposing generic associated iterator types through registry APIs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn detect_slice(
         &mut self,
         context: &DetectionContext,
@@ -1376,6 +1409,10 @@ where
 /// Detector ordering is the ordering supplied by the caller.
 ///
 /// No detector count is hard-coded.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when `detect_slice` fails.
 pub fn detect_with_all(
     detectors: &mut [Box<dyn DetectorObject>],
     context: &DetectionContext,
@@ -1413,6 +1450,10 @@ pub fn detect_with_all(
 /// The implementation uses a caller-owned `BTreeSet`, avoiding a hidden global
 /// registry and keeping memory proportional to the number of observations
 /// actually validated.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_observations<'a, I>(
     context: &DetectionContext,
     observations: I,
@@ -1427,33 +1468,43 @@ where
 
     for observation in observations {
         if observation.sequence() != context.sequence() {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::DetectionInconsistent,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::DetectionInconsistent,
+                ),
+            );
         }
 
         if !ids.insert(observation.id()) {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::DetectionInconsistent,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::DetectionInconsistent,
+                ),
+            );
         }
 
         if !observation.payload().is_finite() {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidDetectionInput,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidDetectionInput,
+                ),
+            );
         }
 
         if context.require_verified_observations() && !observation.trust().is_verified() {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::UntrustedObservation,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::UntrustedObservation,
+                ),
+            );
         }
 
         if !context.allow_stale_observations() && observation.freshness().is_stale() {
-            return Err(crate::quantum::resilience::errors::ResilienceError::new(
-                crate::quantum::resilience::errors::ResilienceErrorCode::DetectionDataStale,
-            ));
+            return Err(
+                crate::quantum::resilience::errors::ResilienceError::from_code(
+                    crate::quantum::resilience::errors::ResilienceErrorCode::DetectionDataStale,
+                ),
+            );
         }
 
         validated.push(observation);

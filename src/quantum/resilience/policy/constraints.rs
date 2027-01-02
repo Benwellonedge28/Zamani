@@ -102,7 +102,7 @@
 #![deny(unused_must_use)]
 
 use std::fmt;
-use std::num::{NonZeroU64, NonZeroUsize};
+use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -133,12 +133,13 @@ pub const RESILIENCE_CONSTRAINTS_SCHEMA_VERSION: u16 = 1;
 // =============================================================================
 
 /// Defines how a violated constraint affects a candidate execution plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ConstraintStrength {
     /// A preference that may be violated when policy explicitly permits it.
     Advisory,
 
     /// A requirement that must be satisfied for normal acceptance.
+    #[default]
     Required,
 
     /// A safety/semantic requirement whose violation makes the candidate
@@ -146,14 +147,9 @@ pub enum ConstraintStrength {
     Mandatory,
 }
 
-impl Default for ConstraintStrength {
-    fn default() -> Self {
-        Self::Required
-    }
-}
-
 impl ConstraintStrength {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Advisory => "advisory",
@@ -163,11 +159,13 @@ impl ConstraintStrength {
     }
 
     /// Returns whether the constraint is non-negotiable.
+    #[must_use]
     pub const fn is_mandatory(self) -> bool {
         matches!(self, Self::Mandatory)
     }
 
     /// Returns whether the constraint must normally be satisfied.
+    #[must_use]
     pub const fn is_required_or_stronger(self) -> bool {
         !matches!(self, Self::Advisory)
     }
@@ -204,6 +202,7 @@ pub enum ConstraintKnowledge {
 
 impl ConstraintKnowledge {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Known => "known",
@@ -213,6 +212,7 @@ impl ConstraintKnowledge {
     }
 
     /// Returns whether the fact is sufficiently explicit for strict policy.
+    #[must_use]
     pub const fn is_known(self) -> bool {
         matches!(self, Self::Known)
     }
@@ -246,6 +246,7 @@ pub enum UnknownConstraintBehavior {
 
 impl UnknownConstraintBehavior {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Reject => "reject",
@@ -270,6 +271,10 @@ impl fmt::Display for UnknownConstraintBehavior {
 /// These constraints describe the computation rather than its hardware
 /// realization.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SemanticConstraints {
     /// Strength of the semantic contract.
     strength: ConstraintStrength,
@@ -321,7 +326,8 @@ impl Default for SemanticConstraints {
 
 impl SemanticConstraints {
     /// Creates the strict semantic contract.
-    pub const fn strict() -> Self {
+    #[must_use]
+    pub fn strict() -> Self {
         Self {
             strength: ConstraintStrength::Mandatory,
             required_logical_qubits: Arc::from([]),
@@ -336,51 +342,61 @@ impl SemanticConstraints {
     }
 
     /// Creates a configurable semantic contract from the strict baseline.
+    #[must_use]
     pub fn builder() -> SemanticConstraintsBuilder {
         SemanticConstraintsBuilder::default()
     }
 
     /// Returns the constraint strength.
+    #[must_use]
     pub const fn strength(&self) -> ConstraintStrength {
         self.strength
     }
 
     /// Returns required logical qubits.
+    #[must_use]
     pub fn required_logical_qubits(&self) -> &[QubitId] {
         self.required_logical_qubits.as_ref()
     }
 
     /// Returns whether logical identities must be preserved.
+    #[must_use]
     pub const fn preserve_logical_identity(&self) -> bool {
         self.preserve_logical_identity
     }
 
     /// Returns whether operation semantics must be preserved.
+    #[must_use]
     pub const fn preserve_operation_semantics(&self) -> bool {
         self.preserve_operation_semantics
     }
 
     /// Returns whether measurement semantics must be preserved.
+    #[must_use]
     pub const fn preserve_measurement_semantics(&self) -> bool {
         self.preserve_measurement_semantics
     }
 
     /// Returns whether classical dependencies must be preserved.
+    #[must_use]
     pub const fn preserve_classical_dependencies(&self) -> bool {
         self.preserve_classical_dependencies
     }
 
     /// Returns whether observable semantics must be preserved.
+    #[must_use]
     pub const fn preserve_observable_semantics(&self) -> bool {
         self.preserve_observable_semantics
     }
 
     /// Returns whether verification is mandatory before acceptance.
+    #[must_use]
     pub const fn require_verification(&self) -> bool {
         self.require_verification
     }
 
     /// Returns behavior for unknown facts.
+    #[must_use]
     pub const fn unknown_behavior(&self) -> UnknownConstraintBehavior {
         self.unknown_behavior
     }
@@ -388,6 +404,10 @@ impl SemanticConstraints {
 
 /// Builder for [`SemanticConstraints`].
 #[derive(Debug, Clone, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SemanticConstraintsBuilder {
     strength: ConstraintStrength,
     required_logical_qubits: Vec<QubitId>,
@@ -402,7 +422,8 @@ pub struct SemanticConstraintsBuilder {
 
 impl SemanticConstraintsBuilder {
     /// Sets constraint strength.
-    pub fn strength(mut self, strength: ConstraintStrength) -> Self {
+    #[must_use]
+    pub const fn strength(mut self, strength: ConstraintStrength) -> Self {
         self.strength = strength;
         self
     }
@@ -410,6 +431,7 @@ impl SemanticConstraintsBuilder {
     /// Replaces the required logical-qubit set.
     ///
     /// The supplied identifiers are canonical Zamani IR identifiers.
+    #[must_use]
     pub fn required_logical_qubits<I>(mut self, qubits: I) -> Self
     where
         I: IntoIterator<Item = QubitId>,
@@ -419,48 +441,56 @@ impl SemanticConstraintsBuilder {
     }
 
     /// Sets logical identity preservation.
+    #[must_use]
     pub const fn preserve_logical_identity(mut self, value: bool) -> Self {
         self.preserve_logical_identity = value;
         self
     }
 
     /// Sets operation-semantic preservation.
+    #[must_use]
     pub const fn preserve_operation_semantics(mut self, value: bool) -> Self {
         self.preserve_operation_semantics = value;
         self
     }
 
     /// Sets measurement-semantic preservation.
+    #[must_use]
     pub const fn preserve_measurement_semantics(mut self, value: bool) -> Self {
         self.preserve_measurement_semantics = value;
         self
     }
 
     /// Sets classical dependency preservation.
+    #[must_use]
     pub const fn preserve_classical_dependencies(mut self, value: bool) -> Self {
         self.preserve_classical_dependencies = value;
         self
     }
 
     /// Sets observable-semantic preservation.
+    #[must_use]
     pub const fn preserve_observable_semantics(mut self, value: bool) -> Self {
         self.preserve_observable_semantics = value;
         self
     }
 
     /// Sets verification requirement.
+    #[must_use]
     pub const fn require_verification(mut self, value: bool) -> Self {
         self.require_verification = value;
         self
     }
 
     /// Sets unknown-fact behavior.
+    #[must_use]
     pub const fn unknown_behavior(mut self, behavior: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = behavior;
         self
     }
 
     /// Builds an immutable semantic constraint set.
+    #[must_use]
     pub fn build(self) -> SemanticConstraints {
         SemanticConstraints {
             strength: self.strength,
@@ -514,6 +544,7 @@ pub enum ResourceDimension {
 
 impl ResourceDimension {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::LogicalQubits => "logical_qubits",
@@ -553,6 +584,7 @@ pub struct ResourceUpperBound {
 
 impl ResourceUpperBound {
     /// Creates a positive resource upper bound.
+    #[must_use]
     pub const fn new(value: NonZeroU64) -> Self {
         Self { value }
     }
@@ -563,6 +595,7 @@ impl ResourceUpperBound {
     }
 
     /// Returns the bound.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.value.get()
     }
@@ -598,6 +631,7 @@ pub struct ResourceConstraint {
 
 impl ResourceConstraint {
     /// Creates an unconstrained resource dimension.
+    #[must_use]
     pub const fn unconstrained(dimension: ResourceDimension) -> Self {
         Self {
             dimension,
@@ -611,41 +645,49 @@ impl ResourceConstraint {
     }
 
     /// Returns the resource dimension.
+    #[must_use]
     pub const fn dimension(&self) -> ResourceDimension {
         self.dimension
     }
 
     /// Returns the maximum requirement.
+    #[must_use]
     pub const fn maximum(&self) -> Option<ResourceUpperBound> {
         self.maximum
     }
 
     /// Returns the minimum requirement.
+    #[must_use]
     pub const fn minimum(&self) -> Option<NonZeroU64> {
         self.minimum
     }
 
     /// Returns constraint strength.
+    #[must_use]
     pub const fn strength(&self) -> ConstraintStrength {
         self.strength
     }
 
     /// Returns knowledge state.
+    #[must_use]
     pub const fn knowledge(&self) -> ConstraintKnowledge {
         self.knowledge
     }
 
     /// Returns unknown-fact behavior.
+    #[must_use]
     pub const fn unknown_behavior(&self) -> UnknownConstraintBehavior {
         self.unknown_behavior
     }
 
     /// Returns the optional stable identifier.
+    #[must_use]
     pub fn identifier(&self) -> Option<&str> {
         self.identifier.as_deref()
     }
 
     /// Creates a builder.
+    #[must_use]
     pub fn builder(dimension: ResourceDimension) -> ResourceConstraintBuilder {
         ResourceConstraintBuilder {
             dimension,
@@ -682,42 +724,49 @@ impl Default for ResourceConstraintBuilder {
 
 impl ResourceConstraintBuilder {
     /// Sets the maximum allowed resource requirement.
+    #[must_use]
     pub const fn maximum(mut self, maximum: ResourceUpperBound) -> Self {
         self.maximum = Some(maximum);
         self
     }
 
     /// Sets the maximum from a primitive value.
+    #[must_use]
     pub fn maximum_u64(mut self, maximum: u64) -> Self {
         self.maximum = ResourceUpperBound::from_u64(maximum);
         self
     }
 
     /// Sets the minimum required resource capacity.
-    pub fn minimum_u64(mut self, minimum: u64) -> Self {
+    #[must_use]
+    pub const fn minimum_u64(mut self, minimum: u64) -> Self {
         self.minimum = NonZeroU64::new(minimum);
         self
     }
 
     /// Sets constraint strength.
+    #[must_use]
     pub const fn strength(mut self, strength: ConstraintStrength) -> Self {
         self.strength = strength;
         self
     }
 
     /// Sets knowledge state.
+    #[must_use]
     pub const fn knowledge(mut self, knowledge: ConstraintKnowledge) -> Self {
         self.knowledge = knowledge;
         self
     }
 
     /// Sets unknown-fact behavior.
+    #[must_use]
     pub const fn unknown_behavior(mut self, behavior: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = behavior;
         self
     }
 
     /// Sets a stable caller-defined identifier.
+    #[must_use]
     pub fn identifier<S>(mut self, identifier: S) -> Self
     where
         S: Into<Arc<str>>,
@@ -730,6 +779,7 @@ impl ResourceConstraintBuilder {
     ///
     /// The method returns `None` if both bounds are absent and the caller
     /// supplied no meaningful resource constraint.
+    #[must_use]
     pub fn build(self) -> Option<ResourceConstraint> {
         if self.maximum.is_none() && self.minimum.is_none() {
             return None;
@@ -774,6 +824,7 @@ pub struct TemporalConstraints {
 
 impl TemporalConstraints {
     /// Creates an unconstrained temporal contract.
+    #[must_use]
     pub const fn unconstrained() -> Self {
         Self {
             maximum_execution_time: None,
@@ -784,6 +835,7 @@ impl TemporalConstraints {
     }
 
     /// Creates a builder.
+    #[must_use]
     pub const fn builder() -> TemporalConstraintsBuilder {
         TemporalConstraintsBuilder {
             maximum_execution_time: None,
@@ -794,21 +846,25 @@ impl TemporalConstraints {
     }
 
     /// Maximum execution time.
+    #[must_use]
     pub const fn maximum_execution_time(&self) -> Option<Duration> {
         self.maximum_execution_time
     }
 
     /// Maximum recovery time.
+    #[must_use]
     pub const fn maximum_recovery_time(&self) -> Option<Duration> {
         self.maximum_recovery_time
     }
 
     /// Constraint strength.
+    #[must_use]
     pub const fn strength(&self) -> ConstraintStrength {
         self.strength
     }
 
     /// Unknown-fact behavior.
+    #[must_use]
     pub const fn unknown_behavior(&self) -> UnknownConstraintBehavior {
         self.unknown_behavior
     }
@@ -825,30 +881,35 @@ pub struct TemporalConstraintsBuilder {
 
 impl TemporalConstraintsBuilder {
     /// Sets maximum execution time.
+    #[must_use]
     pub const fn maximum_execution_time(mut self, value: Duration) -> Self {
         self.maximum_execution_time = Some(value);
         self
     }
 
     /// Sets maximum recovery time.
+    #[must_use]
     pub const fn maximum_recovery_time(mut self, value: Duration) -> Self {
         self.maximum_recovery_time = Some(value);
         self
     }
 
     /// Sets constraint strength.
+    #[must_use]
     pub const fn strength(mut self, value: ConstraintStrength) -> Self {
         self.strength = value;
         self
     }
 
     /// Sets unknown-fact behavior.
+    #[must_use]
     pub const fn unknown_behavior(mut self, value: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = value;
         self
     }
 
     /// Builds the temporal constraint set.
+    #[must_use]
     pub const fn build(self) -> TemporalConstraints {
         TemporalConstraints {
             maximum_execution_time: self.maximum_execution_time,
@@ -885,11 +946,13 @@ pub struct FiniteThreshold {
 
 impl FiniteThreshold {
     /// Creates a finite threshold.
+    #[must_use]
     pub fn new(value: f64) -> Option<Self> {
         value.is_finite().then_some(Self { value })
     }
 
     /// Returns the threshold.
+    #[must_use]
     pub const fn get(self) -> f64 {
         self.value
     }
@@ -938,31 +1001,37 @@ impl QualityConstraint {
     }
 
     /// Returns metric identifier.
+    #[must_use]
     pub fn metric(&self) -> &str {
         self.metric.as_ref()
     }
 
     /// Returns minimum.
+    #[must_use]
     pub const fn minimum(&self) -> Option<FiniteThreshold> {
         self.minimum
     }
 
     /// Returns maximum.
+    #[must_use]
     pub const fn maximum(&self) -> Option<FiniteThreshold> {
         self.maximum
     }
 
     /// Returns strength.
+    #[must_use]
     pub const fn strength(&self) -> ConstraintStrength {
         self.strength
     }
 
     /// Returns knowledge.
+    #[must_use]
     pub const fn knowledge(&self) -> ConstraintKnowledge {
         self.knowledge
     }
 
     /// Returns unknown behavior.
+    #[must_use]
     pub const fn unknown_behavior(&self) -> UnknownConstraintBehavior {
         self.unknown_behavior
     }
@@ -981,6 +1050,7 @@ pub struct QualityConstraintBuilder {
 
 impl QualityConstraintBuilder {
     /// Sets a minimum.
+    #[must_use]
     pub fn minimum(mut self, value: f64) -> Option<Self> {
         let threshold = FiniteThreshold::new(value)?;
         self.minimum = Some(threshold);
@@ -988,6 +1058,7 @@ impl QualityConstraintBuilder {
     }
 
     /// Sets a maximum.
+    #[must_use]
     pub fn maximum(mut self, value: f64) -> Option<Self> {
         let threshold = FiniteThreshold::new(value)?;
         self.maximum = Some(threshold);
@@ -995,18 +1066,21 @@ impl QualityConstraintBuilder {
     }
 
     /// Sets strength.
+    #[must_use]
     pub const fn strength(mut self, value: ConstraintStrength) -> Self {
         self.strength = value;
         self
     }
 
     /// Sets knowledge.
+    #[must_use]
     pub const fn knowledge(mut self, value: ConstraintKnowledge) -> Self {
         self.knowledge = value;
         self
     }
 
     /// Sets unknown behavior.
+    #[must_use]
     pub const fn unknown_behavior(mut self, value: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = value;
         self
@@ -1018,6 +1092,7 @@ impl QualityConstraintBuilder {
     ///
     /// - no lower or upper bound exists;
     /// - both bounds exist and the lower bound exceeds the upper bound.
+    #[must_use]
     pub fn build(self) -> Option<QualityConstraint> {
         if self.minimum.is_none() && self.maximum.is_none() {
             return None;
@@ -1049,6 +1124,10 @@ impl QualityConstraintBuilder {
 ///
 /// These flags are permissions, not implementations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AdaptationConstraints {
     /// Permit logical-to-physical remapping.
     remapping: bool,
@@ -1088,6 +1167,7 @@ impl Default for AdaptationConstraints {
 
 impl AdaptationConstraints {
     /// Denies all physical adaptation.
+    #[must_use]
     pub const fn deny_all() -> Self {
         Self {
             remapping: false,
@@ -1103,6 +1183,7 @@ impl AdaptationConstraints {
     /// Permits all abstract adaptation classes.
     ///
     /// This does NOT bypass semantic verification or capability validation.
+    #[must_use]
     pub const fn allow_all() -> Self {
         Self {
             remapping: true,
@@ -1116,78 +1197,92 @@ impl AdaptationConstraints {
     }
 
     /// Sets remapping permission.
+    #[must_use]
     pub const fn remapping(mut self, allowed: bool) -> Self {
         self.remapping = allowed;
         self
     }
 
     /// Sets rerouting permission.
+    #[must_use]
     pub const fn rerouting(mut self, allowed: bool) -> Self {
         self.rerouting = allowed;
         self
     }
 
     /// Sets rescheduling permission.
+    #[must_use]
     pub const fn rescheduling(mut self, allowed: bool) -> Self {
         self.rescheduling = allowed;
         self
     }
 
     /// Sets recompilation permission.
+    #[must_use]
     pub const fn recompilation(mut self, allowed: bool) -> Self {
         self.recompilation = allowed;
         self
     }
 
     /// Sets reoptimization permission.
+    #[must_use]
     pub const fn reoptimization(mut self, allowed: bool) -> Self {
         self.reoptimization = allowed;
         self
     }
 
     /// Sets migration permission.
+    #[must_use]
     pub const fn migration(mut self, allowed: bool) -> Self {
         self.migration = allowed;
         self
     }
 
     /// Sets constraint strength.
+    #[must_use]
     pub const fn strength(mut self, strength: ConstraintStrength) -> Self {
         self.strength = strength;
         self
     }
 
     /// Returns remapping permission.
+    #[must_use]
     pub const fn remapping_allowed(self) -> bool {
         self.remapping
     }
 
     /// Returns rerouting permission.
+    #[must_use]
     pub const fn rerouting_allowed(self) -> bool {
         self.rerouting
     }
 
     /// Returns rescheduling permission.
+    #[must_use]
     pub const fn rescheduling_allowed(self) -> bool {
         self.rescheduling
     }
 
     /// Returns recompilation permission.
+    #[must_use]
     pub const fn recompilation_allowed(self) -> bool {
         self.recompilation
     }
 
     /// Returns reoptimization permission.
+    #[must_use]
     pub const fn reoptimization_allowed(self) -> bool {
         self.reoptimization
     }
 
-    /// Returns migration_allowed.
+    /// Returns `migration_allowed`.
+    #[must_use]
     pub const fn migration_allowed(self) -> bool {
         self.migration
     }
 
     /// Returns strength.
+    #[must_use]
     pub const fn strength_value(self) -> ConstraintStrength {
         self.strength
     }
@@ -1199,6 +1294,10 @@ impl AdaptationConstraints {
 
 /// Declares recovery-state requirements without implementing recovery.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RecoveryConstraints {
     /// Whether retry may be considered.
     retry_allowed: bool,
@@ -1242,6 +1341,7 @@ impl Default for RecoveryConstraints {
 
 impl RecoveryConstraints {
     /// Denies all recovery classes.
+    #[must_use]
     pub const fn deny_all() -> Self {
         Self {
             retry_allowed: false,
@@ -1257,6 +1357,7 @@ impl RecoveryConstraints {
 
     /// Allows all recovery classes subject to all other policy and verification
     /// constraints.
+    #[must_use]
     pub const fn allow_all() -> Self {
         Self {
             retry_allowed: true,
@@ -1271,89 +1372,105 @@ impl RecoveryConstraints {
     }
 
     /// Sets retry permission.
+    #[must_use]
     pub const fn retry(mut self, allowed: bool) -> Self {
         self.retry_allowed = allowed;
         self
     }
 
     /// Sets restart permission.
+    #[must_use]
     pub const fn restart(mut self, allowed: bool) -> Self {
         self.restart_allowed = allowed;
         self
     }
 
     /// Sets resume permission.
+    #[must_use]
     pub const fn resume(mut self, allowed: bool) -> Self {
         self.resume_allowed = allowed;
         self
     }
 
     /// Sets rollback permission.
+    #[must_use]
     pub const fn rollback(mut self, allowed: bool) -> Self {
         self.rollback_allowed = allowed;
         self
     }
 
     /// Sets migration permission.
+    #[must_use]
     pub const fn migration(mut self, allowed: bool) -> Self {
         self.migration_allowed = allowed;
         self
     }
 
     /// Sets compensation permission.
+    #[must_use]
     pub const fn compensation(mut self, allowed: bool) -> Self {
         self.compensation_allowed = allowed;
         self
     }
 
     /// Requires or permits recovery from verified boundaries only.
+    #[must_use]
     pub const fn require_verified_boundary(mut self, required: bool) -> Self {
         self.require_verified_boundary = required;
         self
     }
 
     /// Sets strength.
+    #[must_use]
     pub const fn strength(mut self, strength: ConstraintStrength) -> Self {
         self.strength = strength;
         self
     }
 
     /// Returns retry permission.
+    #[must_use]
     pub const fn retry_allowed(self) -> bool {
         self.retry_allowed
     }
 
     /// Returns restart permission.
+    #[must_use]
     pub const fn restart_allowed(self) -> bool {
         self.restart_allowed
     }
 
     /// Returns resume permission.
+    #[must_use]
     pub const fn resume_allowed(self) -> bool {
         self.resume_allowed
     }
 
     /// Returns rollback permission.
+    #[must_use]
     pub const fn rollback_allowed(self) -> bool {
         self.rollback_allowed
     }
 
     /// Returns migration permission.
+    #[must_use]
     pub const fn migration_allowed(self) -> bool {
         self.migration_allowed
     }
 
     /// Returns compensation permission.
+    #[must_use]
     pub const fn compensation_allowed(self) -> bool {
         self.compensation_allowed
     }
 
     /// Returns whether a verified boundary is required.
+    #[must_use]
     pub const fn requires_verified_boundary(self) -> bool {
         self.require_verified_boundary
     }
 
     /// Returns strength.
+    #[must_use]
     pub const fn strength_value(self) -> ConstraintStrength {
         self.strength
     }
@@ -1367,6 +1484,10 @@ impl RecoveryConstraints {
 ///
 /// Authentication and authorization mechanisms remain outside this module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SecurityConstraints {
     /// Require authorized execution targets.
     require_authorized_target: bool,
@@ -1402,36 +1523,43 @@ impl Default for SecurityConstraints {
 
 impl SecurityConstraints {
     /// Returns whether the execution target must be authorized.
+    #[must_use]
     pub const fn require_authorized_target(&self) -> bool {
         self.require_authorized_target
     }
 
     /// Returns whether safety decisions require trusted observations.
+    #[must_use]
     pub const fn require_trusted_observations(&self) -> bool {
         self.require_trusted_observations
     }
 
     /// Returns whether checkpoint integrity must be established.
+    #[must_use]
     pub const fn require_integrity_checked_checkpoints(&self) -> bool {
         self.require_integrity_checked_checkpoints
     }
 
     /// Returns whether provenance must be preserved.
+    #[must_use]
     pub const fn require_provenance(&self) -> bool {
         self.require_provenance
     }
 
     /// Returns whether silent degradation is forbidden.
+    #[must_use]
     pub const fn forbid_silent_degradation(&self) -> bool {
         self.forbid_silent_degradation
     }
 
     /// Returns constraint strength.
+    #[must_use]
     pub const fn strength(&self) -> ConstraintStrength {
         self.strength
     }
 
     /// Creates a builder.
+    #[must_use]
     pub const fn builder() -> SecurityConstraintsBuilder {
         SecurityConstraintsBuilder {
             require_authorized_target: true,
@@ -1446,6 +1574,10 @@ impl SecurityConstraints {
 
 /// Builder for [`SecurityConstraints`].
 #[derive(Debug, Clone, Copy)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SecurityConstraintsBuilder {
     require_authorized_target: bool,
     require_trusted_observations: bool,
@@ -1457,42 +1589,49 @@ pub struct SecurityConstraintsBuilder {
 
 impl SecurityConstraintsBuilder {
     /// Sets authorized-target requirement.
+    #[must_use]
     pub const fn require_authorized_target(mut self, value: bool) -> Self {
         self.require_authorized_target = value;
         self
     }
 
     /// Sets trusted-observation requirement.
+    #[must_use]
     pub const fn require_trusted_observations(mut self, value: bool) -> Self {
         self.require_trusted_observations = value;
         self
     }
 
     /// Sets checkpoint-integrity requirement.
+    #[must_use]
     pub const fn require_integrity_checked_checkpoints(mut self, value: bool) -> Self {
         self.require_integrity_checked_checkpoints = value;
         self
     }
 
     /// Sets provenance requirement.
+    #[must_use]
     pub const fn require_provenance(mut self, value: bool) -> Self {
         self.require_provenance = value;
         self
     }
 
     /// Sets silent-degradation behavior.
+    #[must_use]
     pub const fn forbid_silent_degradation(mut self, value: bool) -> Self {
         self.forbid_silent_degradation = value;
         self
     }
 
     /// Sets constraint strength.
+    #[must_use]
     pub const fn strength(mut self, value: ConstraintStrength) -> Self {
         self.strength = value;
         self
     }
 
     /// Builds the security constraints.
+    #[must_use]
     pub const fn build(self) -> SecurityConstraints {
         SecurityConstraints {
             require_authorized_target: self.require_authorized_target,
@@ -1574,6 +1713,7 @@ impl ResilienceConstraints {
     ///
     /// This does not impose a hardware size, qubit count, retry count,
     /// topology, fidelity threshold, or backend identity.
+    #[must_use]
     pub fn strict() -> Self {
         Self {
             schema_version: RESILIENCE_CONSTRAINTS_SCHEMA_VERSION,
@@ -1590,56 +1730,67 @@ impl ResilienceConstraints {
     }
 
     /// Creates a builder.
+    #[must_use]
     pub fn builder() -> ResilienceConstraintsBuilder {
         ResilienceConstraintsBuilder::default()
     }
 
     /// Returns schema version.
+    #[must_use]
     pub const fn schema_version(&self) -> u16 {
         self.schema_version
     }
 
     /// Returns semantic constraints.
+    #[must_use]
     pub const fn semantic(&self) -> &SemanticConstraints {
         &self.semantic
     }
 
     /// Returns resource constraints.
+    #[must_use]
     pub fn resources(&self) -> &[ResourceConstraint] {
         self.resources.as_ref()
     }
 
     /// Returns temporal constraints.
+    #[must_use]
     pub const fn temporal(&self) -> &TemporalConstraints {
         &self.temporal
     }
 
     /// Returns quality constraints.
+    #[must_use]
     pub fn quality(&self) -> &[QualityConstraint] {
         self.quality.as_ref()
     }
 
     /// Returns adaptation constraints.
+    #[must_use]
     pub const fn adaptation(&self) -> &AdaptationConstraints {
         &self.adaptation
     }
 
     /// Returns recovery constraints.
+    #[must_use]
     pub const fn recovery(&self) -> &RecoveryConstraints {
         &self.recovery
     }
 
     /// Returns security constraints.
+    #[must_use]
     pub const fn security(&self) -> &SecurityConstraints {
         &self.security
     }
 
     /// Returns global unknown-fact behavior.
+    #[must_use]
     pub const fn unknown_behavior(&self) -> UnknownConstraintBehavior {
         self.unknown_behavior
     }
 
     /// Returns caller-defined identifier.
+    #[must_use]
     pub fn identifier(&self) -> Option<&str> {
         self.identifier.as_deref()
     }
@@ -1671,16 +1822,19 @@ impl ResilienceConstraints {
     }
 
     /// Returns whether migration is permitted.
+    #[must_use]
     pub const fn migration_allowed(&self) -> bool {
         self.adaptation.migration_allowed() && self.recovery.migration_allowed()
     }
 
     /// Returns whether semantic verification is required.
+    #[must_use]
     pub const fn requires_verification(&self) -> bool {
         self.semantic.require_verification()
     }
 
     /// Returns whether provenance is mandatory.
+    #[must_use]
     pub const fn requires_provenance(&self) -> bool {
         self.security.require_provenance()
     }
@@ -1690,6 +1844,10 @@ impl ResilienceConstraints {
     /// This function performs only structural validation. It does not compare
     /// the constraints against a machine because machine capabilities belong
     /// to `quantum::hardware`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintValidationError`] in these cases: schema version is invalid; A resource constraint has contradictory bounds; A quality constraint has contradictory bounds; or when `validate_unique_resource_identifiers` fails.
     pub fn validate(&self) -> Result<(), ConstraintValidationError> {
         if self.schema_version == 0 {
             return Err(ConstraintValidationError::InvalidSchemaVersion);
@@ -1744,18 +1902,21 @@ pub struct ResilienceConstraintsBuilder {
 
 impl ResilienceConstraintsBuilder {
     /// Sets semantic constraints.
+    #[must_use]
     pub fn semantic(mut self, value: SemanticConstraints) -> Self {
         self.semantic = Some(value);
         self
     }
 
     /// Adds a resource constraint.
+    #[must_use]
     pub fn resource(mut self, value: ResourceConstraint) -> Self {
         self.resources.push(value);
         self
     }
 
     /// Adds multiple resource constraints.
+    #[must_use]
     pub fn resources<I>(mut self, values: I) -> Self
     where
         I: IntoIterator<Item = ResourceConstraint>,
@@ -1765,18 +1926,21 @@ impl ResilienceConstraintsBuilder {
     }
 
     /// Sets temporal constraints.
-    pub fn temporal(mut self, value: TemporalConstraints) -> Self {
+    #[must_use]
+    pub const fn temporal(mut self, value: TemporalConstraints) -> Self {
         self.temporal = Some(value);
         self
     }
 
     /// Adds a quality constraint.
+    #[must_use]
     pub fn quality(mut self, value: QualityConstraint) -> Self {
         self.quality.push(value);
         self
     }
 
     /// Adds multiple quality constraints.
+    #[must_use]
     pub fn qualities<I>(mut self, values: I) -> Self
     where
         I: IntoIterator<Item = QualityConstraint>,
@@ -1786,30 +1950,35 @@ impl ResilienceConstraintsBuilder {
     }
 
     /// Sets adaptation permissions.
-    pub fn adaptation(mut self, value: AdaptationConstraints) -> Self {
+    #[must_use]
+    pub const fn adaptation(mut self, value: AdaptationConstraints) -> Self {
         self.adaptation = Some(value);
         self
     }
 
     /// Sets recovery permissions.
-    pub fn recovery(mut self, value: RecoveryConstraints) -> Self {
+    #[must_use]
+    pub const fn recovery(mut self, value: RecoveryConstraints) -> Self {
         self.recovery = Some(value);
         self
     }
 
     /// Sets security constraints.
-    pub fn security(mut self, value: SecurityConstraints) -> Self {
+    #[must_use]
+    pub const fn security(mut self, value: SecurityConstraints) -> Self {
         self.security = Some(value);
         self
     }
 
     /// Sets global unknown-fact behavior.
-    pub fn unknown_behavior(mut self, value: UnknownConstraintBehavior) -> Self {
+    #[must_use]
+    pub const fn unknown_behavior(mut self, value: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = Some(value);
         self
     }
 
     /// Sets a caller-defined identifier.
+    #[must_use]
     pub fn identifier<S>(mut self, value: S) -> Self
     where
         S: Into<Arc<str>>,
@@ -1819,6 +1988,10 @@ impl ResilienceConstraintsBuilder {
     }
 
     /// Builds and validates the immutable constraint set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintValidationError`] when `validate` fails.
     pub fn build(self) -> Result<ResilienceConstraints, ConstraintValidationError> {
         let constraints = ResilienceConstraints {
             schema_version: RESILIENCE_CONSTRAINTS_SCHEMA_VERSION,
@@ -1870,6 +2043,7 @@ pub enum ConstraintStatus {
 
 impl ConstraintStatus {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Satisfied => "satisfied",
@@ -1880,11 +2054,13 @@ impl ConstraintStatus {
     }
 
     /// Returns whether the constraint is satisfied.
+    #[must_use]
     pub const fn is_satisfied(self) -> bool {
         matches!(self, Self::Satisfied | Self::NotApplicable)
     }
 
     /// Returns whether the constraint is definitely violated.
+    #[must_use]
     pub const fn is_violated(self) -> bool {
         matches!(self, Self::Violated)
     }
@@ -1933,21 +2109,25 @@ impl ConstraintEvaluation {
     }
 
     /// Returns identifier.
+    #[must_use]
     pub fn identifier(&self) -> &str {
         self.identifier.as_ref()
     }
 
     /// Returns strength.
+    #[must_use]
     pub const fn strength(&self) -> ConstraintStrength {
         self.strength
     }
 
     /// Returns status.
+    #[must_use]
     pub const fn status(&self) -> ConstraintStatus {
         self.status
     }
 
     /// Returns reason.
+    #[must_use]
     pub fn reason(&self) -> &str {
         self.reason.as_ref()
     }
@@ -1956,6 +2136,7 @@ impl ConstraintEvaluation {
     ///
     /// Advisory constraints may remain violated; mandatory/required
     /// constraints may not.
+    #[must_use]
     pub const fn acceptable(&self) -> bool {
         match self.strength {
             ConstraintStrength::Advisory => true,
@@ -2005,7 +2186,7 @@ impl fmt::Display for ConstraintValidationError {
                 formatter.write_str("invalid resilience constraint schema version")
             }
             Self::ContradictoryResourceBounds { dimension } => {
-                write!(formatter, "contradictory resource bounds for {}", dimension)
+                write!(formatter, "contradictory resource bounds for {dimension}")
             }
             Self::ContradictoryQualityBounds { metric } => {
                 write!(
@@ -2030,7 +2211,7 @@ impl std::error::Error for ConstraintValidationError {}
 // =============================================================================
 
 fn deduplicate_qubits(mut qubits: Vec<QubitId>) -> Arc<[QubitId]> {
-    qubits.sort_by(|left, right| left.cmp(right));
+    qubits.sort_by(std::cmp::Ord::cmp);
     qubits.dedup();
     Arc::from(qubits)
 }
@@ -2132,12 +2313,16 @@ mod tests {
 
     #[test]
     fn logical_qubits_use_canonical_ids() {
-        // The test deliberately relies on QubitId from quantum::ir::qubit.
-        // Construction details are left to the canonical IR type.
-        //
-        // This test primarily ensures the constraint API does not introduce a
-        // second logical-qubit identity type.
-        let _type_marker: Option<QubitId> = None;
+        // The constraint API carries the canonical IR qubit identity, not a
+        // second logical-qubit type, and keeps each qubit once.
+        let constraints = SemanticConstraints::builder()
+            .required_logical_qubits([QubitId::new(5), QubitId::new(2), QubitId::new(5)])
+            .build();
+
+        let required: &[QubitId] = constraints.required_logical_qubits();
+        assert_eq!(required.len(), 2);
+        assert!(required.contains(&QubitId::new(2)));
+        assert!(required.contains(&QubitId::new(5)));
     }
 
     #[test]
@@ -2165,7 +2350,7 @@ mod tests {
     fn quality_bounds_reject_nan() {
         let builder = QualityConstraint::builder("logical_quality");
 
-        assert!(builder.minimum(f64::NAN).is_none());
+        assert!(builder.clone().minimum(f64::NAN).is_none());
         assert!(builder.maximum(f64::NAN).is_none());
     }
 
@@ -2173,7 +2358,7 @@ mod tests {
     fn quality_bounds_reject_infinity() {
         let builder = QualityConstraint::builder("logical_quality");
 
-        assert!(builder.minimum(f64::INFINITY).is_none());
+        assert!(builder.clone().minimum(f64::INFINITY).is_none());
         assert!(builder.maximum(f64::NEG_INFINITY).is_none());
     }
 

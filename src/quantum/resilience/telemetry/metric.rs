@@ -307,6 +307,10 @@ pub struct MetricId(Arc<str>);
 
 impl MetricId {
     /// Creates a metric identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricIdError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, MetricIdError> {
         let value = value.into();
 
@@ -361,6 +365,10 @@ pub struct MetricName(Arc<str>);
 
 impl MetricName {
     /// Creates a metric name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricNameError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, MetricNameError> {
         let value = value.into();
 
@@ -411,6 +419,10 @@ pub struct MetricSourceId(Arc<str>);
 
 impl MetricSourceId {
     /// Creates a metric source identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricSourceIdError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, MetricSourceIdError> {
         let value = value.into();
 
@@ -469,6 +481,10 @@ impl MetricTimestamp {
     pub const NANOS_PER_SECOND: u32 = 1_000_000_000;
 
     /// Creates a timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricTimestampError`] in these cases: nanoseconds are outside the canonical range.
     pub const fn new(unix_seconds: i64, nanos: u32) -> Result<Self, MetricTimestampError> {
         if nanos >= Self::NANOS_PER_SECOND {
             return Err(MetricTimestampError::InvalidNanoseconds);
@@ -652,6 +668,10 @@ impl Histogram {
     /// - every cumulative count is monotonic;
     /// - the final explicit count does not exceed total count;
     /// - sum is finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HistogramError`] in these cases: histogram sum is NaN or infinite; boundary/count arrays have different lengths; A boundary is NaN or infinite; boundaries are not strictly increasing; cumulative bucket counts decrease.
     pub fn new(
         upper_bounds: impl IntoIterator<Item = f64>,
         counts: impl IntoIterator<Item = u64>,
@@ -787,6 +807,10 @@ pub struct QuantileValue {
 
 impl QuantileValue {
     /// Creates a quantile/value pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantileValueError`] in these cases: quantile is NaN, infinite, or outside `[0, 1]`; value is NaN or infinite.
     pub fn new(quantile: f64, value: f64) -> Result<Self, QuantileValueError> {
         if !quantile.is_finite() || !(0.0..=1.0).contains(&quantile) {
             return Err(QuantileValueError::InvalidQuantile);
@@ -847,6 +871,10 @@ pub struct Summary {
 
 impl Summary {
     /// Creates a summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] in these cases: summary sum is NaN or infinite; quantiles are not strictly increasing.
     pub fn new(
         quantiles: impl IntoIterator<Item = QuantileValue>,
         count: u64,
@@ -972,6 +1000,10 @@ pub struct MetricUnit(Arc<str>);
 
 impl MetricUnit {
     /// Creates a metric unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricUnitError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, MetricUnitError> {
         let value = value.into();
 
@@ -1164,12 +1196,14 @@ pub type MetricLabels = BTreeMap<String, String>;
 /// Data classification for telemetry.
 ///
 /// This is metadata for policy enforcement; it does not itself redact data.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DataClassification {
     /// Safe for public exposure.
     Public,
 
-    /// Internal operational information.
+    /// Internal operational information. Metrics default to this level, so
+    /// nothing is treated as public unless its producer says so.
+    #[default]
     Internal,
 
     /// Information requiring controlled access.
@@ -1208,6 +1242,10 @@ pub struct MetricConfidence(f64);
 
 impl MetricConfidence {
     /// Creates a confidence value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricConfidenceError`] in these cases: value is not finite or outside `[0, 1]`.
     pub fn new(value: f64) -> Result<Self, MetricConfidenceError> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
             return Err(MetricConfidenceError::InvalidValue);
@@ -1300,7 +1338,7 @@ impl MetricProvenance {
 
     /// Returns the producer.
     #[must_use]
-    pub fn producer(&self) -> Option<&MetricSourceId> {
+    pub const fn producer(&self) -> Option<&MetricSourceId> {
         self.producer.as_ref()
     }
 
@@ -1312,7 +1350,7 @@ impl MetricProvenance {
 
     /// Returns the parent metric.
     #[must_use]
-    pub fn parent_id(&self) -> Option<&MetricId> {
+    pub const fn parent_id(&self) -> Option<&MetricId> {
         self.parent_id.as_ref()
     }
 
@@ -1370,13 +1408,13 @@ impl Metric {
 
     /// Returns the metric identifier.
     #[must_use]
-    pub fn id(&self) -> &MetricId {
+    pub const fn id(&self) -> &MetricId {
         &self.id
     }
 
     /// Returns the metric name.
     #[must_use]
-    pub fn name(&self) -> &MetricName {
+    pub const fn name(&self) -> &MetricName {
         &self.name
     }
 
@@ -1394,13 +1432,13 @@ impl Metric {
 
     /// Returns the metric unit.
     #[must_use]
-    pub fn unit(&self) -> &MetricUnit {
+    pub const fn unit(&self) -> &MetricUnit {
         &self.unit
     }
 
     /// Returns the metric value.
     #[must_use]
-    pub fn value(&self) -> &MetricValue {
+    pub const fn value(&self) -> &MetricValue {
         &self.value
     }
 
@@ -1418,19 +1456,19 @@ impl Metric {
 
     /// Returns the metric source.
     #[must_use]
-    pub fn source(&self) -> Option<&MetricSourceId> {
+    pub const fn source(&self) -> Option<&MetricSourceId> {
         self.source.as_ref()
     }
 
     /// Returns the resource scope.
     #[must_use]
-    pub fn scope(&self) -> &MetricScope {
+    pub const fn scope(&self) -> &MetricScope {
         &self.scope
     }
 
     /// Returns metric labels.
     #[must_use]
-    pub fn labels(&self) -> &MetricLabels {
+    pub const fn labels(&self) -> &MetricLabels {
         &self.labels
     }
 
@@ -1448,7 +1486,7 @@ impl Metric {
 
     /// Returns provenance.
     #[must_use]
-    pub fn provenance(&self) -> &MetricProvenance {
+    pub const fn provenance(&self) -> &MetricProvenance {
         &self.provenance
     }
 
@@ -1482,6 +1520,10 @@ impl Metric {
     }
 
     /// Validates the complete metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: schema ID is invalid; schema version is invalid; metric kind does not match value representation; metric contains NaN or infinity; invalid identifier; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), MetricError> {
         if self.schema_id != TELEMETRY_METRIC_SCHEMA_ID {
             return Err(MetricError::InvalidSchemaId);
@@ -1552,7 +1594,7 @@ pub struct MetricBuilder {
 impl MetricBuilder {
     /// Creates an empty builder.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             id: None,
             name: None,
@@ -1592,14 +1634,14 @@ impl MetricBuilder {
 
     /// Sets the metric kind.
     #[must_use]
-    pub fn kind(mut self, kind: MetricKind) -> Self {
+    pub const fn kind(mut self, kind: MetricKind) -> Self {
         self.kind = Some(kind);
         self
     }
 
     /// Sets the metric temporality.
     #[must_use]
-    pub fn temporality(mut self, temporality: Temporality) -> Self {
+    pub const fn temporality(mut self, temporality: Temporality) -> Self {
         self.temporality = Some(temporality);
         self
     }
@@ -1620,14 +1662,14 @@ impl MetricBuilder {
 
     /// Sets the timestamp.
     #[must_use]
-    pub fn timestamp(mut self, timestamp: MetricTimestamp) -> Self {
+    pub const fn timestamp(mut self, timestamp: MetricTimestamp) -> Self {
         self.timestamp = Some(timestamp);
         self
     }
 
     /// Sets the producer sequence.
     #[must_use]
-    pub fn sequence(mut self, sequence: MetricSequence) -> Self {
+    pub const fn sequence(mut self, sequence: MetricSequence) -> Self {
         self.sequence = Some(sequence);
         self
     }
@@ -1662,14 +1704,14 @@ impl MetricBuilder {
 
     /// Sets confidence.
     #[must_use]
-    pub fn confidence(mut self, confidence: MetricConfidence) -> Self {
+    pub const fn confidence(mut self, confidence: MetricConfidence) -> Self {
         self.confidence = Some(confidence);
         self
     }
 
     /// Sets data classification.
     #[must_use]
-    pub fn classification(mut self, classification: DataClassification) -> Self {
+    pub const fn classification(mut self, classification: DataClassification) -> Self {
         self.classification = classification;
         self
     }
@@ -1682,6 +1724,10 @@ impl MetricBuilder {
     }
 
     /// Builds and validates the metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: metric ID was omitted; metric name was omitted; metric kind was omitted; metric temporality was omitted; metric unit was omitted; or when `validate` fails.
     pub fn build(self) -> Result<Metric, MetricError> {
         let id = self.id.ok_or(MetricError::MissingId)?;
         let name = self.name.ok_or(MetricError::MissingName)?;
@@ -1822,6 +1868,42 @@ pub enum IdentifierValidationError {
 
     /// Value contains a Unicode control character.
     ContainsControlCharacter,
+}
+
+impl From<IdentifierValidationError> for MetricIdError {
+    fn from(error: IdentifierValidationError) -> Self {
+        match error {
+            IdentifierValidationError::Empty => Self::Empty,
+            IdentifierValidationError::ContainsControlCharacter => Self::ContainsControlCharacter,
+        }
+    }
+}
+
+impl From<IdentifierValidationError> for MetricNameError {
+    fn from(error: IdentifierValidationError) -> Self {
+        match error {
+            IdentifierValidationError::Empty => Self::Empty,
+            IdentifierValidationError::ContainsControlCharacter => Self::ContainsControlCharacter,
+        }
+    }
+}
+
+impl From<IdentifierValidationError> for MetricSourceIdError {
+    fn from(error: IdentifierValidationError) -> Self {
+        match error {
+            IdentifierValidationError::Empty => Self::Empty,
+            IdentifierValidationError::ContainsControlCharacter => Self::ContainsControlCharacter,
+        }
+    }
+}
+
+impl From<IdentifierValidationError> for MetricUnitError {
+    fn from(error: IdentifierValidationError) -> Self {
+        match error {
+            IdentifierValidationError::Empty => Self::Empty,
+            IdentifierValidationError::ContainsControlCharacter => Self::ContainsControlCharacter,
+        }
+    }
 }
 
 impl fmt::Display for IdentifierValidationError {

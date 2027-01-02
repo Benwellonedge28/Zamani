@@ -304,7 +304,7 @@
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
     DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSignal, Detector,
-    DetectorIdentity, ObservationFreshness, ObservationPayload,
+    DetectorIdentity, ObservationPayload,
 };
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
@@ -464,6 +464,10 @@ pub struct HardwareSignalDetector {
 
 impl HardwareSignalDetector {
     /// Creates a hardware signal detector with the supplied configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(config: HardwareSignalDetectorConfig) -> ResilienceResult<Self> {
         let identity = DetectorIdentity::new(
             HARDWARE_SIGNAL_DETECTOR_NAME,
@@ -474,6 +478,10 @@ impl HardwareSignalDetector {
     }
 
     /// Creates a detector using the production default configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn production() -> ResilienceResult<Self> {
         Self::new(HardwareSignalDetectorConfig::default())
     }
@@ -498,6 +506,10 @@ impl HardwareSignalDetector {
     ///
     /// Unknown fields are rejected rather than silently ignored. This avoids
     /// accidental acceptance of malformed or provider-specific commands.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn parse_signal<'a>(
         &self,
         text: &'a str,
@@ -596,7 +608,7 @@ impl HardwareSignalDetector {
 
     /// Returns the appropriate error for malformed detector input.
     fn invalid_detection_input() -> ResilienceError {
-        ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput)
+        ResilienceError::from_code(ResilienceErrorCode::InvalidDetectionInput)
     }
 
     /// Returns whether an observation is eligible for this detector.
@@ -629,7 +641,7 @@ impl HardwareSignalDetector {
     /// Returns the stale-data error without depending on detector-specific
     /// error types.
     fn stale_data_error() -> ResilienceError {
-        ResilienceError::new(ResilienceErrorCode::DetectionDataStale)
+        ResilienceError::from_code(ResilienceErrorCode::DetectionDataStale)
     }
 
     /// Creates a deterministic signal ID.
@@ -649,7 +661,7 @@ impl HardwareSignalDetector {
         observation: &DetectionObservation,
         kind: &str,
     ) -> crate::quantum::resilience::detection::detector::SignalId {
-        let mut hash = 0xcbf29ce484222325_u64;
+        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
         Self::hash_bytes(&mut hash, self.identity.name().as_bytes());
         Self::hash_bytes(&mut hash, b"\0");
@@ -704,7 +716,6 @@ impl HardwareSignalDetector {
         //
         // Future diagnosis/localization code can inspect the original
         // observation through `observation_id`.
-        let _kind = parsed.kind;
 
         if !self.config.accept_unknown_kinds {
             // This detector intentionally has no built-in provider taxonomy.
@@ -746,9 +757,9 @@ impl Detector for HardwareSignalDetector {
         let mut observations_examined = 0_u64;
 
         for observation in observations {
-            observations_examined = observations_examined
-                .checked_add(1)
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
+            observations_examined = observations_examined.checked_add(1).ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow)
+            })?;
 
             if let Some(signal) = self.detect_observation(context, observation)? {
                 signals.push(signal);
@@ -778,13 +789,18 @@ impl Detector for HardwareSignalDetector {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::detection::detector::ObservationFreshness;
 
     use core::num::NonZeroU64;
 
     use crate::quantum::resilience::detection::detector::{
-        DetectionFreshness, DetectionSequence, ObservationId, ObservationSource, ObservationTrust,
+        DetectionSequence, ObservationId, ObservationSource, ObservationTrust,
     };
 
     fn observation_id(value: u64) -> ObservationId {

@@ -176,6 +176,10 @@ pub struct ManifestId(String);
 
 impl ManifestId {
     /// Creates a validated manifest identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: identifier is empty.
     pub fn new(value: impl Into<String>) -> Result<Self, ManifestError> {
         let value = value.into();
 
@@ -363,7 +367,12 @@ pub struct ManifestArtifact {
 
 impl ManifestArtifact {
     /// Creates a required artifact descriptor.
-    pub fn required(artifact_id: ArtifactId, role: ManifestArtifactRole, sequence: u64) -> Self {
+    #[must_use]
+    pub const fn required(
+        artifact_id: ArtifactId,
+        role: ManifestArtifactRole,
+        sequence: u64,
+    ) -> Self {
         Self {
             artifact_id,
             role,
@@ -376,7 +385,12 @@ impl ManifestArtifact {
     }
 
     /// Creates an optional artifact descriptor.
-    pub fn optional(artifact_id: ArtifactId, role: ManifestArtifactRole, sequence: u64) -> Self {
+    #[must_use]
+    pub const fn optional(
+        artifact_id: ArtifactId,
+        role: ManifestArtifactRole,
+        sequence: u64,
+    ) -> Self {
         Self {
             artifact_id,
             role,
@@ -404,12 +418,16 @@ impl ManifestArtifact {
 
     /// Adds the logical byte length.
     #[must_use]
-    pub fn with_logical_byte_length(mut self, logical_byte_length: u64) -> Self {
+    pub const fn with_logical_byte_length(mut self, logical_byte_length: u64) -> Self {
         self.logical_byte_length = Some(logical_byte_length);
         self
     }
 
     /// Validates the artifact descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: artifact metadata is invalid.
     pub fn validate(&self) -> Result<(), ManifestError> {
         if let Some(group_id) = &self.group_id {
             if group_id.trim().is_empty() {
@@ -484,7 +502,7 @@ impl ManifestState {
 pub type ManifestMetadata = BTreeMap<String, String>;
 
 /// Optional relationship between manifests.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestLineage {
     /// Parent manifest from which this manifest was derived.
     pub parent_manifest_id: Option<ManifestId>,
@@ -508,6 +526,10 @@ impl ManifestLineage {
     }
 
     /// Validates lineage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lineage points back to the manifest itself; lineage metadata is invalid.
     pub fn validate(&self, manifest_id: &ManifestId) -> Result<(), ManifestError> {
         if self.parent_manifest_id.as_ref() == Some(manifest_id) {
             return Err(ManifestError::SelfReferentialLineage);
@@ -595,6 +617,10 @@ impl CheckpointManifest {
     ///
     /// The artifact list is validated immediately. The returned manifest is
     /// still a draft and therefore not authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] when `validate` fails.
     pub fn new(
         manifest_id: ManifestId,
         checkpoint_id: CheckpointId,
@@ -700,6 +726,10 @@ impl CheckpointManifest {
     ///
     /// The manifest remains a value object; this method is intended for
     /// controlled construction before committing the manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest was modified after becoming immutable; requested root/relationship artifact does not exist.
     pub fn set_root_artifact(&mut self, artifact_id: ArtifactId) -> Result<(), ManifestError> {
         if !self.state.is_mutable() {
             return Err(ManifestError::ImmutableManifest);
@@ -715,6 +745,10 @@ impl CheckpointManifest {
     }
 
     /// Sets lineage metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest was modified after becoming immutable; or when `validate` fails.
     pub fn set_lineage(&mut self, lineage: ManifestLineage) -> Result<(), ManifestError> {
         if !self.state.is_mutable() {
             return Err(ManifestError::ImmutableManifest);
@@ -727,6 +761,10 @@ impl CheckpointManifest {
     }
 
     /// Inserts deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest was modified after becoming immutable; metadata key is empty.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -749,6 +787,10 @@ impl CheckpointManifest {
     ///
     /// This does not perform storage I/O. The storage layer is responsible for
     /// atomic persistence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid; or when `validate` fails.
     pub fn prepare(&mut self) -> Result<(), ManifestError> {
         self.validate()?;
 
@@ -769,6 +811,10 @@ impl CheckpointManifest {
     /// The storage implementation must only call this after its persistence
     /// transaction has successfully established the manifest and required
     /// artifact references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid; or when `validate` fails.
     pub fn commit(&mut self) -> Result<(), ManifestError> {
         self.validate()?;
 
@@ -787,7 +833,11 @@ impl CheckpointManifest {
     /// Invalidates the manifest.
     ///
     /// An invalidated manifest must never be accepted as a restore source.
-    pub fn invalidate(&mut self) -> Result<(), ManifestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid.
+    pub const fn invalidate(&mut self) -> Result<(), ManifestError> {
         if matches!(self.state, ManifestState::Invalidated) {
             return Ok(());
         }
@@ -805,7 +855,11 @@ impl CheckpointManifest {
     }
 
     /// Marks this manifest as superseded.
-    pub fn supersede(&mut self) -> Result<(), ManifestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid.
+    pub const fn supersede(&mut self) -> Result<(), ManifestError> {
         if !matches!(self.state, ManifestState::Committed) {
             return Err(ManifestError::InvalidStateTransition {
                 from: self.state,
@@ -830,6 +884,10 @@ impl CheckpointManifest {
     /// - no mutation.
     ///
     /// External verification belongs to integrity.rs and compatibility.rs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest schema identifier is empty; manifest schema is unknown; major schema version is incompatible; identifier is empty; requested root/relationship artifact does not exist; or when `validate` or `validate_artifacts` fails.
     pub fn validate(&self) -> Result<(), ManifestError> {
         if self.schema_id.trim().is_empty() {
             return Err(ManifestError::InvalidSchemaId);
@@ -916,6 +974,10 @@ impl CheckpointManifest {
     }
 
     /// Creates an immutable prepared copy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] when `prepare` fails.
     pub fn into_prepared(mut self) -> Result<Self, ManifestError> {
         self.prepare()?;
         Ok(self)
@@ -924,7 +986,7 @@ impl CheckpointManifest {
     /// Returns whether this manifest is committed and therefore eligible to
     /// enter external restore/compatibility verification.
     #[must_use]
-    pub fn is_committed(&self) -> bool {
+    pub const fn is_committed(&self) -> bool {
         self.state.is_authoritative()
     }
 }
@@ -971,7 +1033,7 @@ impl CheckpointManifestBuilder {
 
     /// Sets the creation timestamp.
     #[must_use]
-    pub fn created_at(mut self, value: CheckpointTimestamp) -> Self {
+    pub const fn created_at(mut self, value: CheckpointTimestamp) -> Self {
         self.created_at = Some(value);
         self
     }
@@ -984,6 +1046,7 @@ impl CheckpointManifestBuilder {
     }
 
     /// Adds many artifacts.
+    #[must_use]
     pub fn artifacts(mut self, artifacts: impl IntoIterator<Item = ManifestArtifact>) -> Self {
         self.artifacts.extend(artifacts);
         self
@@ -1011,6 +1074,10 @@ impl CheckpointManifestBuilder {
     }
 
     /// Builds and validates a draft manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: required field was not supplied; or when `validate` fails.
     pub fn build(self) -> Result<CheckpointManifest, ManifestError> {
         let manifest_id = self.manifest_id.ok_or(ManifestError::MissingField {
             field: "manifest_id",
@@ -1109,6 +1176,10 @@ impl CheckpointManifest {
 /// Validates a manifest without consuming it.
 ///
 /// Useful for storage, compatibility, recovery, and serialization layers.
+///
+/// # Errors
+///
+/// Returns a [`ManifestError`] when validation finds a violated invariant.
 pub fn validate_manifest(manifest: &CheckpointManifest) -> Result<(), ManifestError> {
     manifest.validate()
 }

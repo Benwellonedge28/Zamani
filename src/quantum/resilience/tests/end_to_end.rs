@@ -1,7 +1,7 @@
 //! Zamani Quantum Resilience — End-to-End Integration Tests
 //!
 //! Path:
-//!     src/quantum/resilience/tests/end_to_end.rs
+//!     `src/quantum/resilience/tests/end_to_end.rs`
 //!
 //! Purpose:
 //!     Production-oriented end-to-end contract tests for the complete
@@ -90,24 +90,12 @@ use std::sync::Arc;
 use crate::quantum::ir::program::QuantumProgram;
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::resilience::api::{
-    ResilienceController,
-    ResilienceControllerResult,
-    ResilienceDecision,
-    ResilienceOrchestration,
-    ResilienceRequest,
-    ResilienceRequestId,
-    ResilienceRequestOptions,
-    ResilienceScope,
+    DeterministicSeed, ResilienceController, ResilienceControllerResult, ResilienceCycleId,
+    ResilienceDecision, ResilienceExecutionMode, ResilienceOrchestration, ResilienceRequest,
+    ResilienceRequestId, ResilienceRequestOptions, ResilienceScope, ResourcePreference,
     SemanticGuarantee,
-    DeterministicSeed,
-    ResilienceExecutionMode,
-    ResourcePreference,
-    ResilienceCycleId,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode};
 
 // =============================================================================
 // Test-domain types
@@ -157,6 +145,10 @@ struct TestVerification {
 
 /// Test response representing the final output of the complete lifecycle.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 struct TestResponse {
     request_id: String,
     cycle_id: u64,
@@ -219,20 +211,20 @@ enum FailurePoint {
 }
 
 impl FailurePoint {
-    const fn matches(self, stage: FailurePoint) -> bool {
+    const fn matches(self, stage: Self) -> bool {
         matches!(
             (self, stage),
-            (Self::Observe, FailurePoint::Observe)
-                | (Self::Detect, FailurePoint::Detect)
-                | (Self::Diagnose, FailurePoint::Diagnose)
-                | (Self::Policy, FailurePoint::Policy)
-                | (Self::Plan, FailurePoint::Plan)
-                | (Self::Adapt, FailurePoint::Adapt)
-                | (Self::Recover, FailurePoint::Recover)
-                | (Self::Mitigate, FailurePoint::Mitigate)
-                | (Self::Verify, FailurePoint::Verify)
-                | (Self::Decide, FailurePoint::Decide)
-                | (Self::BuildResponse, FailurePoint::BuildResponse)
+            (Self::Observe, Self::Observe)
+                | (Self::Detect, Self::Detect)
+                | (Self::Diagnose, Self::Diagnose)
+                | (Self::Policy, Self::Policy)
+                | (Self::Plan, Self::Plan)
+                | (Self::Adapt, Self::Adapt)
+                | (Self::Recover, Self::Recover)
+                | (Self::Mitigate, Self::Mitigate)
+                | (Self::Verify, Self::Verify)
+                | (Self::Decide, Self::Decide)
+                | (Self::BuildResponse, Self::BuildResponse)
         )
     }
 }
@@ -268,11 +260,7 @@ impl EndToEndOrchestration {
         }
     }
 
-    fn failing_at(
-        cycle_id: u64,
-        plan: TestPlan,
-        failure: FailurePoint,
-    ) -> Self {
+    fn failing_at(cycle_id: u64, plan: TestPlan, failure: FailurePoint) -> Self {
         Self {
             cycle_id: ResilienceCycleId::new(cycle_id),
             failure,
@@ -334,18 +322,12 @@ impl ResilienceOrchestration for EndToEndOrchestration {
 
     type Verification = TestVerification;
 
-    fn cycle_id(
-        &self,
-        _request: &Self::Request,
-    ) -> Result<ResilienceCycleId, ResilienceError> {
+    fn cycle_id(&self, _request: &Self::Request) -> Result<ResilienceCycleId, ResilienceError> {
         self.record(Stage::Observe)?;
         Ok(self.cycle_id)
     }
 
-    fn observe(
-        &self,
-        request: &Self::Request,
-    ) -> Result<Self::Observation, ResilienceError> {
+    fn observe(&self, request: &Self::Request) -> Result<Self::Observation, ResilienceError> {
         //
         // `cycle_id()` is the controller's identifier lookup and is therefore
         // intentionally separate from the actual observation lifecycle event.
@@ -356,10 +338,7 @@ impl ResilienceOrchestration for EndToEndOrchestration {
         //
         // Do not record another artificial phase here.
         //
-        let affected_qubit_count = request
-            .logical_qubits()
-            .map(<[QubitId]>::len)
-            .unwrap_or(0);
+        let affected_qubit_count = request.logical_qubits().map_or(0, <[QubitId]>::len);
 
         Ok(TestObservation {
             resource_count: affected_qubit_count,
@@ -383,13 +362,11 @@ impl ResilienceOrchestration for EndToEndOrchestration {
         &self,
         _request: &Self::Request,
         _observation: &Self::Observation,
-        detection: &Self::Detection,
+        _detection: &Self::Detection,
     ) -> Result<Self::Diagnosis, ResilienceError> {
         self.record(Stage::Diagnose)?;
 
-        Ok(TestDiagnosis {
-            recoverable: !detection.fault_detected || true,
-        })
+        Ok(TestDiagnosis { recoverable: true })
     }
 
     fn evaluate_policy(
@@ -405,11 +382,7 @@ impl ResilienceOrchestration for EndToEndOrchestration {
 
         let recovery = request.recovery_permissions();
 
-        let mitigation_allowed =
-            !matches!(
-                request.mitigation_permission().as_str(),
-                "forbidden"
-            );
+        let mitigation_allowed = !matches!(request.mitigation_permission().as_str(), "forbidden");
 
         Ok(TestPolicy {
             allow_adaptation: adaptation.remapping_allowed()
@@ -441,14 +414,11 @@ impl ResilienceOrchestration for EndToEndOrchestration {
         self.record(Stage::Plan)?;
 
         Ok(TestPlan {
-            requires_adaptation:
-                self.plan.requires_adaptation && policy.allow_adaptation,
+            requires_adaptation: self.plan.requires_adaptation && policy.allow_adaptation,
 
-            requires_recovery:
-                self.plan.requires_recovery && policy.allow_recovery,
+            requires_recovery: self.plan.requires_recovery && policy.allow_recovery,
 
-            requires_mitigation:
-                self.plan.requires_mitigation && policy.allow_mitigation,
+            requires_mitigation: self.plan.requires_mitigation && policy.allow_mitigation,
         })
     }
 
@@ -546,22 +516,16 @@ impl ResilienceOrchestration for EndToEndOrchestration {
         // Verification is mandatory. The controller guarantees this method
         // is called even when all optional stages are disabled.
         //
-        let adaptation_valid =
-            !plan.requires_adaptation || adaptation == Some(&true);
+        let adaptation_valid = !plan.requires_adaptation || adaptation == Some(&true);
 
-        let recovery_valid =
-            !plan.requires_recovery || recovery == Some(&true);
+        let recovery_valid = !plan.requires_recovery || recovery == Some(&true);
 
-        let mitigation_valid =
-            !plan.requires_mitigation || mitigation == Some(&true);
+        let mitigation_valid = !plan.requires_mitigation || mitigation == Some(&true);
 
         let scope_valid = request.validate().is_ok();
 
         Ok(TestVerification {
-            accepted: adaptation_valid
-                && recovery_valid
-                && mitigation_valid
-                && scope_valid,
+            accepted: adaptation_valid && recovery_valid && mitigation_valid && scope_valid,
 
             degraded: false,
         })
@@ -587,12 +551,9 @@ impl ResilienceOrchestration for EndToEndOrchestration {
             cycle_id: self.cycle_id.get(),
             verified: verification.accepted,
             degraded: verification.degraded,
-            adaptation_performed:
-                plan.requires_adaptation && adaptation == Some(&true),
-            recovery_performed:
-                plan.requires_recovery && recovery == Some(&true),
-            mitigation_performed:
-                plan.requires_mitigation && mitigation == Some(&true),
+            adaptation_performed: plan.requires_adaptation && adaptation == Some(&true),
+            recovery_performed: plan.requires_recovery && recovery == Some(&true),
+            mitigation_performed: plan.requires_mitigation && mitigation == Some(&true),
         })
     }
 
@@ -632,12 +593,21 @@ impl ResilienceOrchestration for EndToEndOrchestration {
 ///
 /// The test intentionally constructs the actual IR type instead of creating a
 /// fake program abstraction.
-fn test_program(program_id: u64, root_region_id: u64) -> Arc<QuantumProgram> {
-    let program = QuantumProgram::new(
+fn test_program(
+    program_id: u64,
+    root_region_id: u64,
+    logical_qubit_count: usize,
+) -> Arc<QuantumProgram> {
+    let mut program = QuantumProgram::new(
         crate::quantum::ir::program::ProgramId::new(program_id),
         crate::quantum::ir::program::RegionId::new(root_region_id),
     )
     .expect("canonical QuantumProgram construction must succeed");
+
+    // The program, not the resilience request, declares the qubits.
+    let _ = program
+        .declare_qubits((0..logical_qubit_count).map(QubitId::new))
+        .expect("test qubits must be declarable");
 
     Arc::new(program)
 }
@@ -657,10 +627,9 @@ fn test_request(
     root_region_id: u64,
     logical_qubit_count: usize,
 ) -> ResilienceRequest {
-    let program = test_program(program_id, root_region_id);
+    let program = test_program(program_id, root_region_id, logical_qubit_count);
 
-    let request_id = ResilienceRequestId::new(request_id)
-        .expect("test request ID must be valid");
+    let request_id = ResilienceRequestId::new(request_id).expect("test request ID must be valid");
 
     let logical_qubits = (0..logical_qubit_count)
         .map(QubitId::new)
@@ -674,13 +643,8 @@ fn test_request(
         .with_resource_preference(ResourcePreference::CorrectnessFirst)
         .with_deterministic_seed(Some(DeterministicSeed::new(0)));
 
-    ResilienceRequest::from_parts(
-        request_id,
-        program,
-        scope,
-        options,
-    )
-    .expect("test resilience request must satisfy local invariants")
+    ResilienceRequest::from_parts(request_id, program, scope, options)
+        .expect("test resilience request must satisfy local invariants")
 }
 
 // =============================================================================
@@ -702,12 +666,7 @@ fn execute(
 
 #[test]
 fn complete_lifecycle_executes_in_canonical_order() {
-    let request = test_request(
-        "e2e-complete-lifecycle",
-        1,
-        1,
-        2,
-    );
+    let request = test_request("e2e-complete-lifecycle", 1, 1, 2);
 
     let orchestration = EndToEndOrchestration::new(
         100,
@@ -720,15 +679,9 @@ fn complete_lifecycle_executes_in_canonical_order() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 
-    assert_eq!(
-        result.cycle_id(),
-        ResilienceCycleId::new(100)
-    );
+    assert_eq!(result.cycle_id(), ResilienceCycleId::new(100));
 
     assert_eq!(
         result.response(),
@@ -792,12 +745,7 @@ fn complete_lifecycle_executes_in_canonical_order() {
 
 #[test]
 fn lifecycle_without_optional_operations_still_verifies() {
-    let request = test_request(
-        "e2e-minimal-lifecycle",
-        2,
-        2,
-        1,
-    );
+    let request = test_request("e2e-minimal-lifecycle", 2, 2, 1);
 
     let orchestration = EndToEndOrchestration::new(
         200,
@@ -810,35 +758,17 @@ fn lifecycle_without_optional_operations_still_verifies() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 
-    assert_eq!(
-        result.summary().phases_completed(),
-        7
-    );
+    assert_eq!(result.summary().phases_completed(), 7);
 
-    assert_eq!(
-        result.summary().adaptations_requested(),
-        0
-    );
+    assert_eq!(result.summary().adaptations_requested(), 0);
 
-    assert_eq!(
-        result.summary().recoveries_requested(),
-        0
-    );
+    assert_eq!(result.summary().recoveries_requested(), 0);
 
-    assert_eq!(
-        result.summary().mitigations_requested(),
-        0
-    );
+    assert_eq!(result.summary().mitigations_requested(), 0);
 
-    assert_eq!(
-        result.summary().verifications_performed(),
-        1
-    );
+    assert_eq!(result.summary().verifications_performed(), 1);
 
     assert_eq!(
         orchestration.events(),
@@ -866,12 +796,7 @@ fn lifecycle_without_optional_operations_still_verifies() {
 
 #[test]
 fn request_scope_uses_canonical_ir_qubit_identity() {
-    let request = test_request(
-        "e2e-canonical-qubit",
-        3,
-        3,
-        4,
-    );
+    let request = test_request("e2e-canonical-qubit", 3, 3, 4);
 
     let qubits = request
         .logical_qubits()
@@ -892,6 +817,10 @@ fn request_scope_uses_canonical_ir_qubit_identity() {
     // This prevents a resilience-local qubit ID from silently replacing the
     // canonical IR identity.
     //
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn accepts_canonical_qubit(_qubit: QubitId) {}
 
     for qubit in qubits {
@@ -911,13 +840,7 @@ fn logical_scope_scales_without_a_resilience_machine_size_constant() {
     // MAX_QUBITS constant.
     //
     let sizes = [
-        0_usize,
-        1_usize,
-        2_usize,
-        8_usize,
-        64_usize,
-        257_usize,
-        1024_usize,
+        0_usize, 1_usize, 2_usize, 8_usize, 64_usize, 257_usize, 1024_usize,
     ];
 
     for (case_index, size) in sizes.into_iter().enumerate() {
@@ -945,13 +868,7 @@ fn logical_scope_scales_without_a_resilience_machine_size_constant() {
             "scope size {size} must remain executable"
         );
 
-        assert_eq!(
-            request
-                .logical_qubits()
-                .map(<[QubitId]>::len)
-                .unwrap_or(0),
-            size
-        );
+        assert_eq!(request.logical_qubits().map_or(0, <[QubitId]>::len), size);
     }
 }
 
@@ -963,12 +880,7 @@ fn logical_scope_scales_without_a_resilience_machine_size_constant() {
 fn larger_dynamic_scope_preserves_order_and_identity() {
     let size = 4096_usize;
 
-    let request = test_request(
-        "e2e-large-scope",
-        50,
-        50,
-        size,
-    );
+    let request = test_request("e2e-large-scope", 50, 50, size);
 
     let qubits = request
         .logical_qubits()
@@ -995,20 +907,11 @@ fn larger_dynamic_scope_preserves_order_and_identity() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 
-    assert_eq!(
-        result.summary().adaptations_requested(),
-        1
-    );
+    assert_eq!(result.summary().adaptations_requested(), 1);
 
-    assert_eq!(
-        result.summary().verifications_performed(),
-        1
-    );
+    assert_eq!(result.summary().verifications_performed(), 1);
 }
 
 // =============================================================================
@@ -1017,29 +920,13 @@ fn larger_dynamic_scope_preserves_order_and_identity() {
 
 #[test]
 fn identical_inputs_produce_identical_controller_results() {
-    let request_a = test_request(
-        "e2e-deterministic",
-        60,
-        60,
-        16,
-    );
+    let request_a = test_request("e2e-deterministic", 60, 60, 16);
 
-    let request_b = test_request(
-        "e2e-deterministic",
-        60,
-        60,
-        16,
-    );
+    let request_b = test_request("e2e-deterministic", 60, 60, 16);
 
-    assert_eq!(
-        request_a.request_id(),
-        request_b.request_id()
-    );
+    assert_eq!(request_a.request_id(), request_b.request_id());
 
-    assert_eq!(
-        request_a.logical_qubits(),
-        request_b.logical_qubits()
-    );
+    assert_eq!(request_a.logical_qubits(), request_b.logical_qubits());
 
     assert_eq!(
         request_a.deterministic_seed(),
@@ -1064,40 +951,19 @@ fn identical_inputs_produce_identical_controller_results() {
         },
     );
 
-    let result_a = execute(
-        &orchestration_a,
-        &request_a,
-    );
+    let result_a = execute(&orchestration_a, &request_a);
 
-    let result_b = execute(
-        &orchestration_b,
-        &request_b,
-    );
+    let result_b = execute(&orchestration_b, &request_b);
 
-    assert_eq!(
-        result_a.decision(),
-        result_b.decision()
-    );
+    assert_eq!(result_a.decision(), result_b.decision());
 
-    assert_eq!(
-        result_a.cycle_id(),
-        result_b.cycle_id()
-    );
+    assert_eq!(result_a.cycle_id(), result_b.cycle_id());
 
-    assert_eq!(
-        result_a.summary(),
-        result_b.summary()
-    );
+    assert_eq!(result_a.summary(), result_b.summary());
 
-    assert_eq!(
-        result_a.response(),
-        result_b.response()
-    );
+    assert_eq!(result_a.response(), result_b.response());
 
-    assert_eq!(
-        orchestration_a.events(),
-        orchestration_b.events()
-    );
+    assert_eq!(orchestration_a.events(), orchestration_b.events());
 }
 
 // =============================================================================
@@ -1106,12 +972,7 @@ fn identical_inputs_produce_identical_controller_results() {
 
 #[test]
 fn verification_is_mandatory_when_no_recovery_is_needed() {
-    let request = test_request(
-        "e2e-verification-required",
-        70,
-        70,
-        1,
-    );
+    let request = test_request("e2e-verification-required", 70, 70, 1);
 
     let orchestration = EndToEndOrchestration::new(
         7000,
@@ -1124,22 +985,14 @@ fn verification_is_mandatory_when_no_recovery_is_needed() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.summary().verifications_performed(),
-        1
-    );
+    assert_eq!(result.summary().verifications_performed(), 1);
 
     assert!(
-        orchestration
-            .events()
-            .contains(&Stage::Verify),
+        orchestration.events().contains(&Stage::Verify),
         "verification must occur even on an apparently healthy execution"
     );
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 }
 
 // =============================================================================
@@ -1148,12 +1001,7 @@ fn verification_is_mandatory_when_no_recovery_is_needed() {
 
 #[test]
 fn adaptation_precedes_recovery() {
-    let request = test_request(
-        "e2e-adaptation-before-recovery",
-        80,
-        80,
-        2,
-    );
+    let request = test_request("e2e-adaptation-before-recovery", 80, 80, 2);
 
     let orchestration = EndToEndOrchestration::new(
         8000,
@@ -1166,10 +1014,7 @@ fn adaptation_precedes_recovery() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 
     let events = orchestration.events();
 
@@ -1195,12 +1040,7 @@ fn adaptation_precedes_recovery() {
 
 #[test]
 fn recovery_precedes_mitigation() {
-    let request = test_request(
-        "e2e-recovery-before-mitigation",
-        90,
-        90,
-        2,
-    );
+    let request = test_request("e2e-recovery-before-mitigation", 90, 90, 2);
 
     let orchestration = EndToEndOrchestration::new(
         9000,
@@ -1213,10 +1053,7 @@ fn recovery_precedes_mitigation() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 
     let events = orchestration.events();
 
@@ -1242,12 +1079,7 @@ fn recovery_precedes_mitigation() {
 
 #[test]
 fn verification_precedes_final_decision() {
-    let request = test_request(
-        "e2e-verification-before-decision",
-        100,
-        100,
-        2,
-    );
+    let request = test_request("e2e-verification-before-decision", 100, 100, 2);
 
     let orchestration = EndToEndOrchestration::new(
         10000,
@@ -1260,10 +1092,7 @@ fn verification_precedes_final_decision() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 
     let events = orchestration.events();
 
@@ -1289,12 +1118,7 @@ fn verification_precedes_final_decision() {
 
 #[test]
 fn observe_failure_is_propagated_without_silent_success() {
-    let request = test_request(
-        "e2e-failure-observe",
-        110,
-        110,
-        1,
-    );
+    let request = test_request("e2e-failure-observe", 110, 110, 1);
 
     let orchestration = EndToEndOrchestration::failing_at(
         11000,
@@ -1306,8 +1130,7 @@ fn observe_failure_is_propagated_without_silent_success() {
         FailurePoint::Observe,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(
         result.is_err(),
@@ -1317,12 +1140,7 @@ fn observe_failure_is_propagated_without_silent_success() {
 
 #[test]
 fn detection_failure_is_propagated_without_entering_later_stages() {
-    let request = test_request(
-        "e2e-failure-detection",
-        120,
-        120,
-        1,
-    );
+    let request = test_request("e2e-failure-detection", 120, 120, 1);
 
     let orchestration = EndToEndOrchestration::failing_at(
         12000,
@@ -1334,13 +1152,9 @@ fn detection_failure_is_propagated_without_entering_later_stages() {
         FailurePoint::Detect,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
-    assert!(
-        result.is_err(),
-        "detection failure must be propagated"
-    );
+    assert!(result.is_err(), "detection failure must be propagated");
 
     let events = orchestration.events();
 
@@ -1352,12 +1166,7 @@ fn detection_failure_is_propagated_without_entering_later_stages() {
 
 #[test]
 fn diagnosis_failure_stops_the_lifecycle() {
-    let request = test_request(
-        "e2e-failure-diagnosis",
-        130,
-        130,
-        2,
-    );
+    let request = test_request("e2e-failure-diagnosis", 130, 130, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         13000,
@@ -1369,8 +1178,7 @@ fn diagnosis_failure_stops_the_lifecycle() {
         FailurePoint::Diagnose,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1384,12 +1192,7 @@ fn diagnosis_failure_stops_the_lifecycle() {
 
 #[test]
 fn policy_failure_stops_recovery_planning() {
-    let request = test_request(
-        "e2e-failure-policy",
-        140,
-        140,
-        2,
-    );
+    let request = test_request("e2e-failure-policy", 140, 140, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         14000,
@@ -1401,8 +1204,7 @@ fn policy_failure_stops_recovery_planning() {
         FailurePoint::Policy,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1417,12 +1219,7 @@ fn policy_failure_stops_recovery_planning() {
 
 #[test]
 fn planning_failure_stops_adaptation() {
-    let request = test_request(
-        "e2e-failure-plan",
-        150,
-        150,
-        2,
-    );
+    let request = test_request("e2e-failure-plan", 150, 150, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         15000,
@@ -1434,8 +1231,7 @@ fn planning_failure_stops_adaptation() {
         FailurePoint::Plan,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1449,12 +1245,7 @@ fn planning_failure_stops_adaptation() {
 
 #[test]
 fn adaptation_failure_stops_recovery() {
-    let request = test_request(
-        "e2e-failure-adaptation",
-        160,
-        160,
-        2,
-    );
+    let request = test_request("e2e-failure-adaptation", 160, 160, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         16000,
@@ -1466,8 +1257,7 @@ fn adaptation_failure_stops_recovery() {
         FailurePoint::Adapt,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1481,12 +1271,7 @@ fn adaptation_failure_stops_recovery() {
 
 #[test]
 fn recovery_failure_stops_mitigation() {
-    let request = test_request(
-        "e2e-failure-recovery",
-        170,
-        170,
-        2,
-    );
+    let request = test_request("e2e-failure-recovery", 170, 170, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         17000,
@@ -1498,8 +1283,7 @@ fn recovery_failure_stops_mitigation() {
         FailurePoint::Recover,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1512,12 +1296,7 @@ fn recovery_failure_stops_mitigation() {
 
 #[test]
 fn mitigation_failure_stops_verification() {
-    let request = test_request(
-        "e2e-failure-mitigation",
-        180,
-        180,
-        2,
-    );
+    let request = test_request("e2e-failure-mitigation", 180, 180, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         18000,
@@ -1529,8 +1308,7 @@ fn mitigation_failure_stops_verification() {
         FailurePoint::Mitigate,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1543,12 +1321,7 @@ fn mitigation_failure_stops_verification() {
 
 #[test]
 fn verification_failure_prevents_decision_and_response() {
-    let request = test_request(
-        "e2e-failure-verification",
-        190,
-        190,
-        2,
-    );
+    let request = test_request("e2e-failure-verification", 190, 190, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         19000,
@@ -1560,8 +1333,7 @@ fn verification_failure_prevents_decision_and_response() {
         FailurePoint::Verify,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1574,12 +1346,7 @@ fn verification_failure_prevents_decision_and_response() {
 
 #[test]
 fn decision_failure_prevents_response() {
-    let request = test_request(
-        "e2e-failure-decision",
-        200,
-        200,
-        2,
-    );
+    let request = test_request("e2e-failure-decision", 200, 200, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         20000,
@@ -1591,8 +1358,7 @@ fn decision_failure_prevents_response() {
         FailurePoint::Decide,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
@@ -1604,12 +1370,7 @@ fn decision_failure_prevents_response() {
 
 #[test]
 fn response_construction_failure_is_propagated() {
-    let request = test_request(
-        "e2e-failure-response",
-        210,
-        210,
-        2,
-    );
+    let request = test_request("e2e-failure-response", 210, 210, 2);
 
     let orchestration = EndToEndOrchestration::failing_at(
         21000,
@@ -1621,16 +1382,11 @@ fn response_construction_failure_is_propagated() {
         FailurePoint::BuildResponse,
     );
 
-    let result = ResilienceController::new()
-        .execute(&orchestration, &request);
+    let result = ResilienceController::new().execute(&orchestration, &request);
 
     assert!(result.is_err());
 
-    assert!(
-        orchestration
-            .events()
-            .contains(&Stage::BuildResponse)
-    );
+    assert!(orchestration.events().contains(&Stage::BuildResponse));
 }
 
 // =============================================================================
@@ -1639,12 +1395,7 @@ fn response_construction_failure_is_propagated() {
 
 #[test]
 fn one_controller_call_performs_one_lifecycle_only() {
-    let request = test_request(
-        "e2e-single-cycle",
-        220,
-        220,
-        4,
-    );
+    let request = test_request("e2e-single-cycle", 220, 220, 4);
 
     let orchestration = EndToEndOrchestration::new(
         22000,
@@ -1663,15 +1414,9 @@ fn one_controller_call_performs_one_lifecycle_only() {
         "the controller must not secretly retry recovery"
     );
 
-    assert_eq!(
-        result.summary().adaptations_requested(),
-        1
-    );
+    assert_eq!(result.summary().adaptations_requested(), 1);
 
-    assert_eq!(
-        result.summary().mitigations_requested(),
-        1
-    );
+    assert_eq!(result.summary().mitigations_requested(), 1);
 
     assert_eq!(
         orchestration
@@ -1689,12 +1434,7 @@ fn one_controller_call_performs_one_lifecycle_only() {
 
 #[test]
 fn immutable_request_can_be_reused_for_independent_cycles() {
-    let request = test_request(
-        "e2e-request-reuse",
-        230,
-        230,
-        8,
-    );
+    let request = test_request("e2e-request-reuse", 230, 230, 8);
 
     let first = EndToEndOrchestration::new(
         23000,
@@ -1717,45 +1457,21 @@ fn immutable_request_can_be_reused_for_independent_cycles() {
     let first_result = execute(&first, &request);
     let second_result = execute(&second, &request);
 
-    assert_eq!(
-        request.request_id().as_str(),
-        "e2e-request-reuse"
-    );
+    assert_eq!(request.request_id().as_str(), "e2e-request-reuse");
 
-    assert_eq!(
-        request.logical_qubits().map(<[QubitId]>::len),
-        Some(8)
-    );
+    assert_eq!(request.logical_qubits().map(<[QubitId]>::len), Some(8));
 
-    assert_eq!(
-        first_result.cycle_id().get(),
-        23000
-    );
+    assert_eq!(first_result.cycle_id().get(), 23000);
 
-    assert_eq!(
-        second_result.cycle_id().get(),
-        23001
-    );
+    assert_eq!(second_result.cycle_id().get(), 23001);
 
-    assert_eq!(
-        first_result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(first_result.decision(), ResilienceDecision::Accept);
 
-    assert_eq!(
-        second_result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(second_result.decision(), ResilienceDecision::Accept);
 
-    assert_eq!(
-        first_result.summary().adaptations_requested(),
-        0
-    );
+    assert_eq!(first_result.summary().adaptations_requested(), 0);
 
-    assert_eq!(
-        second_result.summary().adaptations_requested(),
-        1
-    );
+    assert_eq!(second_result.summary().adaptations_requested(), 1);
 }
 
 // =============================================================================
@@ -1764,17 +1480,9 @@ fn immutable_request_can_be_reused_for_independent_cycles() {
 
 #[test]
 fn strict_semantic_guarantee_does_not_allow_unverified_degradation() {
-    let request = test_request(
-        "e2e-strict-semantics",
-        240,
-        240,
-        1,
-    );
+    let request = test_request("e2e-strict-semantics", 240, 240, 1);
 
-    assert_eq!(
-        request.semantic_guarantee(),
-        SemanticGuarantee::Strict
-    );
+    assert_eq!(request.semantic_guarantee(), SemanticGuarantee::Strict);
 
     assert!(
         !request.degraded_acceptance_allowed(),
@@ -1788,12 +1496,7 @@ fn strict_semantic_guarantee_does_not_allow_unverified_degradation() {
 
 #[test]
 fn strict_determinism_has_an_explicit_seed() {
-    let request = test_request(
-        "e2e-deterministic-seed",
-        250,
-        250,
-        3,
-    );
+    let request = test_request("e2e-deterministic-seed", 250, 250, 3);
 
     assert_eq!(
         request.execution_mode(),
@@ -1817,12 +1520,7 @@ fn strict_determinism_has_an_explicit_seed() {
 
 #[test]
 fn resilience_request_does_not_replace_canonical_program_identity() {
-    let request = test_request(
-        "e2e-program-identity",
-        260,
-        260,
-        2,
-    );
+    let request = test_request("e2e-program-identity", 260, 260, 2);
 
     //
     // The resilience request exposes the actual canonical QuantumProgram.
@@ -1843,17 +1541,9 @@ fn resilience_request_does_not_replace_canonical_program_identity() {
 
 #[test]
 fn empty_logical_scope_is_supported_without_a_fake_machine_limit() {
-    let request = test_request(
-        "e2e-empty-scope",
-        270,
-        270,
-        0,
-    );
+    let request = test_request("e2e-empty-scope", 270, 270, 0);
 
-    assert_eq!(
-        request.logical_qubits().map(<[QubitId]>::len),
-        Some(0)
-    );
+    assert_eq!(request.logical_qubits().map(<[QubitId]>::len), Some(0));
 
     let orchestration = EndToEndOrchestration::new(
         27000,
@@ -1866,10 +1556,7 @@ fn empty_logical_scope_is_supported_without_a_fake_machine_limit() {
 
     let result = execute(&orchestration, &request);
 
-    assert_eq!(
-        result.decision(),
-        ResilienceDecision::Accept
-    );
+    assert_eq!(result.decision(), ResilienceDecision::Accept);
 }
 
 // =============================================================================
@@ -1880,19 +1567,9 @@ fn empty_logical_scope_is_supported_without_a_fake_machine_limit() {
 fn controller_can_be_reused_without_cross_cycle_state() {
     let controller = ResilienceController::new();
 
-    let request_a = test_request(
-        "e2e-stateless-a",
-        280,
-        280,
-        2,
-    );
+    let request_a = test_request("e2e-stateless-a", 280, 280, 2);
 
-    let request_b = test_request(
-        "e2e-stateless-b",
-        281,
-        281,
-        5,
-    );
+    let request_b = test_request("e2e-stateless-b", 281, 281, 5);
 
     let orchestration_a = EndToEndOrchestration::new(
         28000,
@@ -1920,45 +1597,21 @@ fn controller_can_be_reused_without_cross_cycle_state() {
         .execute(&orchestration_b, &request_b)
         .expect("second controller cycle must succeed");
 
-    assert_eq!(
-        result_a.cycle_id().get(),
-        28000
-    );
+    assert_eq!(result_a.cycle_id().get(), 28000);
 
-    assert_eq!(
-        result_b.cycle_id().get(),
-        28001
-    );
+    assert_eq!(result_b.cycle_id().get(), 28001);
 
-    assert_eq!(
-        result_a.response().request_id,
-        "e2e-stateless-a"
-    );
+    assert_eq!(result_a.response().request_id, "e2e-stateless-a");
 
-    assert_eq!(
-        result_b.response().request_id,
-        "e2e-stateless-b"
-    );
+    assert_eq!(result_b.response().request_id, "e2e-stateless-b");
 
-    assert_eq!(
-        result_a.summary().adaptations_requested(),
-        0
-    );
+    assert_eq!(result_a.summary().adaptations_requested(), 0);
 
-    assert_eq!(
-        result_b.summary().adaptations_requested(),
-        1
-    );
+    assert_eq!(result_b.summary().adaptations_requested(), 1);
 
-    assert_eq!(
-        result_a.summary().recoveries_requested(),
-        0
-    );
+    assert_eq!(result_a.summary().recoveries_requested(), 0);
 
-    assert_eq!(
-        result_b.summary().recoveries_requested(),
-        1
-    );
+    assert_eq!(result_b.summary().recoveries_requested(), 1);
 }
 
 // =============================================================================
@@ -1983,9 +1636,7 @@ fn all_optional_stage_combinations_are_supported() {
         (true, true, true),
     ];
 
-    for (index, (adaptation, recovery, mitigation)) in
-        combinations.into_iter().enumerate()
-    {
+    for (index, (adaptation, recovery, mitigation)) in combinations.into_iter().enumerate() {
         let request = test_request(
             &format!("e2e-combination-{index}"),
             (300_u64).saturating_add(index as u64),
@@ -2015,20 +1666,14 @@ fn all_optional_stage_combinations_are_supported() {
             u64::from(adaptation)
         );
 
-        assert_eq!(
-            result.summary().recoveries_requested(),
-            u64::from(recovery)
-        );
+        assert_eq!(result.summary().recoveries_requested(), u64::from(recovery));
 
         assert_eq!(
             result.summary().mitigations_requested(),
             u64::from(mitigation)
         );
 
-        assert_eq!(
-            result.summary().verifications_performed(),
-            1
-        );
+        assert_eq!(result.summary().verifications_performed(), 1);
     }
 }
 
@@ -2070,8 +1715,7 @@ fn every_major_lifecycle_failure_class_remains_an_error() {
             failure,
         );
 
-        let result = ResilienceController::new()
-            .execute(&orchestration, &request);
+        let result = ResilienceController::new().execute(&orchestration, &request);
 
         assert!(
             result.is_err(),

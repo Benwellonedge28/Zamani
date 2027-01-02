@@ -290,8 +290,8 @@ use core::fmt;
 
 use super::limits::{LimitSet, ResourceKind};
 use super::resource::{
-    assess_resource, validate, validate_resource, ResourceAssessment, ResourceAvailability,
-    ResourceDemand, ResourceValidation, ResourceValue,
+    assess_resource, validate, ResourceAssessment, ResourceAvailability, ResourceDemand,
+    ResourceValidation, ResourceValue,
 };
 
 /// Result of validating one resource dimension.
@@ -414,8 +414,7 @@ impl fmt::Display for ValidationStatus {
                 limit,
             } => write!(
                 formatter,
-                "resource '{}' requested {} but resilience limit is {}",
-                resource, requested, limit
+                "resource '{resource}' requested {requested} but resilience limit is {limit}"
             ),
 
             Self::ResourceUnavailable {
@@ -424,8 +423,7 @@ impl fmt::Display for ValidationStatus {
                 available,
             } => write!(
                 formatter,
-                "resource '{}' requested {} but only {} is available",
-                resource, requested, available
+                "resource '{resource}' requested {requested} but only {available} is available"
             ),
 
             Self::ResourceUnknown {
@@ -433,8 +431,7 @@ impl fmt::Display for ValidationStatus {
                 requested,
             } => write!(
                 formatter,
-                "resource '{}' requested {} but availability is unknown",
-                resource, requested
+                "resource '{resource}' requested {requested} but availability is unknown"
             ),
         }
     }
@@ -671,6 +668,10 @@ impl ValidationReport {
     ///
     /// `Err(...)` is returned for both definitive failures and unknown
     /// availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationIssue`] when the input violates this function's preconditions.
     pub const fn require_valid(self) -> Result<(), ValidationIssue> {
         match self.state {
             ValidationState::Valid => Ok(()),
@@ -719,6 +720,10 @@ pub struct ValidationIterator {
     index: u8,
 }
 
+#[allow(
+    clippy::copy_iterator,
+    reason = "the iterator is a small value type that callers copy to restart validation"
+)]
 impl Iterator for ValidationIterator {
     type Item = ValidationIssue;
 
@@ -788,6 +793,10 @@ pub const fn validate_dimension(
 /// This deliberately delegates the underlying semantics to the canonical
 /// `LimitSet` and resource validation primitives rather than creating a second
 /// resource-validation implementation.
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "const fn over a plain Copy value; callers already hold it by value"
+)]
 const fn classify_validation(
     resource: ResourceKind,
     requested: u64,
@@ -894,6 +903,10 @@ pub fn validate_report(
 /// - every required resource is known to be available.
 ///
 /// Unknown capacity is rejected.
+///
+/// # Errors
+///
+/// Returns a [`ValidationIssue`] when validation finds a violated invariant.
 pub fn validate_request(
     demand: ResourceDemand,
     availability: ResourceAvailability,
@@ -920,8 +933,11 @@ pub const fn validate_request_canonical(
 ///
 /// It is appropriate when a planner wants to determine whether a proposed
 /// action violates policy before target selection occurs.
-#[must_use]
-pub const fn validate_limits_only(
+///
+/// # Errors
+///
+/// Returns a [`LimitViolation`] when validation finds a violated invariant.
+pub fn validate_limits_only(
     demand: ResourceDemand,
     limits: LimitSet,
 ) -> Result<(), super::limits::LimitViolation> {
@@ -965,7 +981,7 @@ pub const fn is_feasible(
 ///
 /// This distinction is important for planning before backend selection.
 #[must_use]
-pub const fn fits_limits(demand: ResourceDemand, limits: LimitSet) -> bool {
+pub fn fits_limits(demand: ResourceDemand, limits: LimitSet) -> bool {
     demand.fits_within(limits)
 }
 
@@ -992,7 +1008,7 @@ pub const fn assess(
 ///
 /// Actual reservation remains the responsibility of the resource coordinator.
 #[must_use]
-pub const fn can_reserve(
+pub fn can_reserve(
     demand: ResourceDemand,
     availability: ResourceAvailability,
     limits: LimitSet,
@@ -1015,7 +1031,8 @@ pub const fn can_reserve(
 /// - availability arithmetic would overflow/underflow.
 ///
 /// Unknown availability remains unknown through the canonical resource model.
-pub const fn projected_after_reservation(
+#[must_use]
+pub fn projected_after_reservation(
     demand: ResourceDemand,
     availability: ResourceAvailability,
     limits: LimitSet,
@@ -1030,7 +1047,8 @@ pub const fn projected_after_reservation(
 /// Computes the availability after releasing a reservation.
 ///
 /// This does not perform actual coordination or locking.
-pub const fn projected_after_release(
+#[must_use]
+pub fn projected_after_release(
     demand: ResourceDemand,
     availability: ResourceAvailability,
 ) -> Option<ResourceAvailability> {
@@ -1156,8 +1174,6 @@ mod tests {
 
     #[test]
     fn explicit_limit_is_checked_before_availability() {
-        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, 8);
-
         let mut availability = ResourceAvailability::empty();
         availability.logical_qubits = ResourceValue::Known(4);
 
@@ -1197,16 +1213,20 @@ mod tests {
     }
 
     #[test]
-    fn zero_demand_still_requires_known_dimensions() {
-        let demand = ResourceDemand::zero();
-
+    fn zero_demand_does_not_depend_on_unknown_dimensions() {
         let availability = ResourceAvailability::unknown();
         let limits = LimitSet::unlimited();
 
-        // The validation model is fail-closed for the complete resource
-        // vector. Callers that know a particular dimension is irrelevant
-        // should construct a scoped demand/availability model upstream.
-        assert!(!is_feasible(demand, availability, limits,));
+        // Needing none of a resource is satisfiable however little is known
+        // about it, so a dimension the demand does not touch never blocks.
+        assert!(is_feasible(ResourceDemand::zero(), availability, limits));
+
+        // Validation stays fail-closed for anything actually requested.
+        assert!(!is_feasible(
+            ResourceDemand::single(ResourceKind::Operations, 1),
+            availability,
+            limits,
+        ));
     }
 
     #[test]

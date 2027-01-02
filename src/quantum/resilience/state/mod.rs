@@ -785,7 +785,6 @@ pub mod persistence;
 ///
 /// Owns recovery-state representation and recovery-local state semantics.
 /// It remains distinct from the global resilience lifecycle in `machine`.
-#[cfg(feature = "full")]
 pub mod recovery;
 
 // ============================================================================

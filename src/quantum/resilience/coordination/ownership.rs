@@ -72,7 +72,7 @@
 //!
 //! Canonical quantum identity:
 //!
-//! This module intentionally does not define QubitId or PhysicalQubitId.
+//! This module intentionally does not define `QubitId` or `PhysicalQubitId`.
 //! If a concrete ownership implementation needs qubit identity it must use:
 //!
 //! ```text
@@ -80,7 +80,7 @@
 //! crate::quantum::ir::qubit::PhysicalQubitId
 //! ```
 //!
-//! Generic coordination continues to use CoordinationResourceId. This keeps
+//! Generic coordination continues to use `CoordinationResourceId`. This keeps
 //! logical and physical identities separate and prevents ownership from
 //! becoming coupled to a particular quantum-machine representation.
 //!
@@ -93,7 +93,7 @@
 //!
 //! A stale owner must not be able to mutate state after ownership has been
 //! superseded. Downstream mutation APIs must therefore carry the returned
-//! CoordinationFence and validate it at the authoritative resource boundary.
+//! `CoordinationFence` and validate it at the authoritative resource boundary.
 //!
 //! Important quantum distinction:
 //!
@@ -105,7 +105,7 @@
 //! Integration:
 //!
 //! coordination/coordinator.rs
-//!     consumes DistributedOwnershipService.
+//!     consumes `DistributedOwnershipService`.
 //!
 //! coordination/distributed.rs
 //!     composes this service with lease, participant and consensus services.
@@ -123,8 +123,8 @@
 //!
 //! Persistence:
 //!
-//! Ownership state must be persisted by the injected OwnershipAuthority when
-//! durable ownership is required. OwnershipRecord contains only portable
+//! Ownership state must be persisted by the injected `OwnershipAuthority` when
+//! durable ownership is required. `OwnershipRecord` contains only portable
 //! control-plane state and no process-local runtime handles.
 //!
 //! Determinism:
@@ -137,11 +137,11 @@
 //!
 //! Ownership is an authorization boundary. Implementations must authenticate
 //! callers and authorize ownership changes before mutating authoritative state.
-//! Credentials and secrets must never be stored in OwnershipRecord or metadata.
+//! Credentials and secrets must never be stored in `OwnershipRecord` or metadata.
 //!
 //! Error policy:
 //!
-//! This module uses the repository's canonical ResilienceError rather than
+//! This module uses the repository's canonical `ResilienceError` rather than
 //! introducing a second resilience-wide error taxonomy.
 //!
 //! No hidden production implementation:
@@ -200,6 +200,10 @@ pub struct OwnershipId(Arc<str>);
 
 impl OwnershipId {
     /// Creates a validated ownership identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> OwnershipResult<Self> {
         let value = value.into();
 
@@ -294,6 +298,10 @@ impl OwnershipMetadata {
     ///
     /// No arbitrary maximum size is imposed. Deployment policy and available
     /// resources determine practical bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_identifier` fails.
     pub fn insert(
         &mut self,
         key: impl Into<Arc<str>>,
@@ -320,7 +328,6 @@ impl OwnershipMetadata {
     }
 
     /// Returns deterministic metadata entries.
-    #[must_use]
     pub fn entries(&self) -> impl Iterator<Item = (&str, &str)> {
         self.values
             .iter()
@@ -347,7 +354,7 @@ impl OwnershipMetadata {
 /// Portable authoritative ownership state.
 ///
 /// This contains only control-plane state and can therefore be persisted by an
-/// implementation of OwnershipAuthority.
+/// implementation of `OwnershipAuthority`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OwnershipRecord {
     id: OwnershipId,
@@ -363,6 +370,10 @@ pub struct OwnershipRecord {
 
 impl OwnershipRecord {
     /// Creates a record from an authoritative grant and request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_request` or `validate_grant` fails.
     pub fn from_grant(
         id: OwnershipId,
         request: &CoordinationRequest,
@@ -387,7 +398,7 @@ impl OwnershipRecord {
 
     /// Returns the ownership identity.
     #[must_use]
-    pub fn id(&self) -> &OwnershipId {
+    pub const fn id(&self) -> &OwnershipId {
         &self.id
     }
 
@@ -423,7 +434,7 @@ impl OwnershipRecord {
 
     /// Returns the authoritative fencing token.
     #[must_use]
-    pub fn fence(&self) -> &CoordinationFence {
+    pub const fn fence(&self) -> &CoordinationFence {
         &self.fence
     }
 
@@ -435,7 +446,7 @@ impl OwnershipRecord {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &OwnershipMetadata {
+    pub const fn metadata(&self) -> &OwnershipMetadata {
         &self.metadata
     }
 
@@ -464,6 +475,10 @@ pub struct OwnershipProof {
 
 impl OwnershipProof {
     /// Creates a proof from an authoritative record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input is invalid.
     pub fn from_record(record: &OwnershipRecord) -> OwnershipResult<Self> {
         if !record.is_active() {
             return Err(ResilienceError::invalid_argument(
@@ -481,7 +496,7 @@ impl OwnershipProof {
 
     /// Returns ownership identity.
     #[must_use]
-    pub fn ownership_id(&self) -> &OwnershipId {
+    pub const fn ownership_id(&self) -> &OwnershipId {
         &self.ownership_id
     }
 
@@ -499,7 +514,7 @@ impl OwnershipProof {
 
     /// Returns the fencing token.
     #[must_use]
-    pub fn fence(&self) -> &CoordinationFence {
+    pub const fn fence(&self) -> &CoordinationFence {
         &self.fence
     }
 }
@@ -530,7 +545,7 @@ impl OwnershipOptions {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &OwnershipMetadata {
+    pub const fn metadata(&self) -> &OwnershipMetadata {
         &self.metadata
     }
 }
@@ -581,6 +596,10 @@ pub enum OwnershipOperation<'a> {
 /// any particular security protocol.
 pub trait OwnershipAuthorizer: Send + Sync {
     /// Authorizes the requested ownership operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn authorize(&self, operation: OwnershipOperation<'_>) -> OwnershipResult<()>;
 }
 
@@ -606,6 +625,10 @@ impl OwnershipAuthorizer for TrustedBoundaryAuthorizer {
 /// authoritative ownership state.
 pub trait OwnershipPolicy: Send + Sync {
     /// Validates an acquisition request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate_acquire(
         &self,
         request: &CoordinationRequest,
@@ -613,6 +636,10 @@ pub trait OwnershipPolicy: Send + Sync {
     ) -> OwnershipResult<()>;
 
     /// Validates an ownership proof before use.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate_proof(
         &self,
         request: &CoordinationRequest,
@@ -620,6 +647,10 @@ pub trait OwnershipPolicy: Send + Sync {
     ) -> OwnershipResult<()>;
 
     /// Validates release of ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate_release(
         &self,
         request: &CoordinationRequest,
@@ -696,6 +727,10 @@ pub trait OwnershipAuthority: Send + Sync {
     ///
     /// `None` means the authority deliberately declined the acquisition under
     /// its documented conflict semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire(
         &self,
         request: &CoordinationRequest,
@@ -703,6 +738,10 @@ pub trait OwnershipAuthority: Send + Sync {
     ) -> OwnershipResult<Option<OwnershipGrant>>;
 
     /// Validates a proof against authoritative current state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate(
         &self,
         request: &CoordinationRequest,
@@ -712,10 +751,18 @@ pub trait OwnershipAuthority: Send + Sync {
     /// Releases ownership.
     ///
     /// A stale proof must never release a newer owner's record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn release(&self, request: &CoordinationRequest, proof: &OwnershipProof)
         -> OwnershipResult<()>;
 
     /// Returns persisted ownership state when the deployment permits it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the item is not found.
     fn get(&self, ownership_id: &OwnershipId) -> OwnershipResult<Option<OwnershipRecord>>;
 }
 
@@ -925,6 +972,10 @@ where
     O: OwnershipObserver,
 {
     /// Acquires ownership through the authoritative service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_acquire`, `authorize` or `acquire` fails.
     pub fn acquire(
         &self,
         request: &CoordinationRequest,
@@ -957,6 +1008,10 @@ where
 
     /// Validates an ownership proof against policy, authorization and the
     /// authoritative ownership store.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_proof`, `authorize` or `validate` fails.
     pub fn validate(
         &self,
         request: &CoordinationRequest,
@@ -991,6 +1046,10 @@ where
     }
 
     /// Releases ownership through the authoritative service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_release`, `authorize` or `release` fails.
     pub fn release(
         &self,
         request: &CoordinationRequest,
@@ -1019,6 +1078,10 @@ where
     }
 
     /// Returns persisted ownership state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the item is not found.
     pub fn get(&self, ownership_id: &OwnershipId) -> OwnershipResult<Option<OwnershipRecord>> {
         self.authority.get(ownership_id)
     }
@@ -1084,6 +1147,10 @@ where
 /// Duplicate resource identities are rejected because ownership scopes have
 /// set semantics. This prevents multiple representations of the same ownership
 /// scope from producing different authorization decisions.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_request(request: &CoordinationRequest) -> OwnershipResult<()> {
     if request.operation_id().as_str().trim().is_empty() {
         return Err(ResilienceError::invalid_argument(
@@ -1143,6 +1210,10 @@ fn validate_identifier(value: &str, field: &str) -> OwnershipResult<()> {
 /// The authority remains responsible for deciding whether the generation is
 /// current and whether the fence is valid. This function validates local
 /// structural invariants only.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when `validate_request` fails.
 pub fn validate_grant(
     request: &CoordinationRequest,
     grant: &OwnershipGrant,

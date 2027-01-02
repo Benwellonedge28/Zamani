@@ -352,10 +352,7 @@ impl ActionKind {
     /// This is deliberately conservative.
     #[must_use]
     pub const fn requires_verification(self) -> bool {
-        match self {
-            Self::Abort | Self::Escalate => false,
-            _ => true,
-        }
+        !matches!(self, Self::Abort | Self::Escalate)
     }
 
     /// Returns whether the action is intrinsically protective.
@@ -398,7 +395,7 @@ pub enum ActionScope {
     /// A logical quantum resource.
     LogicalQubit(QubitId),
 
-    /// A physical quantum resource represented by the canonical QubitId.
+    /// A physical quantum resource represented by the canonical `QubitId`.
     ///
     /// The distinction between logical and physical meaning is carried by the
     /// scope variant rather than by inventing another identifier type here.
@@ -443,6 +440,10 @@ pub struct ResourceId(String);
 
 impl ResourceId {
     /// Creates a resource identifier after validating that it is non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] in these cases: resource identity is empty.
     pub fn new(value: impl Into<String>) -> Result<Self, ActionError> {
         let value = value.into();
 
@@ -789,6 +790,10 @@ impl ActionId {
     /// Constructs an action ID.
     ///
     /// Zero is rejected because it is reserved as "not assigned".
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] in these cases: action identity is invalid.
     pub fn new(value: u64) -> Result<Self, ActionError> {
         NonZeroU64::new(value)
             .map(Self)
@@ -1017,6 +1022,14 @@ pub struct RecoveryAction {
 
 impl RecoveryAction {
     /// Creates a validated recovery action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] in these cases: A mutating action has no declared preconditions; an action capable of changing execution has no verification contract.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         id: ActionId,
         payload: ActionPayload,
@@ -1066,7 +1079,7 @@ impl RecoveryAction {
 
     /// Returns the action payload.
     #[must_use]
-    pub fn payload(&self) -> &ActionPayload {
+    pub const fn payload(&self) -> &ActionPayload {
         &self.payload
     }
 
@@ -1118,9 +1131,18 @@ impl RecoveryAction {
         self.kind().is_mutating()
     }
 
+    /// Checks the action's structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when [`validate_action`] rejects it.
+    pub fn validate(&self) -> Result<(), ActionError> {
+        validate_action(self)
+    }
+
     /// Returns a stable action key suitable for deterministic ordering.
     #[must_use]
-    pub fn stable_key(&self) -> ActionStableKey<'_> {
+    pub const fn stable_key(&self) -> ActionStableKey {
         ActionStableKey {
             kind: self.kind(),
             priority: self.priority,
@@ -1132,14 +1154,14 @@ impl RecoveryAction {
 
 /// Stable deterministic action ordering key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ActionStableKey<'a> {
+pub struct ActionStableKey {
     kind: ActionKind,
     priority: ActionPriority,
     reason: ActionReason,
     id: ActionId,
 }
 
-impl<'a> ActionStableKey<'a> {
+impl ActionStableKey {
     /// Returns action kind.
     #[must_use]
     pub const fn kind(self) -> ActionKind {
@@ -1171,6 +1193,10 @@ impl<'a> ActionStableKey<'a> {
 
 impl RecoveryAction {
     /// Constructs a retry action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn retry(
         id: ActionId,
         reason: ActionReason,
@@ -1196,6 +1222,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a restart action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn restart(
         id: ActionId,
         reason: ActionReason,
@@ -1221,6 +1251,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a resume action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn resume(
         id: ActionId,
         reason: ActionReason,
@@ -1247,6 +1281,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a rollback action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn rollback(
         id: ActionId,
         reason: ActionReason,
@@ -1272,6 +1310,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a checkpoint action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn checkpoint(
         id: ActionId,
         reason: ActionReason,
@@ -1294,6 +1336,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a remapping action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn remap(
         id: ActionId,
         reason: ActionReason,
@@ -1319,6 +1365,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a rerouting action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn reroute(
         id: ActionId,
         reason: ActionReason,
@@ -1344,6 +1394,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a rescheduling action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn reschedule(
         id: ActionId,
         reason: ActionReason,
@@ -1369,6 +1423,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a recompile action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn recompile(
         id: ActionId,
         reason: ActionReason,
@@ -1394,6 +1452,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a reoptimization action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn reoptimize(
         id: ActionId,
         reason: ActionReason,
@@ -1419,6 +1481,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a QEC adaptation action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn adapt_qec(
         id: ActionId,
         reason: ActionReason,
@@ -1445,6 +1511,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a mitigation action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn mitigate(
         id: ActionId,
         reason: ActionReason,
@@ -1470,6 +1540,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a migration action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the migration fails.
     pub fn migrate(
         id: ActionId,
         reason: ActionReason,
@@ -1498,6 +1572,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a quarantine action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn quarantine(
         id: ActionId,
         reason: ActionReason,
@@ -1519,6 +1597,10 @@ impl RecoveryAction {
     }
 
     /// Constructs a compensation action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn compensate(
         id: ActionId,
         reason: ActionReason,
@@ -1545,6 +1627,10 @@ impl RecoveryAction {
     }
 
     /// Constructs an escalation action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn escalate(
         id: ActionId,
         reason: ActionReason,
@@ -1563,6 +1649,10 @@ impl RecoveryAction {
     }
 
     /// Constructs an abort action.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ActionError`] when the input violates this function's preconditions.
     pub fn abort(
         id: ActionId,
         reason: ActionReason,
@@ -1589,6 +1679,14 @@ impl RecoveryAction {
 ///
 /// This function does not perform capability, policy, security or semantic
 /// validation. Those belong to their respective subsystems.
+///
+/// # Errors
+///
+/// Returns an [`ActionError`] in these cases: action identity is invalid; an action capable of changing execution has no verification contract; A mutating action has no declared preconditions; resource identity is empty.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn validate_action(action: &RecoveryAction) -> Result<(), ActionError> {
     if action.id.get() == 0 {
         return Err(ActionError::InvalidActionId);
@@ -1640,10 +1738,8 @@ pub fn validate_action(action: &RecoveryAction) -> Result<(), ActionError> {
         ActionPayload::Mitigate {
             strategy: Some(strategy),
             ..
-        } => {
-            if strategy.as_str().is_empty() {
-                return Err(ActionError::EmptyResourceId);
-            }
+        } if strategy.as_str().is_empty() => {
+            return Err(ActionError::EmptyResourceId);
         }
 
         _ => {}
@@ -1692,6 +1788,21 @@ impl fmt::Display for ActionError {
 }
 
 impl std::error::Error for ActionError {}
+
+impl From<ActionError> for crate::quantum::resilience::errors::ResilienceError {
+    fn from(error: ActionError) -> Self {
+        let code = match error {
+            ActionError::InvalidActionId | ActionError::EmptyResourceId => {
+                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier
+            }
+            ActionError::MissingPreconditions | ActionError::VerificationRequired => {
+                crate::quantum::resilience::errors::ResilienceErrorCode::InvalidPlan
+            }
+        };
+
+        Self::new(code, error.to_string())
+    }
+}
 
 // =============================================================================
 // Tests
@@ -1870,16 +1981,14 @@ mod tests {
 
     #[test]
     fn physical_qubit_scope_uses_canonical_ir_identity() {
-        // This intentionally compiles against the canonical QubitId type.
-        //
-        // The exact constructor is delegated to the canonical IR in production
-        // code. This test only verifies that ActionScope accepts that type.
-        let _ = std::mem::size_of::<ActionScope>();
+        // Scopes carry the canonical IR qubit identity, not a local copy.
+        let qubit = QubitId::new(3);
 
-        // The import is intentionally retained as part of the compile-time
-        // integration contract:
-        let _canonical_type_marker: Option<QubitId> = None;
+        let physical = ActionScope::PhysicalQubit(qubit);
+        let logical = ActionScope::LogicalQubit(qubit);
 
-        assert!(_canonical_type_marker.is_none());
+        assert!(matches!(physical, ActionScope::PhysicalQubit(id) if id == qubit));
+        assert!(matches!(logical, ActionScope::LogicalQubit(id) if id == qubit));
+        assert_ne!(physical, logical);
     }
 }

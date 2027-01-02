@@ -627,12 +627,20 @@ impl IncidentHistoryRecord {
 
     /// Returns the number of faults in the historical incident snapshot.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn fault_count(&self) -> usize {
         self.incident.fault_count()
     }
 
     /// Returns whether the historical incident snapshot contains no faults.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.incident.is_empty()
     }
@@ -664,7 +672,7 @@ impl IncidentHistoryRecord {
     ///
     /// The incident snapshot and event semantics are unchanged.
     #[must_use]
-    pub const fn with_sequence(&self, sequence: HistorySequence) -> Self {
+    pub fn with_sequence(&self, sequence: HistorySequence) -> Self {
         Self {
             sequence,
             incident: self.incident.clone(),
@@ -676,7 +684,7 @@ impl IncidentHistoryRecord {
     /// Returns a structurally equivalent record with a different explicit
     /// producer timestamp.
     #[must_use]
-    pub const fn with_producer_time(&self, producer_time: Option<ProducerTime>) -> Self {
+    pub fn with_producer_time(&self, producer_time: Option<ProducerTime>) -> Self {
         Self {
             sequence: self.sequence,
             incident: self.incident.clone(),
@@ -705,7 +713,7 @@ impl IncidentHistoryRecord {
     /// historical fact. This method exists for transformations performed by
     /// serialization/reconciliation layers before persistence.
     #[must_use]
-    pub const fn with_event(&self, event: IncidentHistoryEvent) -> Self {
+    pub fn with_event(&self, event: IncidentHistoryEvent) -> Self {
         Self {
             sequence: self.sequence,
             incident: self.incident.clone(),

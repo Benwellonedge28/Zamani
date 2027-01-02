@@ -660,7 +660,7 @@ impl ExecutionFailure {
 
     /// Returns whether diagnostic detail is present.
     #[must_use]
-    pub fn has_detail(&self) -> bool {
+    pub const fn has_detail(&self) -> bool {
         self.detail.is_some()
     }
 }
@@ -688,6 +688,10 @@ impl ExecutionFailure {
 /// Keeping these values opaque means history can evolve without coupling the
 /// execution record to one cryptographic implementation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct ExecutionProvenance {
     program_digest: Option<Arc<str>>,
     ir_digest: Option<Arc<str>>,
@@ -809,7 +813,7 @@ impl ExecutionProvenance {
 
     /// Returns whether no provenance fields are present.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.program_digest.is_none()
             && self.ir_digest.is_none()
             && self.target_digest.is_none()
@@ -929,7 +933,7 @@ impl ExecutionHistoryEntry {
 
     /// Associates a canonical resilience error code with the execution.
     #[must_use]
-    pub const fn with_failure(mut self, failure: ExecutionFailure) -> Self {
+    pub fn with_failure(mut self, failure: ExecutionFailure) -> Self {
         self.failure = Some(failure);
         self
     }
@@ -993,7 +997,7 @@ impl ExecutionHistoryEntry {
 
     /// Returns failure information, if recorded.
     #[must_use]
-    pub fn failure(&self) -> Option<&ExecutionFailure> {
+    pub const fn failure(&self) -> Option<&ExecutionFailure> {
         self.failure.as_ref()
     }
 
@@ -1152,7 +1156,7 @@ impl ExecutionHistoryEntry {
     /// execution and post-execution verification as separate immutable
     /// revisions.
     #[must_use]
-    pub const fn with_verification_state(&self, verification: VerificationStatus) -> Self {
+    pub fn with_verification_state(&self, verification: VerificationStatus) -> Self {
         Self {
             execution_id: self.execution_id.clone(),
             sequence: self.sequence,
@@ -1171,7 +1175,7 @@ impl ExecutionHistoryEntry {
     ///
     /// The execution identity and outcome remain unchanged.
     #[must_use]
-    pub const fn with_incident_id(&self, incident_id: Option<IncidentId>) -> Self {
+    pub fn with_incident_id(&self, incident_id: Option<IncidentId>) -> Self {
         Self {
             execution_id: self.execution_id.clone(),
             sequence: self.sequence,
@@ -1190,6 +1194,10 @@ impl ExecutionHistoryEntry {
     ///
     /// This is useful for persistence adapters and serialization layers.
     #[must_use]
+    #[allow(
+        clippy::type_complexity,
+        reason = "the tuple mirrors the stored fields one to one for persistence adapters"
+    )]
     pub fn into_parts(
         self,
     ) -> (

@@ -517,8 +517,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use core::num::NonZeroU64;
-
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionInput, DetectionMetadata,
     DetectionObservation, DetectionOutput, DetectionSignal, Detector, DetectorIdentity,
@@ -593,11 +591,15 @@ pub struct QecSignal {
 
 impl QecSignal {
     /// Creates a validated QEC signal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(kind: impl Into<String>, confidence: DetectionConfidence) -> ResilienceResult<Self> {
         let kind = kind.into();
 
         if kind.trim().is_empty() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidDetectionInput,
             ));
         }
@@ -633,6 +635,10 @@ pub struct QecSignalDetector {
 
 impl QecSignalDetector {
     /// Creates a detector with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(config: QecSignalDetectorConfig) -> ResilienceResult<Self> {
         let identity = DetectorIdentity::new(
             QEC_SIGNAL_DETECTOR_NAME,
@@ -645,7 +651,10 @@ impl QecSignalDetector {
     /// Creates a detector using the canonical envelope requirement.
     ///
     /// This constructor does not introduce a hardware or scalability default.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn canonical() -> ResilienceResult<Self> {
         Self::new(QecSignalDetectorConfig::new(true))
     }
@@ -723,17 +732,17 @@ impl QecSignalDetector {
 
         for field in parts {
             if field.is_empty() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidDetectionInput,
                 ));
             }
 
-            let (key, value) = field
-                .split_once('=')
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
+            let (key, value) = field.split_once('=').ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::InvalidDetectionInput)
+            })?;
 
             if key.trim().is_empty() || value.trim().is_empty() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidDetectionInput,
                 ));
             }
@@ -741,7 +750,7 @@ impl QecSignalDetector {
             match key {
                 "kind" => {
                     if kind.is_some() {
-                        return Err(ResilienceError::new(
+                        return Err(ResilienceError::from_code(
                             ResilienceErrorCode::InvalidDetectionInput,
                         ));
                     }
@@ -751,7 +760,7 @@ impl QecSignalDetector {
 
                 "confidence" => {
                     if confidence.is_some() {
-                        return Err(ResilienceError::new(
+                        return Err(ResilienceError::from_code(
                             ResilienceErrorCode::InvalidDetectionInput,
                         ));
                     }
@@ -766,15 +775,17 @@ impl QecSignalDetector {
             }
         }
 
-        let kind =
-            kind.ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
+        let kind = kind.ok_or_else(|| {
+            ResilienceError::from_code(ResilienceErrorCode::InvalidDetectionInput)
+        })?;
 
-        let confidence_text = confidence
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
+        let confidence_text = confidence.ok_or_else(|| {
+            ResilienceError::from_code(ResilienceErrorCode::InvalidDetectionInput)
+        })?;
 
         let confidence_value = confidence_text
             .parse::<f64>()
-            .map_err(|_| ResilienceError::new(ResilienceErrorCode::InvalidDetectionInput))?;
+            .map_err(|_| ResilienceError::from_code(ResilienceErrorCode::InvalidDetectionInput))?;
 
         let confidence = DetectionConfidence::new(confidence_value)?;
 
@@ -787,7 +798,7 @@ impl QecSignalDetector {
     /// introducing another identity namespace.
     fn signal_id(observation: &DetectionObservation) -> ResilienceResult<SignalId> {
         SignalId::from_u64(observation.id().value())
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidIdentifier))
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::InvalidIdentifier))
     }
 
     /// Converts one parsed QEC observation into a normalized signal.
@@ -795,9 +806,8 @@ impl QecSignalDetector {
         &self,
         observation: &DetectionObservation,
     ) -> ResilienceResult<Option<DetectionSignal>> {
-        let qec_signal = match self.parse_observation(observation)? {
-            Some(signal) => signal,
-            None => return Ok(None),
+        let Some(qec_signal) = self.parse_observation(observation)? else {
+            return Ok(None);
         };
 
         let signal_id = Self::signal_id(observation)?;
@@ -828,9 +838,9 @@ impl Detector for QecSignalDetector {
         let mut observations_examined: u64 = 0;
 
         for observation in input.observations() {
-            observations_examined = observations_examined
-                .checked_add(1)
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
+            observations_examined = observations_examined.checked_add(1).ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow)
+            })?;
 
             if let Some(signal) = self.detect_one(observation)? {
                 signals.push(signal);
@@ -905,15 +915,20 @@ mod tests {
             ),
         );
 
+        let ctx = context();
+
         let observations = [&observation];
 
         let result = detector
-            .detect(input(&context(), observations.iter()))
+            .detect(input(&ctx, observations.iter().copied()))
             .expect("detection must succeed");
 
         assert_eq!(result.len(), 1);
 
-        let signal = result.signals().next().expect("one signal must be present");
+        let signal = result
+            .signals()
+            .first()
+            .expect("one signal must be present");
 
         assert_eq!(signal.classification(), DetectionClassification::QecSignal);
         assert_eq!(signal.observation_id(), Some(observation.id()));
@@ -931,10 +946,12 @@ mod tests {
             ),
         );
 
+        let ctx = context();
+
         let observations = [&observation];
 
         let result = detector
-            .detect(input(&context(), observations.iter()))
+            .detect(input(&ctx, observations.iter().copied()))
             .expect("future QEC signal should remain extensible");
 
         assert_eq!(result.len(), 1);
@@ -950,10 +967,12 @@ mod tests {
             ObservationPayload::Text("ordinary.telemetry|value=1".to_string()),
         );
 
+        let ctx = context();
+
         let observations = [&observation];
 
         let result = detector
-            .detect(input(&context(), observations.iter()))
+            .detect(input(&ctx, observations.iter().copied()))
             .expect("unrelated text should be ignored");
 
         assert_eq!(result.len(), 0);
@@ -966,10 +985,12 @@ mod tests {
 
         let observation = observation(1, ObservationPayload::Float(0.99));
 
+        let ctx = context();
+
         let observations = [&observation];
 
         let result = detector
-            .detect(input(&context(), observations.iter()))
+            .detect(input(&ctx, observations.iter().copied()))
             .expect("numeric payload should be ignored");
 
         assert_eq!(result.len(), 0);
@@ -1101,10 +1122,12 @@ mod tests {
 
         let second = observation(2, ObservationPayload::Float(0.5));
 
+        let ctx = context();
+
         let observations = [&first, &second];
 
         let result = detector
-            .detect(input(&context(), observations.iter()))
+            .detect(input(&ctx, observations.iter().copied()))
             .expect("detection must succeed");
 
         assert_eq!(result.len(), 1);

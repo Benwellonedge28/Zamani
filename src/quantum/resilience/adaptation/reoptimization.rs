@@ -409,11 +409,17 @@ pub struct OptimizationCandidateId(String);
 
 impl OptimizationCandidateId {
     /// Creates a validated optimization-candidate identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self(value))
@@ -449,6 +455,10 @@ impl fmt::Display for OptimizationCandidateId {
 /// Hardware capabilities remain owned by `quantum::hardware` and are consumed
 /// by the concrete optimization implementation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ReoptimizationCapabilities {
     /// Service supports non-mutating preflight.
     preflight: bool,
@@ -478,6 +488,10 @@ pub struct ReoptimizationCapabilities {
 impl ReoptimizationCapabilities {
     /// Creates service capabilities.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         preflight: bool,
         prepare: bool,
@@ -610,9 +624,17 @@ pub trait ReoptimizationService: Send + Sync + fmt::Debug {
     fn capabilities(&self) -> ReoptimizationCapabilities;
 
     /// Validates whether reoptimization can begin without mutating state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()>;
 
     /// Builds an immutable optimization candidate without committing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(&self, request: &AdaptationRequest) -> ResilienceResult<OptimizationCandidateId>;
 
     /// Commits a previously prepared candidate.
@@ -622,6 +644,10 @@ pub trait ReoptimizationService: Send + Sync + fmt::Debug {
     /// The implementation MUST reject candidates whose target, semantic
     /// revision, execution generation, capability snapshot, or other
     /// optimization-relevant state has become stale.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &AdaptationRequest,
@@ -631,6 +657,10 @@ pub trait ReoptimizationService: Send + Sync + fmt::Debug {
     /// Performs adapter-local optimization verification.
     ///
     /// This does not replace final resilience semantic verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         request: &AdaptationRequest,
@@ -673,6 +703,10 @@ where
     O: ReoptimizationService,
 {
     /// Creates a reoptimization adapter around an authoritative optimizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(optimizer: Arc<O>) -> ResilienceResult<Self> {
         let id = AdapterId::new(REOPTIMIZATION_ADAPTER_ID)?;
 
@@ -680,6 +714,10 @@ where
     }
 
     /// Creates an adapter from an owned optimization service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input is invalid.
     pub fn from_optimizer(optimizer: O) -> ResilienceResult<Self> {
         Self::new(Arc::new(optimizer))
     }
@@ -692,7 +730,7 @@ where
 
     /// Returns the shared optimization service handle.
     #[must_use]
-    pub fn optimizer_handle(&self) -> &Arc<O> {
+    pub const fn optimizer_handle(&self) -> &Arc<O> {
         &self.optimizer
     }
 
@@ -713,13 +751,15 @@ where
         request.validate()?;
 
         if request.action_kind() != ActionKind::Reoptimize {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         let capabilities = self.optimizer.capabilities();
 
         if request.deterministic_required() && !capabilities.deterministic() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
         }
@@ -728,7 +768,7 @@ where
             || !capabilities.supports_prepare()
             || !capabilities.supports_commit()
         {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ReoptimizationFailed,
             ));
         }
@@ -744,19 +784,23 @@ where
         candidate: &AdaptationCandidate,
     ) -> ResilienceResult<OptimizationCandidateId> {
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.action() != ActionKind::Reoptimize {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
@@ -962,7 +1006,7 @@ mod tests {
     };
 
     use crate::quantum::resilience::planning::action::{
-        ActionPayload, ActionScope, RecoveryAction,
+        ActionId, ActionReason, ActionScope, RecoveryAction,
     };
 
     /// Minimal deterministic optimization service used exclusively to test
@@ -979,7 +1023,9 @@ mod tests {
 
         fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
             if request.action_kind() != ActionKind::Reoptimize {
-                return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+                return Err(ResilienceError::from_code(
+                    ResilienceErrorCode::InvalidArgument,
+                ));
             }
 
             Ok(())
@@ -1010,12 +1056,12 @@ mod tests {
     }
 
     fn reoptimization_request() -> AdaptationRequest {
-        let action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         AdaptationRequest::new(
             action,
@@ -1137,12 +1183,12 @@ mod tests {
             .cloned()
             .expect("prepare must return candidate");
 
-        let stale_action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let stale_action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         let stale_request = AdaptationRequest::new(
             stale_action,
@@ -1176,12 +1222,12 @@ mod tests {
             .cloned()
             .expect("prepare must return candidate");
 
-        let stale_action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let stale_action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         let stale_request = AdaptationRequest::new(
             stale_action,

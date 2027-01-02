@@ -178,6 +178,10 @@ pub const RESILIENCE_VERIFIER_SCHEMA_VERSION: u32 = 1;
 ///
 /// No policy value contains a hardware-specific assumption.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct VerificationPolicy {
     /// Semantic equivalence must be established.
     semantic: bool,
@@ -418,6 +422,7 @@ impl VerificationConfidence {
     pub const MAX: u16 = 10_000;
 
     /// Constructs confidence from basis points.
+    #[must_use]
     pub const fn from_basis_points(value: u16) -> Option<Self> {
         if value <= Self::MAX {
             Some(Self(value))
@@ -477,6 +482,10 @@ impl ExecutionIdentity {
     ///
     /// Empty identifiers are rejected because an empty value cannot provide
     /// meaningful provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> ResilienceResult<Self> {
         let value = value.into();
 
@@ -512,6 +521,10 @@ pub struct SemanticFingerprint(Arc<str>);
 
 impl SemanticFingerprint {
     /// Creates a semantic fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> ResilienceResult<Self> {
         let value = value.into();
 
@@ -728,7 +741,7 @@ impl VerificationEvidence {
     }
 
     #[must_use]
-    pub const fn passed(confidence: VerificationConfidence) -> Self {
+    pub fn passed(confidence: VerificationConfidence) -> Self {
         Self {
             state: VerificationState::Passed,
             confidence,
@@ -761,7 +774,7 @@ impl VerificationEvidence {
     }
 
     #[must_use]
-    pub const fn not_required() -> Self {
+    pub fn not_required() -> Self {
         Self {
             state: VerificationState::NotRequired,
             confidence: VerificationConfidence::certain(),
@@ -785,7 +798,7 @@ impl VerificationEvidence {
     }
 
     #[must_use]
-    pub fn is_successful(&self) -> bool {
+    pub const fn is_successful(&self) -> bool {
         self.state.is_successful()
     }
 }
@@ -809,7 +822,8 @@ pub struct VerificationRequest {
 
 impl VerificationRequest {
     /// Creates a strict verification request.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         execution_id: ExecutionIdentity,
         expected_semantic_fingerprint: SemanticFingerprint,
         resources: VerificationResourceScope,
@@ -827,22 +841,22 @@ impl VerificationRequest {
     }
 
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionIdentity {
+    pub const fn execution_id(&self) -> &ExecutionIdentity {
         &self.execution_id
     }
 
     #[must_use]
-    pub fn expected_semantic_fingerprint(&self) -> &SemanticFingerprint {
+    pub const fn expected_semantic_fingerprint(&self) -> &SemanticFingerprint {
         &self.expected_semantic_fingerprint
     }
 
     #[must_use]
-    pub fn candidate_semantic_fingerprint(&self) -> Option<&SemanticFingerprint> {
+    pub const fn candidate_semantic_fingerprint(&self) -> Option<&SemanticFingerprint> {
         self.candidate_semantic_fingerprint.as_ref()
     }
 
     #[must_use]
-    pub fn resources(&self) -> &VerificationResourceScope {
+    pub const fn resources(&self) -> &VerificationResourceScope {
         &self.resources
     }
 
@@ -919,6 +933,10 @@ pub trait VerificationComponent: Send + Sync + fmt::Debug {
     fn stage(&self) -> VerificationStage;
 
     /// Verifies the supplied execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(&self, request: &VerificationRequest) -> ResilienceResult<VerificationEvidence>;
 }
 
@@ -931,6 +949,9 @@ pub trait VerificationComponent: Send + Sync + fmt::Debug {
 pub trait SemanticVerifier: Send + Sync + fmt::Debug {
     fn id(&self) -> &str;
 
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify_semantics(
         &self,
         request: &VerificationRequest,
@@ -943,6 +964,9 @@ pub trait SemanticVerifier: Send + Sync + fmt::Debug {
 pub trait InvariantVerifier: Send + Sync + fmt::Debug {
     fn id(&self) -> &str;
 
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify_invariants(
         &self,
         request: &VerificationRequest,
@@ -955,6 +979,9 @@ pub trait InvariantVerifier: Send + Sync + fmt::Debug {
 pub trait ResultVerifier: Send + Sync + fmt::Debug {
     fn id(&self) -> &str;
 
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify_result(
         &self,
         request: &VerificationRequest,
@@ -967,6 +994,9 @@ pub trait ResultVerifier: Send + Sync + fmt::Debug {
 pub trait ProvenanceVerifier: Send + Sync + fmt::Debug {
     fn id(&self) -> &str;
 
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify_provenance(
         &self,
         request: &VerificationRequest,
@@ -979,6 +1009,9 @@ pub trait ProvenanceVerifier: Send + Sync + fmt::Debug {
 pub trait ConfidenceVerifier: Send + Sync + fmt::Debug {
     fn id(&self) -> &str;
 
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify_confidence(
         &self,
         request: &VerificationRequest,
@@ -994,6 +1027,9 @@ pub trait ConfidenceVerifier: Send + Sync + fmt::Debug {
 pub trait RecoveryIntegrityVerifier: Send + Sync + fmt::Debug {
     fn id(&self) -> &str;
 
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify_recovery_integrity(
         &self,
         request: &VerificationRequest,
@@ -1007,6 +1043,9 @@ pub trait RecoveryIntegrityVerifier: Send + Sync + fmt::Debug {
 pub trait ResourceIdentityVerifier: Send + Sync + fmt::Debug {
     fn id(&self) -> &str;
 
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify_resource_identity(
         &self,
         request: &VerificationRequest,
@@ -1070,6 +1109,30 @@ pub struct VerificationStageResult {
 }
 
 impl VerificationStageResult {
+    /// Builds a stage result with a chosen state and confidence.
+    ///
+    /// Only tests in sibling modules need this, because production results
+    /// always come from real verification evidence.
+    #[cfg(test)]
+    #[allow(
+        clippy::similar_names,
+        reason = "`stage` and `state` are the domain's own names for these fields"
+    )]
+    pub(crate) fn for_tests(
+        stage: VerificationStage,
+        component_id: impl Into<Arc<str>>,
+        state: VerificationState,
+        confidence: VerificationConfidence,
+    ) -> Self {
+        Self {
+            stage,
+            state,
+            confidence,
+            component_id: component_id.into(),
+            violations: Arc::from([]),
+        }
+    }
+
     fn from_evidence(
         stage: VerificationStage,
         component_id: impl Into<Arc<str>>,
@@ -1110,7 +1173,7 @@ impl VerificationStageResult {
     }
 
     #[must_use]
-    pub fn passed(&self) -> bool {
+    pub const fn passed(&self) -> bool {
         self.state.is_successful()
     }
 }
@@ -1163,7 +1226,7 @@ impl VerificationReport {
     }
 
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionIdentity {
+    pub const fn execution_id(&self) -> &ExecutionIdentity {
         &self.execution_id
     }
 
@@ -1219,7 +1282,7 @@ impl StructuralResourceIdentityVerifier {
 }
 
 impl ResourceIdentityVerifier for StructuralResourceIdentityVerifier {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "zamani.resilience.verification.resource_identity.structural"
     }
 
@@ -1417,6 +1480,14 @@ impl ResilienceVerifier {
     ///
     /// The function never returns an accepted result when a mandatory
     /// verification stage is missing or failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_request`, `verify_resource_identity`, `verify_invariants` or `verify_semantic_stage` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn verify(&self, request: &VerificationRequest) -> ResilienceResult<VerificationReport> {
         self.validate_request(request)?;
 
@@ -1476,8 +1547,9 @@ impl ResilienceVerifier {
             let component_id = self
                 .resource_identity
                 .as_ref()
-                .map(|verifier| verifier.id())
-                .unwrap_or("missing.resource_identity.verifier");
+                .map_or("missing.resource_identity.verifier", |verifier| {
+                    verifier.id()
+                });
 
             self.record(
                 VerificationStage::ResourceIdentity,
@@ -1516,8 +1588,7 @@ impl ResilienceVerifier {
             let component_id = self
                 .invariants
                 .as_ref()
-                .map(|verifier| verifier.id())
-                .unwrap_or("missing.invariant.verifier");
+                .map_or("missing.invariant.verifier", |verifier| verifier.id());
 
             self.record(
                 VerificationStage::Invariants,
@@ -1544,8 +1615,7 @@ impl ResilienceVerifier {
             let component_id = self
                 .semantic
                 .as_ref()
-                .map(|verifier| verifier.id())
-                .unwrap_or("missing.semantic.verifier");
+                .map_or("missing.semantic.verifier", |verifier| verifier.id());
 
             self.record(
                 VerificationStage::Semantic,
@@ -1584,8 +1654,7 @@ impl ResilienceVerifier {
             let component_id = self
                 .result
                 .as_ref()
-                .map(|verifier| verifier.id())
-                .unwrap_or("missing.result.verifier");
+                .map_or("missing.result.verifier", |verifier| verifier.id());
 
             self.record(
                 VerificationStage::Result,
@@ -1624,8 +1693,7 @@ impl ResilienceVerifier {
             let component_id = self
                 .provenance
                 .as_ref()
-                .map(|verifier| verifier.id())
-                .unwrap_or("missing.provenance.verifier");
+                .map_or("missing.provenance.verifier", |verifier| verifier.id());
 
             self.record(
                 VerificationStage::Provenance,
@@ -1664,8 +1732,7 @@ impl ResilienceVerifier {
             let component_id = self
                 .confidence
                 .as_ref()
-                .map(|verifier| verifier.id())
-                .unwrap_or("missing.confidence.verifier");
+                .map_or("missing.confidence.verifier", |verifier| verifier.id());
 
             self.record(
                 VerificationStage::Confidence,
@@ -1704,8 +1771,9 @@ impl ResilienceVerifier {
             let component_id = self
                 .recovery_integrity
                 .as_ref()
-                .map(|verifier| verifier.id())
-                .unwrap_or("missing.recovery_integrity.verifier");
+                .map_or("missing.recovery_integrity.verifier", |verifier| {
+                    verifier.id()
+                });
 
             self.record(
                 VerificationStage::RecoveryIntegrity,
@@ -1807,36 +1875,30 @@ impl ResilienceVerifier {
         &self,
         request: &VerificationRequest,
     ) -> ResilienceResult<VerificationEvidence> {
-        let verifier = match &self.semantic {
-            Some(verifier) => verifier,
-            None => {
-                return Ok(VerificationEvidence::new(
-                    VerificationState::Indeterminate,
-                    VerificationConfidence::none(),
-                    [VerificationViolation::new(
-                        VerificationStage::Semantic,
-                        VerificationViolationKind::MissingEvidence,
-                        "QR-VER-SEMANTIC-001",
-                        "semantic verifier is not configured",
-                    )],
-                ));
-            }
+        let Some(verifier) = &self.semantic else {
+            return Ok(VerificationEvidence::new(
+                VerificationState::Indeterminate,
+                VerificationConfidence::none(),
+                [VerificationViolation::new(
+                    VerificationStage::Semantic,
+                    VerificationViolationKind::MissingEvidence,
+                    "QR-VER-SEMANTIC-001",
+                    "semantic verifier is not configured",
+                )],
+            ));
         };
 
-        let candidate = match request.candidate_semantic_fingerprint() {
-            Some(candidate) => candidate,
-            None => {
-                return Ok(VerificationEvidence::new(
-                    VerificationState::Indeterminate,
-                    VerificationConfidence::none(),
-                    [VerificationViolation::new(
-                        VerificationStage::Semantic,
-                        VerificationViolationKind::MissingEvidence,
-                        "QR-VER-SEMANTIC-002",
-                        "candidate semantic fingerprint is missing",
-                    )],
-                ));
-            }
+        let Some(candidate) = request.candidate_semantic_fingerprint() else {
+            return Ok(VerificationEvidence::new(
+                VerificationState::Indeterminate,
+                VerificationConfidence::none(),
+                [VerificationViolation::new(
+                    VerificationStage::Semantic,
+                    VerificationViolationKind::MissingEvidence,
+                    "QR-VER-SEMANTIC-002",
+                    "candidate semantic fingerprint is missing",
+                )],
+            ));
         };
 
         // The fingerprint comparison is a cheap, deterministic precondition.
@@ -1869,6 +1931,10 @@ impl ResilienceVerifier {
     // Stage recording
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn record(
         &self,
         stage: VerificationStage,
@@ -1890,6 +1956,10 @@ impl ResilienceVerifier {
     // Confidence aggregation
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn aggregate_confidence(&self, stages: &[VerificationStageResult]) -> VerificationConfidence {
         let mut minimum = VerificationConfidence::certain();
 
@@ -1910,6 +1980,10 @@ impl ResilienceVerifier {
     // Final acceptance
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn decide(
         &self,
         request: &VerificationRequest,
@@ -1927,6 +2001,15 @@ impl ResilienceVerifier {
                     }
                 }
                 VerificationState::Indeterminate => VerificationDecision::Escalate,
+                // Every stage passed and only confidence fell short: more
+                // evidence may settle it, so escalate rather than reject.
+                VerificationState::Passed
+                    if violations.iter().all(|violation| {
+                        violation.kind() == VerificationViolationKind::ConfidenceInsufficient
+                    }) =>
+                {
+                    VerificationDecision::Escalate
+                }
                 VerificationState::Passed | VerificationState::NotRequired => {
                     VerificationDecision::Reject
                 }
@@ -1986,7 +2069,7 @@ mod tests {
     struct PassingSemanticVerifier;
 
     impl SemanticVerifier for PassingSemanticVerifier {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "test.semantic"
         }
 
@@ -2004,7 +2087,7 @@ mod tests {
     struct PassingInvariantVerifier;
 
     impl InvariantVerifier for PassingInvariantVerifier {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "test.invariants"
         }
 
@@ -2022,7 +2105,7 @@ mod tests {
     struct PassingResultVerifier;
 
     impl ResultVerifier for PassingResultVerifier {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "test.result"
         }
 
@@ -2040,7 +2123,7 @@ mod tests {
     struct PassingProvenanceVerifier;
 
     impl ProvenanceVerifier for PassingProvenanceVerifier {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "test.provenance"
         }
 
@@ -2058,7 +2141,7 @@ mod tests {
     struct PassingConfidenceVerifier;
 
     impl ConfidenceVerifier for PassingConfidenceVerifier {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "test.confidence"
         }
 
@@ -2076,7 +2159,7 @@ mod tests {
     struct PassingRecoveryVerifier;
 
     impl RecoveryIntegrityVerifier for PassingRecoveryVerifier {
-        fn id(&self) -> &str {
+        fn id(&self) -> &'static str {
             "test.recovery"
         }
 
@@ -2224,10 +2307,7 @@ mod tests {
 
     #[test]
     fn logical_and_physical_resources_are_independent() {
-        let scope = VerificationResourceScope::new(
-            [QubitId::new(0).expect("valid qubit")],
-            [PhysicalQubitId::new(42).expect("valid physical qubit")],
-        );
+        let scope = VerificationResourceScope::new([QubitId::new(0)], [PhysicalQubitId::new(42)]);
 
         assert_eq!(scope.logical_qubits().len(), 1);
         assert_eq!(scope.physical_qubits().len(), 1);
@@ -2260,6 +2340,6 @@ mod tests {
     #[test]
     fn schema_is_stable_and_non_empty() {
         assert!(!RESILIENCE_VERIFIER_SCHEMA_ID.is_empty());
-        assert!(RESILIENCE_VERIFIER_SCHEMA_VERSION > 0);
+        const { assert!(RESILIENCE_VERIFIER_SCHEMA_VERSION > 0) };
     }
 }

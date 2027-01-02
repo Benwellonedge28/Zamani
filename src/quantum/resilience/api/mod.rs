@@ -198,15 +198,12 @@
 pub mod controller;
 
 /// Explicit dependency/capability injection boundary for orchestration.
-#[cfg(feature = "full")]
 pub mod context;
 
 /// Immutable caller request contract.
-#[cfg(feature = "full")]
 pub mod request;
 
 /// Immutable resilience lifecycle response contract.
-#[cfg(feature = "full")]
 pub mod response;
 
 // -----------------------------------------------------------------------------
@@ -218,21 +215,20 @@ pub mod response;
 // not flattened into this namespace.
 pub use controller::{
     ResilienceController, ResilienceControllerResult, ResilienceCycleId, ResilienceCycleSummary,
-    ResilienceDecision, ResiliencePhase, RESILIENCE_CONTROLLER_SCHEMA_ID,
+    ResilienceDecision, ResilienceOrchestration, ResiliencePhase, RESILIENCE_CONTROLLER_SCHEMA_ID,
     RESILIENCE_CONTROLLER_SCHEMA_VERSION,
 };
 
-#[cfg(feature = "full")]
 pub use context::ResilienceContext;
 
-#[cfg(feature = "full")]
 pub use request::{
-    AdaptationPermissions, RecoveryPermissions, ResilienceExecutionMode, ResilienceRequest,
-    ResilienceRequestId, ResilienceScope, ResourcePreference, SemanticGuarantee,
+    AdaptationPermissions, DeterministicSeed, MitigationPermission, QecAdaptationPermission,
+    RecoveryPermissions, RequestValidationError, ResilienceExecutionMode, ResilienceRequest,
+    ResilienceRequestBuilder, ResilienceRequestId, ResilienceRequestOptions, ResilienceScope,
+    ResourcePreference, RetryBudget, SemanticGuarantee, ShotBudget, TimeBudget,
     RESILIENCE_REQUEST_SCHEMA_ID, RESILIENCE_REQUEST_SCHEMA_VERSION,
 };
 
-#[cfg(feature = "full")]
 pub use response::{
     ArtifactId, DegradationStatus, ExecutionStatus, ResilienceActivitySummary, ResilienceResponse,
     ResourceImpact, VerificationStatus, RESILIENCE_RESPONSE_SCHEMA_ID,
@@ -243,7 +239,7 @@ pub use response::{
 // Compile-time API invariants
 // -----------------------------------------------------------------------------
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -256,9 +252,9 @@ mod tests {
 
     #[test]
     fn schema_versions_are_non_zero() {
-        assert!(RESILIENCE_CONTROLLER_SCHEMA_VERSION > 0);
-        assert!(RESILIENCE_REQUEST_SCHEMA_VERSION > 0);
-        assert!(RESILIENCE_RESPONSE_SCHEMA_VERSION > 0);
+        const { assert!(RESILIENCE_CONTROLLER_SCHEMA_VERSION > 0) };
+        const { assert!(RESILIENCE_REQUEST_SCHEMA_VERSION > 0) };
+        const { assert!(RESILIENCE_RESPONSE_SCHEMA_VERSION > 0) };
     }
 
     #[test]

@@ -238,7 +238,7 @@
 
 use core::cmp::Ordering;
 use core::fmt;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use crate::quantum::resilience::diagnosis::diagnostician::{
     DiagnosisCategory, DiagnosisConfidence, DiagnosisFinding, EvidenceReference,
@@ -262,12 +262,13 @@ pub const DIAGNOSIS_CONFIDENCE_SCHEMA_VERSION: u16 = 1;
 /// Explicit strategy used to combine diagnosis confidences.
 ///
 /// No strategy assumes that findings are statistically independent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ConfidenceAggregation {
     /// Select the strongest supported finding.
     ///
     /// This is useful when contributors represent alternative explanations
     /// rather than independent evidence.
+    #[default]
     Maximum,
 
     /// Select the weakest finding.
@@ -286,12 +287,6 @@ pub enum ConfidenceAggregation {
     ///
     /// Duplicate signal references do not increase the weight.
     EvidenceWeightedMean,
-}
-
-impl Default for ConfidenceAggregation {
-    fn default() -> Self {
-        Self::Maximum
-    }
 }
 
 impl ConfidenceAggregation {
@@ -369,7 +364,7 @@ impl FindingConfidence {
 
     /// Returns the diagnosis category.
     #[must_use]
-    pub fn category(&self) -> &DiagnosisCategory {
+    pub const fn category(&self) -> &DiagnosisCategory {
         &self.category
     }
 
@@ -402,7 +397,7 @@ impl FindingConfidence {
 ///
 /// A caller may choose whether its policy requires a minimum confidence,
 /// but that decision belongs to policy/verification rather than this module.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfidenceConfig {
     aggregation: ConfidenceAggregation,
     include_non_actionable: bool,
@@ -486,7 +481,7 @@ pub struct ConfidenceAssessment {
 }
 
 impl ConfidenceAssessment {
-    fn empty(aggregation: ConfidenceAggregation) -> Self {
+    const fn empty(aggregation: ConfidenceAggregation) -> Self {
         Self {
             confidence: DiagnosisConfidence::zero(),
             basis: ConfidenceBasis::InsufficientEvidence,
@@ -575,17 +570,9 @@ impl ConfidenceAssessment {
 // =============================================================================
 
 /// Deterministic diagnosis-confidence analyzer.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ConfidenceAnalyzer {
     config: ConfidenceConfig,
-}
-
-impl Default for ConfidenceAnalyzer {
-    fn default() -> Self {
-        Self {
-            config: ConfidenceConfig::default(),
-        }
-    }
 }
 
 impl ConfidenceAnalyzer {
@@ -605,6 +592,10 @@ impl ConfidenceAnalyzer {
     ///
     /// The input may contain any number of findings. No fixed-size machine
     /// assumption is made.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the analysis input is invalid.
     pub fn analyze<I>(&self, findings: I) -> ResilienceResult<ConfidenceAssessment>
     where
         I: IntoIterator<Item = DiagnosisFinding>,
@@ -619,6 +610,10 @@ impl ConfidenceAnalyzer {
     }
 
     /// Analyzes borrowed findings without taking ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the analysis input is invalid.
     pub fn analyze_refs(
         &self,
         findings: &[DiagnosisFinding],
@@ -679,7 +674,9 @@ impl ConfidenceAnalyzer {
         let conflicting = has_conflicting_categories(&actionable_categories);
 
         if conflicting && self.config.reject_conflicting_categories {
-            return Err(ResilienceError::new(ResilienceErrorCode::DiagnosisConflict));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::DiagnosisConflict,
+            ));
         }
 
         let confidence = aggregate(&summaries, self.config.aggregation)?;
@@ -706,6 +703,10 @@ impl ConfidenceAnalyzer {
     ///
     /// This is useful for diagnosis contributors that want the same
     /// confidence representation without constructing a collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the analysis input is invalid.
     pub fn analyze_one(
         &self,
         finding: &DiagnosisFinding,
@@ -726,6 +727,14 @@ impl ConfidenceAnalyzer {
 // Aggregation implementation
 // =============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn aggregate(
     summaries: &[FindingConfidence],
     aggregation: ConfidenceAggregation,
@@ -739,13 +748,13 @@ fn aggregate(
             .iter()
             .map(FindingConfidence::confidence)
             .max()
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InsufficientEvidence)),
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::InsufficientEvidence)),
 
         ConfidenceAggregation::Minimum => summaries
             .iter()
             .map(FindingConfidence::confidence)
             .min()
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InsufficientEvidence)),
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::InsufficientEvidence)),
 
         ConfidenceAggregation::Mean => {
             let mut sum = 0.0_f64;
@@ -754,7 +763,7 @@ fn aggregate(
                 sum += summary.confidence().value();
 
                 if !sum.is_finite() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::ArithmeticOverflow,
                     ));
                 }
@@ -763,7 +772,7 @@ fn aggregate(
             let count = summaries.len() as f64;
 
             if count == 0.0 {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InsufficientEvidence,
                 ));
             }
@@ -785,18 +794,18 @@ fn aggregate(
                 weighted_sum += summary.confidence().value() * weight as f64;
 
                 if !weighted_sum.is_finite() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::ArithmeticOverflow,
                     ));
                 }
 
-                total_weight = total_weight
-                    .checked_add(weight)
-                    .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
+                total_weight = total_weight.checked_add(weight).ok_or_else(|| {
+                    ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow)
+                })?;
             }
 
             if total_weight == 0 {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InsufficientEvidence,
                 ));
             }
@@ -871,6 +880,14 @@ pub fn minimum(left: DiagnosisConfidence, right: DiagnosisConfidence) -> Diagnos
 }
 
 /// Computes an arithmetic mean without assuming statistical independence.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn mean(
     values: impl IntoIterator<Item = DiagnosisConfidence>,
 ) -> ResilienceResult<DiagnosisConfidence> {
@@ -881,18 +898,18 @@ pub fn mean(
         sum += value.value();
 
         if !sum.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
 
         count = count
             .checked_add(1)
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow))?;
     }
 
     if count == 0 {
-        return Err(ResilienceError::new(
+        return Err(ResilienceError::from_code(
             ResilienceErrorCode::InsufficientEvidence,
         ));
     }
@@ -968,7 +985,7 @@ pub struct ConfidenceSummary {
 impl ConfidenceSummary {
     /// Creates a summary from a confidence assessment.
     #[must_use]
-    pub fn from_assessment(assessment: &ConfidenceAssessment) -> Self {
+    pub const fn from_assessment(assessment: &ConfidenceAssessment) -> Self {
         Self {
             confidence: assessment.confidence(),
             basis: assessment.basis(),
@@ -982,43 +999,43 @@ impl ConfidenceSummary {
 
     /// Returns final confidence.
     #[must_use]
-    pub const fn confidence(self) -> DiagnosisConfidence {
+    pub const fn confidence(&self) -> DiagnosisConfidence {
         self.confidence
     }
 
     /// Returns confidence basis.
     #[must_use]
-    pub const fn basis(self) -> ConfidenceBasis {
+    pub const fn basis(&self) -> ConfidenceBasis {
         self.basis
     }
 
     /// Returns aggregation strategy.
     #[must_use]
-    pub const fn aggregation(self) -> ConfidenceAggregation {
+    pub const fn aggregation(&self) -> ConfidenceAggregation {
         self.aggregation
     }
 
     /// Returns finding count.
     #[must_use]
-    pub const fn findings(self) -> usize {
+    pub const fn findings(&self) -> usize {
         self.findings
     }
 
     /// Returns evidence-reference count.
     #[must_use]
-    pub const fn evidence(self) -> usize {
+    pub const fn evidence(&self) -> usize {
         self.evidence
     }
 
     /// Returns distinct signal count.
     #[must_use]
-    pub const fn unique_signals(self) -> usize {
+    pub const fn unique_signals(&self) -> usize {
         self.unique_signals
     }
 
     /// Returns whether the assessment was conflicting.
     #[must_use]
-    pub const fn conflicting(self) -> bool {
+    pub const fn conflicting(&self) -> bool {
         self.conflicting
     }
 }
@@ -1044,6 +1061,10 @@ impl fmt::Display for ConfidenceSummary {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1059,7 +1080,7 @@ mod tests {
 
     fn signal_id(value: u64) -> SignalId {
         SignalId::from_u64(value).unwrap_or_else(|| {
-            SignalId::new(NonZeroU64::new(1).unwrap_or_else(|| {
+            SignalId::new(NonZeroU64::new(1).unwrap_or({
                 // This branch is unreachable for the literal 1.
                 // It exists only to avoid unchecked construction.
                 NonZeroU64::MIN
@@ -1194,8 +1215,7 @@ mod tests {
 
     #[test]
     fn sequence_identity_is_not_a_machine_size() {
-        let sequence =
-            DetectionSequence::new(NonZeroU64::new(1).unwrap_or_else(|| NonZeroU64::MIN));
+        let sequence = DetectionSequence::new(NonZeroU64::new(1).unwrap_or(NonZeroU64::MIN));
 
         assert_eq!(sequence.value(), 1);
     }

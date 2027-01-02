@@ -428,6 +428,10 @@ impl DegradationDimension {
     ///
     /// The identifier is treated as opaque. This type does not impose
     /// provider-specific vocabulary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidDegradationDimension`] when the arguments are invalid.
     pub fn new<S>(value: S) -> Result<Self, InvalidDegradationDimension>
     where
         S: Into<String>,
@@ -524,6 +528,10 @@ impl Capacity {
     /// Creates an exact capacity measurement.
     ///
     /// `available` may not exceed `reference`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidCapacity`] in these cases: available capacity cannot exceed reference capacity.
     pub const fn new(reference: u128, available: u128) -> Result<Self, InvalidCapacity> {
         if available > reference {
             return Err(InvalidCapacity::AvailableExceedsReference);
@@ -536,6 +544,7 @@ impl Capacity {
     }
 
     /// Creates a capacity where the reference capacity is fully available.
+    #[must_use]
     pub const fn full(reference: u128) -> Self {
         Self {
             reference,
@@ -544,6 +553,7 @@ impl Capacity {
     }
 
     /// Creates a capacity where no reference capacity remains available.
+    #[must_use]
     pub const fn empty(reference: u128) -> Self {
         Self {
             reference,
@@ -656,10 +666,12 @@ impl Capacity {
             Some((numerator, denominator)) => {
                 let divisor = Self::gcd(numerator, denominator);
 
-                if divisor == 0 {
-                    Some((0, 1))
-                } else {
-                    Some((numerator / divisor, denominator / divisor))
+                match (
+                    numerator.checked_div(divisor),
+                    denominator.checked_div(divisor),
+                ) {
+                    (Some(numerator), Some(denominator)) => Some((numerator, denominator)),
+                    _ => Some((0, 1)),
                 }
             }
             None => None,
@@ -675,10 +687,12 @@ impl Capacity {
             Some((numerator, denominator)) => {
                 let divisor = Self::gcd(numerator, denominator);
 
-                if divisor == 0 {
-                    Some((0, 1))
-                } else {
-                    Some((numerator / divisor, denominator / divisor))
+                match (
+                    numerator.checked_div(divisor),
+                    denominator.checked_div(divisor),
+                ) {
+                    (Some(numerator), Some(denominator)) => Some((numerator, denominator)),
+                    _ => Some((0, 1)),
                 }
             }
             None => None,
@@ -854,6 +868,10 @@ pub struct Degradation {
 
 impl Degradation {
     /// Creates a degradation observation with an exact capacity measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidCapacity`] when the input violates this function's preconditions.
     pub fn measured(
         dimension: DegradationDimension,
         reference: u128,
@@ -870,6 +888,7 @@ impl Degradation {
     /// Creates an observation for which quantitative capacity is unknown.
     ///
     /// Unknown is distinct from zero.
+    #[must_use]
     pub const fn unknown(dimension: DegradationDimension) -> Self {
         Self {
             dimension,
@@ -878,6 +897,7 @@ impl Degradation {
     }
 
     /// Creates a non-degraded observation with full reference capacity.
+    #[must_use]
     pub const fn full(dimension: DegradationDimension, reference: u128) -> Self {
         Self {
             dimension,
@@ -886,6 +906,7 @@ impl Degradation {
     }
 
     /// Creates a completely degraded observation.
+    #[must_use]
     pub const fn empty(dimension: DegradationDimension, reference: u128) -> Self {
         Self {
             dimension,
@@ -893,9 +914,17 @@ impl Degradation {
         }
     }
 
+    /// Whether the measurement shows no capacity lost.
+    ///
+    /// An unknown measurement is not zero degradation.
+    #[must_use]
+    pub const fn is_zero(&self) -> bool {
+        matches!(self.lost(), Some(0))
+    }
+
     /// Returns the capability dimension.
     #[must_use]
-    pub fn dimension(&self) -> &DegradationDimension {
+    pub const fn dimension(&self) -> &DegradationDimension {
         &self.dimension
     }
 
@@ -1024,7 +1053,7 @@ impl Degradation {
     /// Cross-dimension comparisons are invalid because, for example, qubit
     /// capacity and timing capacity are not commensurable.
     #[must_use]
-    pub const fn has_at_least_as_much_loss_as(&self, other: &Self) -> Option<bool> {
+    pub fn has_at_least_as_much_loss_as(&self, other: &Self) -> Option<bool> {
         if self.dimension.0 != other.dimension.0 {
             return None;
         }
@@ -1060,6 +1089,10 @@ impl Degradation {
     /// The constructor already enforces the capacity invariant. This method is
     /// intentionally provided as a stable boundary for callers and future
     /// model composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidDegradation`] in these cases: the capacity invariant was violated; the capability dimension is empty.
     pub const fn validate(&self) -> Result<(), InvalidDegradation> {
         if let Some(capacity) = self.capacity {
             if capacity.available() > capacity.reference() {

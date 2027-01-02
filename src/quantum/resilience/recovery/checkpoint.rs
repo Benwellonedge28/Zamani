@@ -1545,7 +1545,7 @@ impl std::error::Error for CheckpointRecoveryError {}
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1745,6 +1745,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn rejects_unauthorized_checkpoint() {
         let mut checkpoint = metadata();
         checkpoint.restoration_authorized = false;
@@ -1831,6 +1835,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn rejects_unrestorable_unknown_state() {
         let mut checkpoint = metadata();
         checkpoint.state_kind = CheckpointStateKind::Unknown;
@@ -1929,11 +1937,7 @@ mod tests {
     #[test]
     fn resource_scaling_does_not_depend_on_fixed_qubit_count() {
         let request = CheckpointRecoveryRequest {
-            affected_logical_qubits: vec![
-                QubitId::from(0_u64),
-                QubitId::from(1_u64),
-                QubitId::from(10_000_u64),
-            ],
+            affected_logical_qubits: vec![QubitId::new(0), QubitId::new(1), QubitId::new(10_000)],
             ..request()
         };
 

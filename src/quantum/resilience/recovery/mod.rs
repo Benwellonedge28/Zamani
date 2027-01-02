@@ -404,27 +404,23 @@
 ///
 /// Retry policy belongs to `resilience::policy::retry`; this module only
 /// provides the execution mechanism.
-#[cfg(feature = "full")]
 pub mod retry;
 
 /// Executes provider-independent restart semantics.
 ///
 /// Restart is deliberately distinct from retry and must not invent retry
 /// policy.
-#[cfg(feature = "full")]
 pub mod restart;
 
 /// Executes continuation from an explicitly valid resumable boundary.
 ///
 /// Resume does not imply restoration of arbitrary quantum state.
-#[cfg(feature = "full")]
 pub mod resume;
 
 /// Executes safe rollback through an injected execution/state contract.
 ///
 /// Rollback must never be implemented as an assumption that arbitrary quantum
 /// state is clonable.
-#[cfg(feature = "full")]
 pub mod rollback;
 
 /// Provides recovery-facing checkpoint orchestration.
@@ -439,14 +435,12 @@ pub mod checkpoint;
 
 /// Coordinates immutable recovery plans with execution, ownership,
 /// freshness validation and verification.
-#[cfg(feature = "full")]
 pub mod recoverer;
 
 /// src/quantum/resilience/recovery/compensation.rs.
 pub mod compensation;
 
 /// This module implements safe, backend-independent migration of a quantum.
-#[cfg(feature = "full")]
 pub mod migration;
 
 // ============================================================================
@@ -463,7 +457,6 @@ pub mod migration;
 // `recoverer.rs` and `planning::*` in the current repository architecture.
 
 // Recovery orchestrator contracts.
-#[cfg(feature = "full")]
 pub use recoverer::{
     ActionOutcome, ExecutionId, PlanFreshness, RecoveryEvent, RecoveryLimits, RecoveryOperationId,
     RecoveryOutcome, RecoveryState, VerificationOutcome,
@@ -474,8 +467,6 @@ pub use recoverer::{
 // These are re-exported here because recovery consumers should not need to know
 // that an immutable recovery plan originates from the planning namespace.
 // The planning subsystem remains the authoritative owner of these types.
-#[cfg(feature = "full")]
 pub use crate::quantum::resilience::planning::action::{ActionKind, RecoveryAction};
 
-#[cfg(feature = "full")]
 pub use crate::quantum::resilience::planning::plan::RecoveryPlan;

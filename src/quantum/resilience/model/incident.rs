@@ -375,13 +375,13 @@ impl Incident {
     /// This is a property of the materialized incident, not a system-wide
     /// limit.
     #[must_use]
-    pub fn fault_count(&self) -> usize {
+    pub const fn fault_count(&self) -> usize {
         self.faults.len()
     }
 
     /// Returns whether the incident contains no faults.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.faults.is_empty()
     }
 
@@ -480,7 +480,7 @@ impl Incident {
 
     /// Consumes the incident and returns its identity.
     #[must_use]
-    pub const fn into_id(self) -> IncidentId {
+    pub fn into_id(self) -> IncidentId {
         self.id
     }
 
@@ -516,7 +516,7 @@ impl Incident {
     /// This is deliberately weaker than saying that recovery is possible.
     /// Recovery feasibility belongs to diagnosis/policy/planning.
     #[must_use]
-    pub fn is_actionable(&self) -> bool {
+    pub const fn is_actionable(&self) -> bool {
         !self.faults.is_empty()
     }
 
@@ -635,13 +635,13 @@ impl IncidentBuilder {
 
     /// Returns the number of faults currently accumulated.
     #[must_use]
-    pub fn fault_count(&self) -> usize {
+    pub const fn fault_count(&self) -> usize {
         self.faults.len()
     }
 
     /// Returns whether no faults have been accumulated.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.faults.is_empty()
     }
 

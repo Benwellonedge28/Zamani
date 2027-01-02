@@ -335,15 +335,25 @@ pub enum ConfidencePolicy {
 
 impl ConfidencePolicy {
     /// Creates a validated scaling policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn scale(factor: f64) -> ResilienceResult<Self> {
         if !factor.is_finite() || !(0.0..=1.0).contains(&factor) {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         Ok(Self::Scale(factor))
     }
 
     /// Applies the configured transformation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the change cannot be applied.
     pub fn apply(self, confidence: DiagnosisConfidence) -> ResilienceResult<DiagnosisConfidence> {
         match self {
             Self::Propagate => Ok(confidence),
@@ -371,6 +381,10 @@ pub struct ClassificationRule {
 
 impl ClassificationRule {
     /// Creates a classification rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         detection: DetectionClassification,
         diagnosis: DiagnosisCategory,
@@ -391,7 +405,7 @@ impl ClassificationRule {
         // first production diagnosis.
         if let ConfidencePolicy::Scale(factor) = confidence {
             if !factor.is_finite() || !(0.0..=1.0).contains(&factor) {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidConfiguration,
                 ));
             }
@@ -469,7 +483,7 @@ impl DiagnosisClassifierConfig {
     /// An empty configuration is valid because callers may intentionally
     /// provide only selected classification mappings.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             rules: BTreeMap::new(),
             fallback_category: DiagnosisCategory::Unknown,
@@ -565,7 +579,6 @@ impl DiagnosisClassifierConfig {
     }
 
     /// Returns all configured rules in deterministic order.
-    #[must_use]
     pub fn rules(&self) -> impl Iterator<Item = &ClassificationRule> {
         self.rules.values()
     }
@@ -609,11 +622,15 @@ impl DiagnosisClassifierConfig {
     ///
     /// Validation is intentionally structural. Operational policy such as
     /// minimum confidence belongs elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ResilienceResult<()> {
         for rule in self.rules.values() {
             if let ConfidencePolicy::Scale(factor) = rule.confidence_policy() {
                 if !factor.is_finite() || !(0.0..=1.0).contains(&factor) {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::InvalidConfiguration,
                     ));
                 }
@@ -621,7 +638,7 @@ impl DiagnosisClassifierConfig {
 
             if let DiagnosisCategory::External(name) = rule.diagnosis() {
                 if name.trim().is_empty() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::InvalidConfiguration,
                     ));
                 }
@@ -630,7 +647,7 @@ impl DiagnosisClassifierConfig {
 
         if let DiagnosisCategory::External(name) = &self.fallback_category {
             if name.trim().is_empty() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidConfiguration,
                 ));
             }
@@ -671,11 +688,19 @@ pub struct DiagnosisClassifier {
 
 impl DiagnosisClassifier {
     /// Creates the standard Zamani classifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(version: impl Into<String>) -> ResilienceResult<Self> {
         Self::with_config(version, DiagnosisClassifierConfig::standard())
     }
 
     /// Creates a classifier with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn with_config(
         version: impl Into<String>,
         config: DiagnosisClassifierConfig,
@@ -703,6 +728,10 @@ impl DiagnosisClassifier {
     /// Classifies one detection classification using the current rules.
     ///
     /// No request or hardware context is needed for the semantic mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `apply` fails.
     pub fn classify(
         &self,
         classification: DetectionClassification,
@@ -735,6 +764,10 @@ impl DiagnosisClassifier {
     ///
     /// This helper intentionally retains the signal as the only evidence.
     /// Correlation and evidence aggregation belong to later diagnosis stages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `classify` or `from_signal` fails.
     pub fn classify_signal(
         &self,
         signal: &crate::quantum::resilience::detection::detector::DetectionSignal,
@@ -768,6 +801,10 @@ impl DiagnosisClassifier {
     /// This method is useful for callers that want direct access to the
     /// classifier while still preserving the same behavior as the
     /// `DiagnosisContributor` implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `classify_signal` fails.
     pub fn classify_request(
         &self,
         request: &DiagnosisRequest,
@@ -777,14 +814,14 @@ impl DiagnosisClassifier {
 
         for output in request.outputs() {
             if output.metadata().sequence() != request.sequence() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::DetectionInconsistent,
                 ));
             }
 
             for signal in output.signals() {
                 if signal.sequence() != request.sequence() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::DetectionInconsistent,
                     ));
                 }
@@ -832,6 +869,10 @@ impl DiagnosisContributor for DiagnosisClassifier {
 ///
 /// This convenience function is useful for registries and dependency
 /// injection.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn standard_classifier() -> ResilienceResult<DiagnosisClassifier> {
     DiagnosisClassifier::new(DEFAULT_CLASSIFIER_VERSION)
 }
@@ -841,6 +882,10 @@ pub fn standard_classifier() -> ResilienceResult<DiagnosisClassifier> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -851,14 +896,26 @@ mod tests {
         DetectionSignal, DetectorIdentity, SignalId,
     };
 
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn sequence(value: u64) -> DetectionSequence {
         DetectionSequence::new(NonZeroU64::new(value).expect("test sequence must be non-zero"))
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn signal_id(value: u64) -> SignalId {
         SignalId::new(NonZeroU64::new(value).expect("test signal ID must be non-zero"))
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn signal(
         id: u64,
         classification: DetectionClassification,
@@ -875,6 +932,10 @@ mod tests {
         )
     }
 
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn request(signals: Vec<DetectionSignal>) -> DiagnosisRequest {
         let detector = DetectorIdentity::new("test.detector", "1")
             .expect("test detector identity must be valid");
@@ -892,6 +953,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn standard_mapping_classifies_fault() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -907,6 +972,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn standard_mapping_classifies_degradation_as_resource() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -921,6 +990,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn standard_mapping_classifies_qec_signal_as_qec() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -935,6 +1008,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn standard_mapping_classifies_hardware_signal_as_hardware() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -949,6 +1026,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn no_condition_is_not_emitted_by_default() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -960,6 +1041,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn no_condition_can_be_explicitly_emitted() {
         let mut config = DiagnosisClassifierConfig::standard();
 
@@ -979,6 +1064,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn confidence_is_propagated_by_default() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -993,6 +1082,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn confidence_scaling_is_explicit() {
         let mut config = DiagnosisClassifierConfig::standard();
 
@@ -1030,6 +1123,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn duplicate_signals_are_deduplicated() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -1043,6 +1140,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn duplicate_signals_can_be_preserved_when_explicitly_requested() {
         let mut config = DiagnosisClassifierConfig::standard();
 
@@ -1060,6 +1161,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn sequence_mismatch_is_rejected() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 
@@ -1078,6 +1183,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn configuration_can_fall_back_to_unknown() {
         let mut config = DiagnosisClassifierConfig::empty();
 
@@ -1097,6 +1206,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::expect_used,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn classifier_has_no_fixed_machine_limit() {
         let classifier = DiagnosisClassifier::new("1").expect("valid classifier");
 

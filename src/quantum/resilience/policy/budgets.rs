@@ -318,22 +318,19 @@ impl fmt::Display for BudgetError {
             Self::InvalidQuantity { dimension, reason } => {
                 write!(
                     formatter,
-                    "invalid quantity for budget dimension {}: {}",
-                    dimension, reason
+                    "invalid quantity for budget dimension {dimension}: {reason}"
                 )
             }
             Self::InvalidDuration { dimension, reason } => {
                 write!(
                     formatter,
-                    "invalid duration for budget dimension {}: {}",
-                    dimension, reason
+                    "invalid duration for budget dimension {dimension}: {reason}"
                 )
             }
             Self::ArithmeticOverflow { dimension } => {
                 write!(
                     formatter,
-                    "budget arithmetic overflow for dimension {}",
-                    dimension
+                    "budget arithmetic overflow for dimension {dimension}"
                 )
             }
             Self::Exhausted {
@@ -344,8 +341,7 @@ impl fmt::Display for BudgetError {
             } => {
                 write!(
                     formatter,
-                    "budget {} exhausted: consumed={}, limit={}, requested={}",
-                    dimension, consumed, limit, requested
+                    "budget {dimension} exhausted: consumed={consumed}, limit={limit}, requested={requested}"
                 )
             }
             Self::TimeExhausted {
@@ -355,15 +351,14 @@ impl fmt::Display for BudgetError {
             } => {
                 write!(
                     formatter,
-                    "time budget exhausted: consumed={:?}, limit={:?}, requested={:?}",
-                    consumed, limit, requested
+                    "time budget exhausted: consumed={consumed:?}, limit={limit:?}, requested={requested:?}"
                 )
             }
             Self::DuplicateDimension { dimension } => {
-                write!(formatter, "duplicate budget dimension: {}", dimension)
+                write!(formatter, "duplicate budget dimension: {dimension}")
             }
             Self::InvalidConfiguration { reason } => {
-                write!(formatter, "invalid budget configuration: {}", reason)
+                write!(formatter, "invalid budget configuration: {reason}")
             }
         }
     }
@@ -443,7 +438,8 @@ pub enum BudgetDimension {
 
 impl BudgetDimension {
     /// Stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::RetryAttempts => "retry_attempts",
             Self::ExecutionTime => "execution_time",
@@ -466,12 +462,14 @@ impl BudgetDimension {
     }
 
     /// Returns whether this dimension is duration-valued.
-    pub const fn is_time(self: &Self) -> bool {
+    #[must_use]
+    pub const fn is_time(&self) -> bool {
         matches!(self, Self::ExecutionTime | Self::QpuTime)
     }
 
     /// Returns whether this is a caller-defined extension dimension.
-    pub const fn is_custom(self: &Self) -> bool {
+    #[must_use]
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 }
@@ -502,16 +500,19 @@ pub enum BudgetLimit {
 
 impl BudgetLimit {
     /// Creates an unlimited budget.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self::Unlimited
     }
 
     /// Creates a finite quantity budget.
+    #[must_use]
     pub const fn quantity(value: u128) -> Self {
         Self::Quantity(value)
     }
 
     /// Returns the finite quantity when present.
+    #[must_use]
     pub const fn as_quantity(self) -> Option<u128> {
         match self {
             Self::Unlimited => None,
@@ -520,6 +521,7 @@ impl BudgetLimit {
     }
 
     /// Returns whether this budget is unlimited.
+    #[must_use]
     pub const fn is_unlimited(self) -> bool {
         matches!(self, Self::Unlimited)
     }
@@ -544,16 +546,19 @@ pub enum TimeBudgetLimit {
 
 impl TimeBudgetLimit {
     /// Creates an unlimited time budget.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self::Unlimited
     }
 
     /// Creates a finite duration budget.
+    #[must_use]
     pub const fn duration(value: Duration) -> Self {
         Self::Duration(value)
     }
 
     /// Returns the finite duration when present.
+    #[must_use]
     pub const fn as_duration(self) -> Option<Duration> {
         match self {
             Self::Unlimited => None,
@@ -562,6 +567,7 @@ impl TimeBudgetLimit {
     }
 
     /// Returns whether this budget is unlimited.
+    #[must_use]
     pub const fn is_unlimited(self) -> bool {
         matches!(self, Self::Unlimited)
     }
@@ -586,16 +592,19 @@ impl BudgetValue {
     pub const ZERO: Self = Self(0);
 
     /// Creates a value.
+    #[must_use]
     pub const fn new(value: u128) -> Self {
         Self(value)
     }
 
     /// Returns the raw quantity.
+    #[must_use]
     pub const fn get(self) -> u128 {
         self.0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, other: Self) -> Option<Self> {
         match self.0.checked_add(other.0) {
             Some(value) => Some(Self(value)),
@@ -604,6 +613,7 @@ impl BudgetValue {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, other: Self) -> Option<Self> {
         match self.0.checked_sub(other.0) {
             Some(value) => Some(Self(value)),
@@ -651,11 +661,13 @@ pub struct BudgetConsumption {
 
 impl BudgetConsumption {
     /// Creates a consumption record.
+    #[must_use]
     pub const fn new(value: BudgetValue) -> Self {
         Self { value }
     }
 
     /// Returns the consumed quantity.
+    #[must_use]
     pub const fn value(self) -> BudgetValue {
         self.value
     }
@@ -674,11 +686,13 @@ pub struct TimeConsumption {
 
 impl TimeConsumption {
     /// Creates a time consumption record.
+    #[must_use]
     pub const fn new(duration: Duration) -> Self {
         Self { duration }
     }
 
     /// Returns consumed duration.
+    #[must_use]
     pub const fn duration(self) -> Duration {
         self.duration
     }
@@ -708,6 +722,10 @@ pub struct BudgetSpec {
 
 impl BudgetSpec {
     /// Creates an unlimited non-time budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent.
     pub fn unlimited(dimension: BudgetDimension) -> Result<Self, BudgetError> {
         if dimension.is_time() {
             return Err(BudgetError::InvalidConfiguration {
@@ -724,6 +742,10 @@ impl BudgetSpec {
     }
 
     /// Creates a finite non-time budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent.
     pub fn quantity(dimension: BudgetDimension, limit: u128) -> Result<Self, BudgetError> {
         if dimension.is_time() {
             return Err(BudgetError::InvalidConfiguration {
@@ -740,6 +762,10 @@ impl BudgetSpec {
     }
 
     /// Creates an unlimited time budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent.
     pub fn unlimited_time(dimension: BudgetDimension) -> Result<Self, BudgetError> {
         if !dimension.is_time() {
             return Err(BudgetError::InvalidConfiguration {
@@ -756,6 +782,10 @@ impl BudgetSpec {
     }
 
     /// Creates a finite time budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent.
     pub fn duration(dimension: BudgetDimension, limit: Duration) -> Result<Self, BudgetError> {
         if !dimension.is_time() {
             return Err(BudgetError::InvalidConfiguration {
@@ -772,32 +802,38 @@ impl BudgetSpec {
     }
 
     /// Returns the dimension.
-    pub fn dimension(&self) -> &BudgetDimension {
+    #[must_use]
+    pub const fn dimension(&self) -> &BudgetDimension {
         &self.dimension
     }
 
     /// Returns the quantity limit.
+    #[must_use]
     pub const fn limit(&self) -> BudgetLimit {
         self.limit
     }
 
     /// Returns the time limit.
+    #[must_use]
     pub const fn time_limit(&self) -> TimeBudgetLimit {
         self.time_limit
     }
 
     /// Returns whether the budget is enabled.
+    #[must_use]
     pub const fn enabled(&self) -> bool {
         self.enabled
     }
 
     /// Enables or disables this budget.
+    #[must_use]
     pub const fn with_enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
     }
 
     /// Returns whether this specification represents a time budget.
+    #[must_use]
     pub const fn is_time(&self) -> bool {
         self.dimension.is_time()
     }
@@ -840,6 +876,11 @@ pub enum BudgetState {
 
 impl BudgetState {
     /// Returns the quantity consumed.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn consumed(self) -> BudgetValue {
         match self {
             Self::Unused => BudgetValue::ZERO,
@@ -850,6 +891,11 @@ impl BudgetState {
     }
 
     /// Returns the remaining quantity when a finite budget remains available.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn remaining(self) -> Option<BudgetValue> {
         match self {
             Self::Unused => None,
@@ -860,11 +906,13 @@ impl BudgetState {
     }
 
     /// Returns whether no further consumption is permitted.
+    #[must_use]
     pub const fn is_exhausted(self) -> bool {
         matches!(self, Self::Exhausted { .. })
     }
 
     /// Returns whether the budget is unlimited.
+    #[must_use]
     pub const fn is_unlimited(self) -> bool {
         matches!(self, Self::Unlimited { .. })
     }
@@ -907,6 +955,11 @@ pub enum TimeBudgetState {
 
 impl TimeBudgetState {
     /// Returns consumed duration.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn consumed(self) -> Duration {
         match self {
             Self::Unused => Duration::ZERO,
@@ -917,6 +970,11 @@ impl TimeBudgetState {
     }
 
     /// Returns remaining duration when finite.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn remaining(self) -> Option<Duration> {
         match self {
             Self::Unused => None,
@@ -927,11 +985,13 @@ impl TimeBudgetState {
     }
 
     /// Returns whether the budget is exhausted.
+    #[must_use]
     pub const fn is_exhausted(self) -> bool {
         matches!(self, Self::Exhausted { .. })
     }
 
     /// Returns whether the budget is unlimited.
+    #[must_use]
     pub const fn is_unlimited(self) -> bool {
         matches!(self, Self::Unlimited { .. })
     }
@@ -948,7 +1008,7 @@ impl TimeBudgetState {
 ///
 /// The ledger is mutable only through explicit methods on a value owned by the
 /// caller. There is no global state.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BudgetLedger {
     specs: BTreeMap<BudgetDimension, BudgetSpec>,
     consumed: BTreeMap<BudgetDimension, BudgetValue>,
@@ -957,6 +1017,7 @@ pub struct BudgetLedger {
 
 impl BudgetLedger {
     /// Creates an empty ledger.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -964,6 +1025,10 @@ impl BudgetLedger {
     /// Creates a ledger from a collection of specifications.
     ///
     /// Duplicate dimensions are rejected deterministically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `insert` fails.
     pub fn from_specs<I>(specs: I) -> Result<Self, BudgetError>
     where
         I: IntoIterator<Item = BudgetSpec>,
@@ -978,6 +1043,10 @@ impl BudgetLedger {
     }
 
     /// Inserts one budget specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: A dimension was supplied more than once while constructing a set.
     pub fn insert(&mut self, spec: BudgetSpec) -> Result<(), BudgetError> {
         let dimension = spec.dimension.clone();
 
@@ -990,16 +1059,19 @@ impl BudgetLedger {
     }
 
     /// Returns a budget specification.
+    #[must_use]
     pub fn spec(&self, dimension: &BudgetDimension) -> Option<&BudgetSpec> {
         self.specs.get(dimension)
     }
 
     /// Returns the number of configured dimensions.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.specs.len()
     }
 
     /// Returns whether no dimensions are configured.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.specs.is_empty()
     }
@@ -1013,6 +1085,10 @@ impl BudgetLedger {
     ///
     /// The operation is atomic with respect to this dimension: if the new
     /// consumption would exceed the finite limit, the ledger remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent; arithmetic would overflow the representable accounting domain; A budget would be exceeded by a proposed consumption.
     pub fn consume(
         &mut self,
         dimension: &BudgetDimension,
@@ -1066,6 +1142,10 @@ impl BudgetLedger {
     /// Records time consumption.
     ///
     /// The operation is atomic: failed accounting does not alter the ledger.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent; A supplied duration is invalid for the requested operation; A duration budget would be exceeded.
     pub fn consume_time(
         &mut self,
         dimension: &BudgetDimension,
@@ -1117,6 +1197,10 @@ impl BudgetLedger {
     }
 
     /// Checks whether non-time consumption would fit without changing state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent; arithmetic would overflow the representable accounting domain.
     pub fn can_consume(
         &self,
         dimension: &BudgetDimension,
@@ -1159,6 +1243,10 @@ impl BudgetLedger {
     }
 
     /// Checks whether time consumption would fit without changing state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: the requested budget set is internally inconsistent; A supplied duration is invalid for the requested operation.
     pub fn can_consume_time(
         &self,
         dimension: &BudgetDimension,
@@ -1202,6 +1290,7 @@ impl BudgetLedger {
     }
 
     /// Returns current state for a non-time dimension.
+    #[must_use]
     pub fn state(&self, dimension: &BudgetDimension) -> Option<BudgetState> {
         let spec = self.specs.get(dimension)?;
 
@@ -1224,6 +1313,9 @@ impl BudgetLedger {
         Some(match spec.limit() {
             BudgetLimit::Unlimited => BudgetState::Unlimited { consumed },
 
+            // A finite budget nothing has been charged against yet.
+            BudgetLimit::Quantity(limit) if consumed.get() == 0 && limit > 0 => BudgetState::Unused,
+
             BudgetLimit::Quantity(limit) if consumed.get() < limit => BudgetState::Available {
                 consumed,
                 remaining: Some(BudgetValue::new(limit.saturating_sub(consumed.get()))),
@@ -1237,6 +1329,7 @@ impl BudgetLedger {
     }
 
     /// Returns current state for a time dimension.
+    #[must_use]
     pub fn time_state(&self, dimension: &BudgetDimension) -> Option<TimeBudgetState> {
         let spec = self.specs.get(dimension)?;
 
@@ -1259,6 +1352,10 @@ impl BudgetLedger {
         Some(match spec.time_limit() {
             TimeBudgetLimit::Unlimited => TimeBudgetState::Unlimited { consumed },
 
+            TimeBudgetLimit::Duration(limit) if consumed.is_zero() && !limit.is_zero() => {
+                TimeBudgetState::Unused
+            }
+
             TimeBudgetLimit::Duration(limit) if consumed < limit => TimeBudgetState::Available {
                 consumed,
                 remaining: Some(limit.saturating_sub(consumed)),
@@ -1269,35 +1366,30 @@ impl BudgetLedger {
     }
 
     /// Returns whether every enabled budget is still available.
+    #[must_use]
     pub fn all_available(&self) -> bool {
         self.specs.keys().all(|dimension| {
             if dimension.is_time() {
                 !self
                     .time_state(dimension)
-                    .map(TimeBudgetState::is_exhausted)
-                    .unwrap_or(false)
+                    .is_some_and(TimeBudgetState::is_exhausted)
             } else {
-                !self
-                    .state(dimension)
-                    .map(BudgetState::is_exhausted)
-                    .unwrap_or(false)
+                !self.state(dimension).is_some_and(BudgetState::is_exhausted)
             }
         })
     }
 
     /// Returns all exhausted dimensions in deterministic order.
+    #[must_use]
     pub fn exhausted_dimensions(&self) -> Vec<BudgetDimension> {
         self.specs
             .keys()
             .filter(|dimension| {
                 if dimension.is_time() {
                     self.time_state(dimension)
-                        .map(TimeBudgetState::is_exhausted)
-                        .unwrap_or(false)
+                        .is_some_and(TimeBudgetState::is_exhausted)
                 } else {
-                    self.state(dimension)
-                        .map(BudgetState::is_exhausted)
-                        .unwrap_or(false)
+                    self.state(dimension).is_some_and(BudgetState::is_exhausted)
                 }
             })
             .cloned()
@@ -1305,6 +1397,7 @@ impl BudgetLedger {
     }
 
     /// Produces an immutable snapshot.
+    #[must_use]
     pub fn snapshot(&self) -> BudgetSnapshot {
         BudgetSnapshot::from_ledger(self)
     }
@@ -1346,16 +1439,19 @@ impl BudgetSnapshot {
     }
 
     /// Returns the number of dimensions represented.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns whether the snapshot contains no dimensions.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Returns one entry.
+    #[must_use]
     pub fn get(&self, dimension: &BudgetDimension) -> Option<&BudgetSnapshotEntry> {
         self.entries.get(dimension)
     }
@@ -1366,6 +1462,7 @@ impl BudgetSnapshot {
     }
 
     /// Returns all exhausted dimensions.
+    #[must_use]
     pub fn exhausted_dimensions(&self) -> Vec<BudgetDimension> {
         self.entries
             .iter()
@@ -1380,6 +1477,7 @@ impl BudgetSnapshot {
     }
 
     /// Returns whether every represented budget remains available.
+    #[must_use]
     pub fn all_available(&self) -> bool {
         self.entries.values().all(|entry| !entry.is_exhausted())
     }
@@ -1403,6 +1501,7 @@ pub enum BudgetSnapshotEntry {
 
 impl BudgetSnapshotEntry {
     /// Returns whether the represented budget is exhausted.
+    #[must_use]
     pub const fn is_exhausted(self) -> bool {
         match self {
             Self::Quantity { state } => state.is_exhausted(),
@@ -1419,7 +1518,7 @@ impl BudgetSnapshotEntry {
 ///
 /// Planning uses requirements to perform feasibility checks before executing an
 /// action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum BudgetRequirement {
     /// Quantity requirement.
     Quantity {
@@ -1442,11 +1541,13 @@ pub enum BudgetRequirement {
 
 impl BudgetRequirement {
     /// Creates a quantity requirement.
+    #[must_use]
     pub const fn quantity(dimension: BudgetDimension, amount: BudgetValue) -> Self {
         Self::Quantity { dimension, amount }
     }
 
     /// Creates a time requirement.
+    #[must_use]
     pub const fn time(dimension: BudgetDimension, duration: Duration) -> Self {
         Self::Time {
             dimension,
@@ -1455,7 +1556,12 @@ impl BudgetRequirement {
     }
 
     /// Returns the dimension.
-    pub fn dimension(&self) -> &BudgetDimension {
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn dimension(&self) -> &BudgetDimension {
         match self {
             Self::Quantity { dimension, .. } => dimension,
             Self::Time { dimension, .. } => dimension,
@@ -1482,11 +1588,13 @@ pub enum BudgetFeasibility {
 
 impl BudgetFeasibility {
     /// Returns whether all requirements fit.
+    #[must_use]
     pub const fn is_feasible(&self) -> bool {
         matches!(self, Self::Feasible)
     }
 
     /// Returns the blocking dimensions.
+    #[must_use]
     pub fn exhausted(&self) -> &[BudgetDimension] {
         match self {
             Self::Feasible => &[],
@@ -1505,6 +1613,10 @@ impl BudgetLedger {
     /// Requirements are evaluated in deterministic order as supplied by the
     /// caller. The returned blocking dimensions are sorted before being
     /// returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `can_consume` or `can_consume_time` fails.
     pub fn evaluate_requirements<I>(
         &self,
         requirements: I,
@@ -1515,14 +1627,14 @@ impl BudgetLedger {
         let mut blocked = Vec::new();
 
         for requirement in requirements {
-            let feasible = match requirement {
+            let feasible = match &requirement {
                 BudgetRequirement::Quantity { dimension, amount } => {
-                    self.can_consume(&dimension, amount)?
+                    self.can_consume(dimension, *amount)?
                 }
                 BudgetRequirement::Time {
                     dimension,
                     duration,
-                } => self.can_consume_time(&dimension, duration)?,
+                } => self.can_consume_time(dimension, *duration)?,
             };
 
             if !feasible {
@@ -1544,13 +1656,17 @@ impl BudgetLedger {
     ///
     /// First checks all requirements. If any requirement cannot be satisfied,
     /// no requirement is consumed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: A duration budget would be exceeded; A budget would be exceeded by a proposed consumption; the requested budget set is internally inconsistent; or when `evaluate_requirements`, `consume` or `consume_time` fails.
     pub fn consume_requirements<I>(&mut self, requirements: I) -> Result<(), BudgetError>
     where
         I: IntoIterator<Item = BudgetRequirement>,
     {
         let requirements: Vec<BudgetRequirement> = requirements.into_iter().collect();
 
-        match self.evaluate_requirements(requirements.iter().copied())? {
+        match self.evaluate_requirements(requirements.iter().cloned())? {
             BudgetFeasibility::Feasible => {}
             BudgetFeasibility::Infeasible { exhausted } => {
                 if let Some(dimension) = exhausted.first() {
@@ -1568,8 +1684,7 @@ impl BudgetLedger {
 
                             let limit = self
                                 .spec(dimension)
-                                .and_then(BudgetSpec::time_limit)
-                                .as_duration()
+                                .and_then(|spec| spec.time_limit().as_duration())
                                 .unwrap_or(Duration::ZERO);
 
                             return Err(BudgetError::TimeExhausted {
@@ -1636,18 +1751,23 @@ impl BudgetLedger {
 /// This is the object consumed by the policy evaluator and planner.
 ///
 /// It deliberately contains no execution implementation.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BudgetPolicy {
     ledger: BudgetLedger,
 }
 
 impl BudgetPolicy {
     /// Creates an empty budget policy.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a policy from budget specifications.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `from_specs` fails.
     pub fn from_specs<I>(specs: I) -> Result<Self, BudgetError>
     where
         I: IntoIterator<Item = BudgetSpec>,
@@ -1658,13 +1778,18 @@ impl BudgetPolicy {
     }
 
     /// Adds a budget specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `insert` fails.
     pub fn with_budget(mut self, spec: BudgetSpec) -> Result<Self, BudgetError> {
         self.ledger.insert(spec)?;
         Ok(self)
     }
 
     /// Returns the underlying immutable ledger.
-    pub fn ledger(&self) -> &BudgetLedger {
+    #[must_use]
+    pub const fn ledger(&self) -> &BudgetLedger {
         &self.ledger
     }
 
@@ -1672,16 +1797,19 @@ impl BudgetPolicy {
     ///
     /// Policy definitions remain immutable; accounting belongs to the
     /// invocation-specific ledger.
+    #[must_use]
     pub fn new_ledger(&self) -> BudgetLedger {
         self.ledger.clone()
     }
 
     /// Returns a deterministic policy snapshot.
+    #[must_use]
     pub fn snapshot(&self) -> BudgetSnapshot {
         self.ledger.snapshot()
     }
 
     /// Checks whether all configured budgets remain available.
+    #[must_use]
     pub fn all_available(&self) -> bool {
         self.ledger.all_available()
     }
@@ -1696,6 +1824,7 @@ impl BudgetPolicy {
     ///
     /// This means the resilience policy does not add finite limits of its own.
     /// It does NOT bypass target/runtime/security limits.
+    #[must_use]
     pub fn unlimited() -> Self {
         Self::new()
     }
@@ -1704,11 +1833,19 @@ impl BudgetPolicy {
     ///
     /// The supplied value is the complete caller-selected limit. No default
     /// retry count is introduced here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_retry_attempts(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::RetryAttempts, limit)?)
     }
 
     /// Creates a policy containing a shots budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_shots(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::Shots, limit)?)
     }
@@ -1716,6 +1853,10 @@ impl BudgetPolicy {
     /// Creates a policy containing a compilation-effort budget.
     ///
     /// The unit is defined by the compiler integration contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_compilation_effort(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(
             BudgetDimension::CompilationEffort,
@@ -1726,16 +1867,28 @@ impl BudgetPolicy {
     /// Creates a policy containing a memory budget.
     ///
     /// The unit is defined by the resource integration contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_memory(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::Memory, limit)?)
     }
 
     /// Creates a policy containing an execution-time budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `duration` fails.
     pub fn with_execution_time(self, limit: Duration) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::duration(BudgetDimension::ExecutionTime, limit)?)
     }
 
     /// Creates a policy containing a QPU-time budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `duration` fails.
     pub fn with_qpu_time(self, limit: Duration) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::duration(BudgetDimension::QpuTime, limit)?)
     }
@@ -1743,6 +1896,10 @@ impl BudgetPolicy {
     /// Creates a policy containing an energy budget.
     ///
     /// The unit is supplied by the hardware/resource integration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_energy(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::Energy, limit)?)
     }
@@ -1750,16 +1907,28 @@ impl BudgetPolicy {
     /// Creates a policy containing a network budget.
     ///
     /// The unit is supplied by the runtime/network integration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_network(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::Network, limit)?)
     }
 
     /// Creates a policy containing a recovery-operation budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_recovery(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::Recovery, limit)?)
     }
 
     /// Creates a policy containing a mitigation-overhead budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_mitigation(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::Mitigation, limit)?)
     }
@@ -1767,6 +1936,10 @@ impl BudgetPolicy {
     /// Creates a policy containing a financial-cost budget.
     ///
     /// The currency/unit is intentionally not embedded in this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `quantity` fails.
     pub fn with_financial_cost(self, limit: u128) -> Result<Self, BudgetError> {
         self.with_budget(BudgetSpec::quantity(BudgetDimension::FinancialCost, limit)?)
     }
@@ -1791,11 +1964,13 @@ pub enum BudgetDecision {
 
 impl BudgetDecision {
     /// Returns whether the proposed action fits the budgets.
+    #[must_use]
     pub const fn is_allowed(&self) -> bool {
         matches!(self, Self::Allowed)
     }
 
     /// Returns the blocking dimensions.
+    #[must_use]
     pub fn blocked_dimensions(&self) -> &[BudgetDimension] {
         match self {
             Self::Allowed => &[],
@@ -1817,11 +1992,16 @@ pub struct BudgetEvaluator;
 
 impl BudgetEvaluator {
     /// Creates an evaluator.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Evaluates requirements against a ledger.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `evaluate_requirements` fails.
     pub fn evaluate<I>(
         &self,
         ledger: &BudgetLedger,
@@ -1854,6 +2034,7 @@ pub struct BudgetAccountant {
 
 impl BudgetAccountant {
     /// Creates an accountant from a policy.
+    #[must_use]
     pub fn from_policy(policy: &BudgetPolicy) -> Self {
         Self {
             ledger: policy.new_ledger(),
@@ -1861,11 +2042,16 @@ impl BudgetAccountant {
     }
 
     /// Creates an accountant from an existing ledger.
-    pub fn new(ledger: BudgetLedger) -> Self {
+    #[must_use]
+    pub const fn new(ledger: BudgetLedger) -> Self {
         Self { ledger }
     }
 
     /// Records one quantity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when the input violates this function's preconditions.
     pub fn consume(
         &mut self,
         dimension: &BudgetDimension,
@@ -1875,6 +2061,10 @@ impl BudgetAccountant {
     }
 
     /// Records one duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when the input violates this function's preconditions.
     pub fn consume_time(
         &mut self,
         dimension: &BudgetDimension,
@@ -1884,6 +2074,10 @@ impl BudgetAccountant {
     }
 
     /// Records an atomic set of requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when the input violates this function's preconditions.
     pub fn consume_requirements<I>(&mut self, requirements: I) -> Result<(), BudgetError>
     where
         I: IntoIterator<Item = BudgetRequirement>,
@@ -1892,6 +2086,10 @@ impl BudgetAccountant {
     }
 
     /// Checks requirements without consuming them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when the input violates this function's preconditions.
     pub fn evaluate<I>(&self, requirements: I) -> Result<BudgetDecision, BudgetError>
     where
         I: IntoIterator<Item = BudgetRequirement>,
@@ -1900,16 +2098,19 @@ impl BudgetAccountant {
     }
 
     /// Returns the current snapshot.
+    #[must_use]
     pub fn snapshot(&self) -> BudgetSnapshot {
         self.ledger.snapshot()
     }
 
     /// Returns the current ledger.
-    pub fn ledger(&self) -> &BudgetLedger {
+    #[must_use]
+    pub const fn ledger(&self) -> &BudgetLedger {
         &self.ledger
     }
 
     /// Consumes the accountant and returns the updated ledger.
+    #[must_use]
     pub fn into_ledger(self) -> BudgetLedger {
         self.ledger
     }
@@ -1948,6 +2149,7 @@ pub enum BudgetScope {
 
 impl BudgetScope {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Invocation => "invocation",
@@ -1992,6 +2194,7 @@ pub enum BudgetExhaustion {
 
 impl BudgetExhaustion {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Escalate => "escalate",
@@ -2032,21 +2235,25 @@ impl Default for BudgetPolicyConfig {
 
 impl BudgetPolicyConfig {
     /// Creates a configuration from a budget policy.
+    #[must_use]
     pub const fn new(policy: BudgetPolicy, exhaustion: BudgetExhaustion) -> Self {
         Self { policy, exhaustion }
     }
 
     /// Returns the configured policy.
-    pub fn policy(&self) -> &BudgetPolicy {
+    #[must_use]
+    pub const fn policy(&self) -> &BudgetPolicy {
         &self.policy
     }
 
     /// Returns exhaustion behavior.
+    #[must_use]
     pub const fn exhaustion(&self) -> BudgetExhaustion {
         self.exhaustion
     }
 
     /// Returns a new configuration with different exhaustion behavior.
+    #[must_use]
     pub const fn with_exhaustion(mut self, exhaustion: BudgetExhaustion) -> Self {
         self.exhaustion = exhaustion;
         self
@@ -2062,6 +2269,7 @@ impl BudgetPolicyConfig {
 /// The returned vector is deterministic.
 ///
 /// This function is informational; it is NOT a machine-size limit.
+#[must_use]
 pub fn standard_dimensions() -> Vec<BudgetDimension> {
     vec![
         BudgetDimension::RetryAttempts,
@@ -2120,12 +2328,10 @@ mod tests {
 
         assert!(matches!(result, Err(BudgetError::Exhausted { .. })));
 
+        // The failed charge left the ledger untouched.
         assert_eq!(
             ledger.state(&BudgetDimension::Shots),
-            Some(BudgetState::Available {
-                consumed: BudgetValue::ZERO,
-                remaining: Some(BudgetValue::new(100)),
-            })
+            Some(BudgetState::Unused)
         );
     }
 
@@ -2180,12 +2386,10 @@ mod tests {
 
         assert!(matches!(result, Err(BudgetError::TimeExhausted { .. })));
 
+        // The failed charge left the ledger untouched.
         assert_eq!(
             ledger.time_state(&BudgetDimension::ExecutionTime),
-            Some(TimeBudgetState::Available {
-                consumed: Duration::ZERO,
-                remaining: Some(Duration::from_secs(10)),
-            })
+            Some(TimeBudgetState::Unused)
         );
     }
 
@@ -2227,12 +2431,10 @@ mod tests {
 
         assert!(result.is_err());
 
+        // The failed charge left the ledger untouched.
         assert_eq!(
             ledger.state(&BudgetDimension::Shots),
-            Some(BudgetState::Available {
-                consumed: BudgetValue::ZERO,
-                remaining: Some(BudgetValue::new(100)),
-            })
+            Some(BudgetState::Unused)
         );
     }
 
@@ -2355,11 +2557,7 @@ mod tests {
 
         // Verify that sorting is stable independently of map implementation.
         assert_eq!(
-            dimensions
-                .iter()
-                .map(BudgetDimension::as_str)
-                .collect::<Vec<_>>()
-                .len(),
+            dimensions.iter().map(BudgetDimension::as_str).count(),
             sorted.len()
         );
     }

@@ -391,11 +391,17 @@ pub struct BackendCandidateId(String);
 
 impl BackendCandidateId {
     /// Creates a validated opaque candidate identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self(value))
@@ -429,6 +435,10 @@ impl fmt::Display for BackendCandidateId {
 /// These describe the service boundary, not the hardware. Hardware
 /// capabilities remain authoritative in `quantum::hardware`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BackendSelectionCapabilities {
     preflight: bool,
     prepare: bool,
@@ -441,6 +451,10 @@ pub struct BackendSelectionCapabilities {
 impl BackendSelectionCapabilities {
     /// Creates service capabilities.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         preflight: bool,
         prepare: bool,
@@ -520,13 +534,13 @@ pub struct BackendTarget {
 impl BackendTarget {
     /// Creates a target reference from a canonical resource ID.
     #[must_use]
-    pub fn new(resource_id: ResourceId) -> Self {
+    pub const fn new(resource_id: ResourceId) -> Self {
         Self { resource_id }
     }
 
     /// Returns the canonical target resource ID.
     #[must_use]
-    pub fn resource_id(&self) -> &ResourceId {
+    pub const fn resource_id(&self) -> &ResourceId {
         &self.resource_id
     }
 
@@ -565,9 +579,17 @@ pub trait BackendSelectionService: Send + Sync + fmt::Debug {
     fn capabilities(&self) -> BackendSelectionCapabilities;
 
     /// Performs non-mutating validation of the migration/selection request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()>;
 
     /// Prepares a target-selection candidate without making it authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(
         &self,
         request: &AdaptationRequest,
@@ -579,6 +601,10 @@ pub trait BackendSelectionService: Send + Sync + fmt::Debug {
     /// Returns `true` only if the target selection was actually committed.
     /// The service must revalidate the target against the current authoritative
     /// registry/capability state before committing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &AdaptationRequest,
@@ -589,6 +615,10 @@ pub trait BackendSelectionService: Send + Sync + fmt::Debug {
     /// Verifies the service-local target-selection result.
     ///
     /// This is not a replacement for final semantic verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         request: &AdaptationRequest,
@@ -632,12 +662,20 @@ where
     S: BackendSelectionService,
 {
     /// Creates an adapter around an authoritative selection service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(selector: Arc<S>) -> ResilienceResult<Self> {
         let id = AdapterId::new(BACKEND_SELECTION_ADAPTER_ID)?;
         Ok(Self { id, selector })
     }
 
     /// Creates an adapter from an owned selection service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input is invalid.
     pub fn from_selector(selector: S) -> ResilienceResult<Self> {
         Self::new(Arc::new(selector))
     }
@@ -650,7 +688,7 @@ where
 
     /// Returns the shared selection-service handle.
     #[must_use]
-    pub fn selector_handle(&self) -> &Arc<S> {
+    pub const fn selector_handle(&self) -> &Arc<S> {
         &self.selector
     }
 
@@ -661,10 +699,16 @@ where
     }
 
     /// Extracts and validates the canonical migration target.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn target_from_request(&self, request: &AdaptationRequest) -> ResilienceResult<BackendTarget> {
         match request.action_payload() {
             ActionPayload::Migrate { target, .. } => Ok(BackendTarget::new(target.clone())),
-            _ => Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument)),
+            _ => Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            )),
         }
     }
 
@@ -673,13 +717,15 @@ where
         request.validate()?;
 
         if request.action_kind() != ActionKind::Migrate {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         let capabilities = self.selector.capabilities();
 
         if request.deterministic_required() && !capabilities.deterministic() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
         }
@@ -688,7 +734,7 @@ where
             || !capabilities.supports_prepare()
             || !capabilities.supports_commit()
         {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::BackendSelectionFailed,
             ));
         }
@@ -696,7 +742,9 @@ where
         let target = self.target_from_request(request)?;
 
         if target.as_str().is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(())
@@ -710,19 +758,23 @@ where
         candidate: &AdaptationCandidate,
     ) -> ResilienceResult<BackendCandidateId> {
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.action() != ActionKind::Migrate {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
@@ -921,7 +973,7 @@ mod tests {
     };
 
     use crate::quantum::resilience::planning::action::{
-        ActionPayload, ActionScope, RecoveryAction, ResourceId,
+        ActionId, ActionReason, ActionScope, RecoveryAction, ResourceId,
     };
 
     #[derive(Debug, Default)]
@@ -934,7 +986,9 @@ mod tests {
 
         fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
             if request.action_kind() != ActionKind::Migrate {
-                return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+                return Err(ResilienceError::from_code(
+                    ResilienceErrorCode::InvalidArgument,
+                ));
             }
 
             Ok(())
@@ -970,13 +1024,13 @@ mod tests {
     fn migration_request() -> AdaptationRequest {
         let target = ResourceId::new("target-environment").expect("test target must be valid");
 
-        let action = RecoveryAction::new(
-            ActionKind::Migrate,
-            ActionPayload::Migrate {
-                scope: ActionScope::Execution,
-                target,
-            },
-        );
+        let action = RecoveryAction::migrate(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::ExecutionEnvironmentUnavailable,
+            ActionScope::Execution,
+            target,
+        )
+        .expect("valid test action");
 
         AdaptationRequest::new(
             action,
@@ -1048,13 +1102,13 @@ mod tests {
         let stale_request = {
             let target = ResourceId::new("target-environment").expect("test target must be valid");
 
-            let action = RecoveryAction::new(
-                ActionKind::Migrate,
-                ActionPayload::Migrate {
-                    scope: ActionScope::Execution,
-                    target,
-                },
-            );
+            let action = RecoveryAction::migrate(
+                ActionId::new(1).expect("valid action id"),
+                ActionReason::ExecutionEnvironmentUnavailable,
+                ActionScope::Execution,
+                target,
+            )
+            .expect("valid test action");
 
             AdaptationRequest::new(
                 action,
@@ -1077,12 +1131,12 @@ mod tests {
         let adapter = BackendSelectionAdapter::from_selector(TestBackendSelectionService)
             .expect("adapter construction must succeed");
 
-        let action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         let request = AdaptationRequest::new(
             action,

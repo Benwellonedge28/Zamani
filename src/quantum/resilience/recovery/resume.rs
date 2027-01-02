@@ -287,7 +287,7 @@
 
 use std::fmt;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use crate::quantum::resilience::planning::action::{ActionKind, RecoveryAction};
 
@@ -314,6 +314,10 @@ pub struct ResumeId(Arc<str>);
 
 impl ResumeId {
     /// Creates a resume identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: invalid stable identity.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResumeError> {
         let value = value.into();
 
@@ -343,6 +347,10 @@ pub struct ExecutionId(Arc<str>);
 
 impl ExecutionId {
     /// Creates an execution identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: invalid stable identity.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResumeError> {
         let value = value.into();
 
@@ -374,6 +382,10 @@ pub struct ProgramId(Arc<str>);
 
 impl ProgramId {
     /// Creates a program identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: invalid stable identity.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResumeError> {
         let value = value.into();
 
@@ -405,6 +417,10 @@ pub struct ResumeBoundaryId(Arc<str>);
 
 impl ResumeBoundaryId {
     /// Creates a boundary identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: invalid stable identity.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResumeError> {
         let value = value.into();
 
@@ -438,6 +454,10 @@ pub struct TargetId(Arc<str>);
 
 impl TargetId {
     /// Creates a target identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: invalid stable identity.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResumeError> {
         let value = value.into();
 
@@ -599,6 +619,10 @@ pub enum BoundaryValidity {
 /// The hardware subsystem owns the authoritative capability model.
 /// This type is a narrow resume-facing snapshot, not a replacement HAL.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ResumeTarget {
     /// Target identity.
     pub target_id: TargetId,
@@ -630,6 +654,10 @@ pub struct ResumeTarget {
 
 impl ResumeTarget {
     /// Validates the structural target contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: target metadata is invalid; resume is not supported by the target.
     pub fn validate(&self) -> Result<(), ResumeError> {
         if self.target_id.as_str().is_empty() {
             return Err(ResumeError::InvalidTarget { field: "target_id" });
@@ -662,7 +690,11 @@ impl ResumeTarget {
 
     /// Checks whether the target supports the requested boundary.
     #[must_use]
-    pub fn supports_boundary(&self, boundary: ResumeBoundaryKind) -> bool {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn supports_boundary(&self, boundary: ResumeBoundaryKind) -> bool {
         match boundary {
             ResumeBoundaryKind::ProgramStart | ResumeBoundaryKind::ExecutionBoundary => {
                 self.runtime_reconstruction_supported
@@ -729,6 +761,10 @@ pub struct ResumeCheckpoint {
 
 impl ResumeCheckpoint {
     /// Validates local structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: checkpoint is malformed or invalid; checkpoint itself was not authorized for continuation; checkpoint state is not resumable.
     pub fn validate(&self) -> Result<(), ResumeError> {
         if self.execution_position.trim().is_empty() {
             return Err(ResumeError::InvalidCheckpoint {
@@ -814,6 +850,10 @@ pub struct ResumeRequest {
 
 impl ResumeRequest {
     /// Creates a resume request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: the supplied recovery action is not Resume; requested execution and checkpoint differ; requested program and checkpoint differ.
     pub fn new(
         resume_id: ResumeId,
         execution_id: ExecutionId,
@@ -852,45 +892,45 @@ impl ResumeRequest {
 
     /// Returns the operation identity.
     #[must_use]
-    pub fn resume_id(&self) -> &ResumeId {
+    pub const fn resume_id(&self) -> &ResumeId {
         &self.resume_id
     }
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
     /// Returns the target.
     #[must_use]
-    pub fn target(&self) -> &ResumeTarget {
+    pub const fn target(&self) -> &ResumeTarget {
         &self.target
     }
 
     /// Returns the checkpoint.
     #[must_use]
-    pub fn checkpoint(&self) -> &ResumeCheckpoint {
+    pub const fn checkpoint(&self) -> &ResumeCheckpoint {
         &self.checkpoint
     }
 
     /// Enables deterministic execution.
     #[must_use]
-    pub fn with_deterministic(mut self, deterministic: bool) -> Self {
+    pub const fn with_deterministic(mut self, deterministic: bool) -> Self {
         self.deterministic = deterministic;
         self
     }
 
     /// Supplies authorization.
     #[must_use]
-    pub fn with_authorization(mut self, authorization: ResumeAuthorization) -> Self {
+    pub const fn with_authorization(mut self, authorization: ResumeAuthorization) -> Self {
         self.authorization = authorization;
         self
     }
 
     /// Supplies validated boundary status.
     #[must_use]
-    pub fn with_boundary_validity(mut self, validity: BoundaryValidity) -> Self {
+    pub const fn with_boundary_validity(mut self, validity: BoundaryValidity) -> Self {
         self.boundary_validity = validity;
         self
     }
@@ -911,12 +951,16 @@ impl ResumeRequest {
 
     /// Supplies an externally controlled deadline.
     #[must_use]
-    pub fn with_deadline(mut self, deadline: SystemTime) -> Self {
+    pub const fn with_deadline(mut self, deadline: SystemTime) -> Self {
         self.deadline = Some(deadline);
         self
     }
 
     /// Performs local request validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: authorization was not granted; boundary was not validated; target cannot support the requested continuation; target and checkpoint schemas differ; requested execution and checkpoint differ; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ResumeError> {
         self.checkpoint.validate()?;
         self.target.validate()?;
@@ -1015,6 +1059,10 @@ pub struct ResumedExecutionId(Arc<str>);
 
 impl ResumedExecutionId {
     /// Creates an execution result identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: invalid stable identity.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResumeError> {
         let value = value.into();
 
@@ -1066,6 +1114,10 @@ pub struct ResumeExecutionResult {
 
 impl ResumeExecutionResult {
     /// Validates the structural execution result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: runtime result is malformed; runtime execution failed.
     pub fn validate(&self) -> Result<(), ResumeError> {
         if self.starting_position.trim().is_empty() {
             return Err(ResumeError::InvalidExecutionResult {
@@ -1243,6 +1295,10 @@ impl ResumeCancellation for NeverCancel {
 /// This adapter belongs to `resilience::checkpoint::*`.
 pub trait ResumeCheckpointValidator: Send + Sync {
     /// Validates integrity, compatibility and restorability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] when validation finds a violated invariant.
     fn validate(&self, request: &ResumeRequest) -> Result<(), ResumeError>;
 }
 
@@ -1255,6 +1311,10 @@ pub trait ResumeCheckpointValidator: Send + Sync {
 /// This adapter belongs to policy/security infrastructure.
 pub trait ResumeAuthorizer: Send + Sync {
     /// Authorizes the requested continuation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] when the input violates this function's preconditions.
     fn authorize(&self, request: &ResumeRequest) -> Result<(), ResumeError>;
 }
 
@@ -1270,6 +1330,10 @@ pub trait ResumeExecutor: Send + Sync {
     type Error: std::error::Error + Send + Sync + 'static;
 
     /// Continues execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn resume(
         &self,
         request: &ResumeExecutionRequest,
@@ -1283,6 +1347,10 @@ pub trait ResumeExecutor: Send + Sync {
 /// Authoritative post-resume verification contract.
 pub trait ResumeVerifier: Send + Sync {
     /// Verifies the continued execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] when verification fails.
     fn verify(
         &self,
         request: &ResumeRequest,
@@ -1299,9 +1367,17 @@ pub trait ResumeVerifier: Send + Sync {
 /// This must never be responsible for deciding semantic correctness.
 pub trait ResumeProvenance: Send + Sync {
     /// Records the beginning of the resume operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] when the record is rejected.
     fn record_started(&self, request: &ResumeRequest) -> Result<(), ResumeError>;
 
     /// Records the continuation result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] when the record is rejected.
     fn record_completed(
         &self,
         request: &ResumeRequest,
@@ -1351,7 +1427,7 @@ where
 {
     /// Creates a fully injected controller.
     #[must_use]
-    pub fn with_dependencies(
+    pub const fn with_dependencies(
         executor: Arc<E>,
         verifier: Arc<V>,
         cancellation: Arc<C>,
@@ -1383,6 +1459,10 @@ where
     /// 12. provenance completion.
     ///
     /// No accepted result can bypass verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResumeError`] in these cases: provenance was not supplied; runtime adapter returned an error; or when `validate`, `record_started`, `resume` or `verify` fails.
     pub fn resume(&self, request: &ResumeRequest) -> Result<ResumeOutcome, ResumeError> {
         request.validate()?;
 
@@ -1773,6 +1853,7 @@ impl std::error::Error for ResumeError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -1826,12 +1907,11 @@ mod tests {
 
     fn action() -> RecoveryAction {
         RecoveryAction::resume(
-            crate::quantum::resilience::planning::action::ActionId::new("resume-test-action")
+            crate::quantum::resilience::planning::action::ActionId::new(1)
                 .expect("valid action id"),
-            crate::quantum::resilience::planning::action::CheckpointReference::new(
-                "checkpoint-test",
-            )
-            .expect("valid checkpoint reference"),
+            crate::quantum::resilience::planning::action::ActionReason::RestorableExecution,
+            crate::quantum::resilience::planning::action::ResourceId::new("checkpoint-test")
+                .expect("valid checkpoint reference"),
         )
         .expect("valid resume action")
     }
@@ -1924,9 +2004,9 @@ mod tests {
             let checkpoint = ResumeCheckpoint {
                 boundary_id: ResumeBoundaryId::new("boundary").expect("valid"),
 
-                execution_id: execution_id.clone(),
+                execution_id,
 
-                program_id: program_id.clone(),
+                program_id,
 
                 ir_schema_version: Arc::from("ir"),
 

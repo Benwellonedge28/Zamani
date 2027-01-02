@@ -251,7 +251,6 @@ pub mod error;
 pub mod codes;
 
 /// This module defines the canonical, provider-neutral semantic classification.
-#[cfg(feature = "full")]
 pub mod classification;
 
 // =============================================================================
@@ -292,7 +291,7 @@ pub use error::{
 // Module-level tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -326,6 +325,6 @@ mod tests {
 
     #[test]
     fn canonical_retryability_is_available() {
-        let _ = Retryability::Never;
+        let _ = Retryability::NotRetryable;
     }
 }

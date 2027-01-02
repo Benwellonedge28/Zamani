@@ -596,30 +596,24 @@
 
 /// Effective capabilities available to resilience after considering the
 /// current execution/resource condition.
-#[cfg(feature = "full")]
 pub mod capability;
 
 /// Evidentiary confidence associated with observations and resilience claims.
 pub mod confidence;
 
 /// Representation of degradation in resources or effective capabilities.
-#[cfg(feature = "full")]
 pub mod degradation;
 
 /// Normalized resilience-level fault semantics.
-#[cfg(feature = "full")]
 pub mod fault;
 
 /// Operational health state of a resilience resource or execution capability.
-#[cfg(feature = "full")]
 pub mod health;
 
 /// Grouping and lifecycle representation of related resilience faults.
-#[cfg(feature = "full")]
 pub mod incident;
 
 /// Canonical resource identity and availability semantics for resilience.
-#[cfg(feature = "full")]
 pub mod resource;
 
 /// Operational consequence/severity semantics for resilience incidents and
@@ -630,7 +624,7 @@ pub mod severity;
 // Architectural compile-time checks
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -642,7 +636,7 @@ mod tests {
         // The test is deliberately small because the child modules own their
         // own behavioral tests. This test verifies only that the parent model
         // namespace exposes the complete expected architecture.
-        let _ = core::any::type_name::<capability::CapabilityError>;
+        let _ = core::any::type_name::<capability::CapabilityStateError>;
         let _ = core::any::type_name::<confidence::Confidence>;
         let _ = core::any::type_name::<degradation::Degradation>;
         let _ = core::any::type_name::<fault::ResilienceFault>;

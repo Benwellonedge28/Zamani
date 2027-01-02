@@ -189,12 +189,13 @@ use super::limits::{Limit, LimitSet, LimitViolation, ResourceKind};
 /// This type is used primarily for availability because treating an unknown
 /// resource capacity as zero would cause false failures while treating it as
 /// unlimited would create an unsafe fail-open condition.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Default)]
 pub enum ResourceValue {
     /// The quantity is known.
     Known(u64),
 
     /// The quantity is currently unknown.
+    #[default]
     Unknown,
 }
 
@@ -242,13 +243,14 @@ impl ResourceValue {
 
     /// Returns whether the value can satisfy a requested quantity.
     ///
-    /// Unknown returns `false` because safety-critical resource validation
-    /// cannot prove feasibility from missing information.
+    /// Unknown returns `false` for any non-zero request because
+    /// safety-critical resource validation cannot prove feasibility from
+    /// missing information. A request for nothing is always satisfiable.
     #[must_use]
     pub const fn can_supply(self, requested: u64) -> bool {
         match self {
             Self::Known(value) => requested <= value,
-            Self::Unknown => false,
+            Self::Unknown => requested == 0,
         }
     }
 
@@ -266,6 +268,7 @@ impl ResourceValue {
     /// Returns a checked subtraction.
     ///
     /// Unknown remains unknown.
+    #[must_use]
     pub const fn checked_sub(self, amount: u64) -> Option<Self> {
         match self {
             Self::Known(value) => match value.checked_sub(amount) {
@@ -279,6 +282,7 @@ impl ResourceValue {
     /// Returns a checked addition.
     ///
     /// Overflow is reported as `None`.
+    #[must_use]
     pub const fn checked_add(self, amount: u64) -> Option<Self> {
         match self {
             Self::Known(value) => match value.checked_add(amount) {
@@ -287,12 +291,6 @@ impl ResourceValue {
             },
             Self::Unknown => Some(Self::Unknown),
         }
-    }
-}
-
-impl Default for ResourceValue {
-    fn default() -> Self {
-        Self::Unknown
     }
 }
 
@@ -505,7 +503,8 @@ impl ResourceDemand {
     ///
     /// This is essential when combining resource requirements from multiple
     /// execution stages.
-    pub const fn checked_add(self, other: Self) -> Option<Self> {
+    #[must_use]
+    pub fn checked_add(self, other: Self) -> Option<Self> {
         Some(Self {
             logical_qubits: self.logical_qubits.checked_add(other.logical_qubits)?,
             physical_qubits: self.physical_qubits.checked_add(other.physical_qubits)?,
@@ -596,7 +595,11 @@ impl ResourceDemand {
     ///
     /// The first deterministic violation is returned according to the order
     /// of `ResourceKind` dimensions used by this module.
-    pub const fn check_limits(self, limits: LimitSet) -> Result<(), LimitViolation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when `check` fails.
+    pub fn check_limits(self, limits: LimitSet) -> Result<(), LimitViolation> {
         limits.check(ResourceKind::LogicalQubits, self.logical_qubits)?;
         limits.check(ResourceKind::PhysicalQubits, self.physical_qubits)?;
         limits.check(ResourceKind::Operations, self.operations)?;
@@ -632,7 +635,7 @@ impl ResourceDemand {
 
     /// Returns whether the complete demand is permitted by the supplied limits.
     #[must_use]
-    pub const fn fits_within(self, limits: LimitSet) -> bool {
+    pub fn fits_within(self, limits: LimitSet) -> bool {
         self.check_limits(limits).is_ok()
     }
 }
@@ -872,7 +875,8 @@ impl ResourceAvailability {
     /// arithmetic cannot represent the operation.
     ///
     /// Unknown remains unknown.
-    pub const fn reserve(self, demand: ResourceDemand) -> Option<Self> {
+    #[must_use]
+    pub fn reserve(self, demand: ResourceDemand) -> Option<Self> {
         if !self.can_supply(demand) {
             return None;
         }
@@ -916,7 +920,8 @@ impl ResourceAvailability {
     /// Returns availability after releasing resources.
     ///
     /// Overflow is reported as `None`.
-    pub const fn release(self, demand: ResourceDemand) -> Option<Self> {
+    #[must_use]
+    pub fn release(self, demand: ResourceDemand) -> Option<Self> {
         Some(Self {
             logical_qubits: self.logical_qubits.checked_add(demand.logical_qubits)?,
             physical_qubits: self.physical_qubits.checked_add(demand.physical_qubits)?,
@@ -1091,8 +1096,7 @@ impl fmt::Display for ResourceValidation {
                 available,
             } => write!(
                 formatter,
-                "resource '{}' requires {} but only {} is available",
-                resource, requested, available
+                "resource '{resource}' requires {requested} but only {available} is available"
             ),
 
             Self::ResourceUnknown {
@@ -1100,8 +1104,7 @@ impl fmt::Display for ResourceValidation {
                 requested,
             } => write!(
                 formatter,
-                "resource '{}' requires {} but availability is unknown",
-                resource, requested
+                "resource '{resource}' requires {requested} but availability is unknown"
             ),
         }
     }
@@ -1110,6 +1113,11 @@ impl fmt::Display for ResourceValidation {
 /// Assesses one resource quantity against availability.
 #[must_use]
 pub const fn assess_resource(availability: ResourceValue, requested: u64) -> ResourceAssessment {
+    // Needing none of a resource never depends on how much of it exists.
+    if requested == 0 {
+        return ResourceAssessment::Satisfied;
+    }
+
     match availability {
         ResourceValue::Known(available) if requested <= available => ResourceAssessment::Satisfied,
 
@@ -1161,16 +1169,28 @@ pub const fn validate_resource(
 /// a caller-supplied limit is a hard constraint even when the target has more
 /// resources available.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub const fn validate(
     demand: ResourceDemand,
     availability: ResourceAvailability,
     limits: LimitSet,
 ) -> ResourceValidation {
+    // Explicit limits take priority over availability in every dimension,
+    // so an availability problem is held until all limits have been checked.
+    let mut pending = ResourceValidation::Satisfied;
+
     macro_rules! validate_dimension {
         ($resource:expr, $demand:expr, $availability:expr) => {
-            match validate_resource($resource, $demand, $availability, limits) {
-                ResourceValidation::Satisfied => {}
-                other => return other,
+            if let Err(violation) = limits.check($resource, $demand) {
+                return ResourceValidation::LimitExceeded(violation);
+            }
+            // Once an availability problem is recorded, later dimensions
+            // are scanned only for limit violations, which take priority.
+            if matches!(pending, ResourceValidation::Satisfied) {
+                pending = validate_resource($resource, $demand, $availability, limits);
             }
         };
     }
@@ -1291,7 +1311,7 @@ pub const fn validate(
         availability.energy_units
     );
 
-    ResourceValidation::Satisfied
+    pending
 }
 
 /// A resource reservation.
@@ -1301,7 +1321,7 @@ pub const fn validate(
 ///
 /// Actual reservation coordination belongs to the execution/coordination
 /// layers.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub struct ResourceReservation {
     /// Resources committed by the reservation.
     pub demand: ResourceDemand,
@@ -1318,14 +1338,6 @@ impl ResourceReservation {
     #[must_use]
     pub const fn is_empty(self) -> bool {
         self.demand.is_zero()
-    }
-}
-
-impl Default for ResourceReservation {
-    fn default() -> Self {
-        Self {
-            demand: ResourceDemand::zero(),
-        }
     }
 }
 
@@ -1347,7 +1359,8 @@ pub enum ResourceLedgerOperation {
 /// Applies a ledger operation to an availability vector.
 ///
 /// Returns `None` on insufficient capacity or arithmetic overflow.
-pub const fn apply_ledger_operation(
+#[must_use]
+pub fn apply_ledger_operation(
     availability: ResourceAvailability,
     operation: ResourceLedgerOperation,
 ) -> Option<ResourceAvailability> {

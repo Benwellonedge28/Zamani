@@ -332,6 +332,10 @@ fn finite(value: f64, field: &'static str) -> ResilienceResult<f64> {
     Ok(value)
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn positive_finite(value: f64, field: &'static str) -> ResilienceResult<f64> {
     finite(value, field)?;
 
@@ -363,6 +367,10 @@ pub struct BasisOperationId(String);
 
 impl BasisOperationId {
     /// Creates a basis-operation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
@@ -418,6 +426,10 @@ pub struct QuasiProbabilityTerm {
 
 impl QuasiProbabilityTerm {
     /// Creates a quasi-probability term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn new(operation: BasisOperationId, coefficient: f64) -> ResilienceResult<Self> {
         finite(coefficient, "coefficient")?;
 
@@ -437,19 +449,19 @@ impl QuasiProbabilityTerm {
 
     /// Returns the absolute coefficient.
     #[must_use]
-    pub fn absolute_coefficient(&self) -> f64 {
+    pub const fn absolute_coefficient(&self) -> f64 {
         self.coefficient.abs()
     }
 
     /// Returns whether the coefficient is positive.
     #[must_use]
-    pub fn is_positive(&self) -> bool {
+    pub const fn is_positive(&self) -> bool {
         self.coefficient.is_sign_positive()
     }
 
     /// Returns the coefficient sign as `+1` or `-1`.
     #[must_use]
-    pub fn sign(&self) -> f64 {
+    pub const fn sign(&self) -> f64 {
         if self.coefficient.is_sign_positive() {
             1.0
         } else {
@@ -486,6 +498,10 @@ impl QuasiProbabilityRepresentation {
     ///
     /// Terms may be supplied in any deterministic order. The order is preserved
     /// and therefore forms part of deterministic sampling/provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn new<I>(terms: I) -> ResilienceResult<Self>
     where
         I: IntoIterator<Item = QuasiProbabilityTerm>,
@@ -507,13 +523,9 @@ impl QuasiProbabilityRepresentation {
 
             let magnitude = term.absolute_coefficient();
 
-            l1_norm = l1_norm.checked_add(magnitude).ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "quasi-probability L1 norm overflowed",
-                )
-                .with_operation("quasi_probability_l1_norm")
-            })?;
+            // Overflow of the running sum shows up as a non-finite value,
+            // which the check below rejects.
+            l1_norm += magnitude;
 
             if !l1_norm.is_finite() {
                 return Err(ResilienceError::new(
@@ -560,13 +572,17 @@ impl QuasiProbabilityRepresentation {
     ///
     /// This is the fundamental PEC sampling-overhead factor.
     #[must_use]
-    pub fn l1_norm(&self) -> f64 {
+    pub const fn l1_norm(&self) -> f64 {
         self.l1_norm
     }
 
     /// Returns the squared L1 norm.
     ///
     /// This is a useful theoretical indicator of sampling variance overhead.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn l1_norm_squared(&self) -> ResilienceResult<f64> {
         let value = self.l1_norm * self.l1_norm;
 
@@ -582,6 +598,10 @@ impl QuasiProbabilityRepresentation {
     }
 
     /// Returns the normalized sampling probability for a term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn probability(&self, index: usize) -> ResilienceResult<f64> {
         let term = self.terms.get(index).ok_or_else(|| {
             ResilienceError::new(
@@ -615,6 +635,10 @@ impl QuasiProbabilityRepresentation {
     /// The method is deterministic and has no hidden random source.
     ///
     /// The caller is responsible for providing an appropriate entropy source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn sample(&self, random: f64) -> ResilienceResult<SampledTerm> {
         finite(random, "random")?;
 
@@ -690,6 +714,14 @@ pub struct SampledTerm {
 
 impl SampledTerm {
     /// Validates the sampled term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn validate(&self) -> ResilienceResult<()> {
         if self.sign != 1.0 && self.sign != -1.0 {
             return Err(ResilienceError::new(
@@ -763,6 +795,10 @@ pub struct ProbabilisticExecutionSpec {
 
 impl ProbabilisticExecutionSpec {
     /// Creates an execution specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(
         representation: QuasiProbabilityRepresentation,
         scope: ProbabilisticScope,
@@ -782,6 +818,10 @@ impl ProbabilisticExecutionSpec {
     }
 
     /// Validates the complete specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ResilienceResult<()> {
         if self.schema_id != PROBABILISTIC_MITIGATION_SCHEMA_ID {
             return Err(ResilienceError::new(
@@ -812,6 +852,10 @@ impl ProbabilisticExecutionSpec {
 
     /// Returns the sampling overhead factor.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn sampling_overhead(&self) -> f64 {
         self.representation.l1_norm()
     }
@@ -839,6 +883,14 @@ pub struct ProbabilisticObservation {
 
 impl ProbabilisticObservation {
     /// Creates and validates an observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn new(observable: f64, sign: f64) -> ResilienceResult<Self> {
         finite(observable, "observable")?;
         finite(sign, "sign")?;
@@ -883,6 +935,10 @@ impl Default for ProbabilisticEstimatorConfig {
 
 impl ProbabilisticEstimatorConfig {
     /// Validates estimator configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn validate(&self) -> ResilienceResult<()> {
         if let Some(multiplier) = self.confidence_multiplier {
             finite(multiplier, "confidence_multiplier")?;
@@ -928,6 +984,10 @@ pub struct ProbabilisticEstimate {
 
 impl ProbabilisticEstimate {
     /// Validates the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn validate(&self) -> ResilienceResult<()> {
         finite(self.estimate, "estimate")?;
         finite(self.sampling_overhead, "sampling_overhead")?;
@@ -977,13 +1037,17 @@ impl ProbabilisticEstimate {
 ///
 /// The estimator stores no execution state and therefore can safely be used
 /// concurrently by independent executions.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct ProbabilisticEstimator {
     configuration: ProbabilisticEstimatorConfig,
 }
 
 impl ProbabilisticEstimator {
     /// Creates an estimator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(configuration: ProbabilisticEstimatorConfig) -> ResilienceResult<Self> {
         configuration.validate()?;
 
@@ -1008,6 +1072,22 @@ impl ProbabilisticEstimator {
     ///
     /// The empirical standard error is calculated from the signed observations
     /// and then scaled by `gamma`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite`, `l1_norm_squared` or `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn estimate(
         &self,
         representation: &QuasiProbabilityRepresentation,
@@ -1191,6 +1271,10 @@ pub struct ProbabilisticErrorCancellationStrategy {
 impl ProbabilisticErrorCancellationStrategy {
     /// Creates a PEC strategy from a validated quasi-probability
     /// representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         representation: QuasiProbabilityRepresentation,
         scope: MitigationScope,
@@ -1249,7 +1333,7 @@ impl ProbabilisticErrorCancellationStrategy {
 
     /// Returns the quasi-probability representation.
     #[must_use]
-    pub fn representation(&self) -> &QuasiProbabilityRepresentation {
+    pub const fn representation(&self) -> &QuasiProbabilityRepresentation {
         &self.representation
     }
 
@@ -1267,11 +1351,19 @@ impl ProbabilisticErrorCancellationStrategy {
 
     /// Returns the PEC sampling overhead factor.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn sampling_overhead(&self) -> f64 {
         self.representation.l1_norm()
     }
 
     /// Returns a validated execution specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn execution_spec(&self) -> ResilienceResult<ProbabilisticExecutionSpec> {
         ProbabilisticExecutionSpec::new(
             self.representation.clone(),
@@ -1281,6 +1373,10 @@ impl ProbabilisticErrorCancellationStrategy {
     }
 
     /// Creates an estimator using the supplied configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn estimator(
         &self,
         configuration: ProbabilisticEstimatorConfig,
@@ -1289,6 +1385,10 @@ impl ProbabilisticErrorCancellationStrategy {
     }
 
     /// Estimates a result from executor-produced observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn estimate(
         &self,
         observations: &[ProbabilisticObservation],
@@ -1319,9 +1419,7 @@ impl MitigationStrategy for ProbabilisticErrorCancellationStrategy {
             );
         }
 
-        let evaluation = <Self as MitigationStrategy>::evaluate_default_for_context(base, context);
-
-        evaluation
+        crate::quantum::resilience::mitigation::strategy::evaluate_descriptor(base, context)
     }
 }
 
@@ -1336,6 +1434,10 @@ impl MitigationStrategy for ProbabilisticErrorCancellationStrategy {
 // It deliberately delegates requirement semantics to the canonical
 // `requirement_satisfied` function from strategy.rs.
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 trait StrategyEvaluationHelper {
     fn evaluate_default_for_context(
         descriptor: &StrategyDescriptor,
@@ -1380,6 +1482,10 @@ impl StrategyEvaluationHelper for ProbabilisticErrorCancellationStrategy {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

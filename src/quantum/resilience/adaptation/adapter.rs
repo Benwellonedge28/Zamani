@@ -315,6 +315,10 @@ impl AdapterId {
     /// Creates a validated adapter identifier.
     ///
     /// Identifiers must not be empty or contain ASCII whitespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
@@ -342,7 +346,7 @@ impl AdapterId {
     }
 
     fn invalid_identifier() -> ResilienceError {
-        ResilienceError::new(ResilienceErrorCode::InvalidIdentifier)
+        ResilienceError::from_code(ResilienceErrorCode::InvalidIdentifier)
     }
 }
 
@@ -419,6 +423,10 @@ impl fmt::Display for AdapterVersion {
 ///
 /// Hardware capabilities remain owned by the hardware subsystem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AdapterCapabilities {
     /// Whether the adapter can prepare a candidate without committing it.
     prepare: bool,
@@ -447,6 +455,10 @@ pub struct AdapterCapabilities {
 impl AdapterCapabilities {
     /// Creates adapter capabilities.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         prepare: bool,
         commit: bool,
@@ -571,11 +583,17 @@ pub struct ExecutionGeneration(String);
 
 impl ExecutionGeneration {
     /// Creates a validated execution-generation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self(value))
@@ -607,11 +625,17 @@ pub struct SemanticRevision(String);
 
 impl SemanticRevision {
     /// Creates a validated semantic revision identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self(value))
@@ -670,6 +694,7 @@ pub struct AdaptationRequest {
 
 impl AdaptationRequest {
     /// Creates an adaptation request.
+    #[must_use]
     pub fn new(
         action: RecoveryAction,
         generation: ExecutionGeneration,
@@ -689,11 +714,17 @@ impl AdaptationRequest {
     }
 
     /// Sets an opaque execution-environment identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_environment(mut self, environment: impl Into<String>) -> ResilienceResult<Self> {
         let environment = environment.into();
 
         if environment.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         self.environment = Some(environment);
@@ -716,7 +747,7 @@ impl AdaptationRequest {
 
     /// Returns the action.
     #[must_use]
-    pub fn action(&self) -> &RecoveryAction {
+    pub const fn action(&self) -> &RecoveryAction {
         &self.action
     }
 
@@ -728,19 +759,23 @@ impl AdaptationRequest {
 
     /// Returns the action payload.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn action_payload(&self) -> &ActionPayload {
         self.action.payload()
     }
 
     /// Returns execution generation.
     #[must_use]
-    pub fn generation(&self) -> &ExecutionGeneration {
+    pub const fn generation(&self) -> &ExecutionGeneration {
         &self.generation
     }
 
     /// Returns semantic revision.
     #[must_use]
-    pub fn semantic_revision(&self) -> &SemanticRevision {
+    pub const fn semantic_revision(&self) -> &SemanticRevision {
         &self.semantic_revision
     }
 
@@ -752,7 +787,7 @@ impl AdaptationRequest {
 
     /// Returns the selected action scope.
     #[must_use]
-    pub fn scope(&self) -> Option<&ActionScope> {
+    pub const fn scope(&self) -> Option<&ActionScope> {
         self.scope.as_ref()
     }
 
@@ -769,11 +804,15 @@ impl AdaptationRequest {
     }
 
     /// Validates request-level invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ResilienceResult<()> {
         let action_kind = self.action_kind();
 
         if action_kind.changes_physical_realization() && self.scope.is_none() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::MissingInformation,
             ));
         }
@@ -823,6 +862,10 @@ pub struct AdaptationCandidate {
 
 impl AdaptationCandidate {
     /// Creates a validated candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         adapter: AdapterId,
         action: ActionKind,
@@ -833,7 +876,9 @@ impl AdaptationCandidate {
         let identity = identity.into();
 
         if identity.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self {
@@ -847,7 +892,7 @@ impl AdaptationCandidate {
 
     /// Adapter identity.
     #[must_use]
-    pub fn adapter(&self) -> &AdapterId {
+    pub const fn adapter(&self) -> &AdapterId {
         &self.adapter
     }
 
@@ -859,13 +904,13 @@ impl AdaptationCandidate {
 
     /// Execution generation.
     #[must_use]
-    pub fn generation(&self) -> &ExecutionGeneration {
+    pub const fn generation(&self) -> &ExecutionGeneration {
         &self.generation
     }
 
     /// Semantic revision.
     #[must_use]
-    pub fn semantic_revision(&self) -> &SemanticRevision {
+    pub const fn semantic_revision(&self) -> &SemanticRevision {
         &self.semantic_revision
     }
 
@@ -973,7 +1018,8 @@ pub struct AdaptationResult {
 
 impl AdaptationResult {
     /// Creates an adaptation result.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         adapter: AdapterId,
         action: ActionKind,
         status: AdaptationStatus,
@@ -1004,7 +1050,7 @@ impl AdaptationResult {
 
     /// Adapter identity.
     #[must_use]
-    pub fn adapter(&self) -> &AdapterId {
+    pub const fn adapter(&self) -> &AdapterId {
         &self.adapter
     }
 
@@ -1022,19 +1068,19 @@ impl AdaptationResult {
 
     /// Current execution generation.
     #[must_use]
-    pub fn generation(&self) -> &ExecutionGeneration {
+    pub const fn generation(&self) -> &ExecutionGeneration {
         &self.generation
     }
 
     /// Current semantic revision.
     #[must_use]
-    pub fn semantic_revision(&self) -> &SemanticRevision {
+    pub const fn semantic_revision(&self) -> &SemanticRevision {
         &self.semantic_revision
     }
 
     /// Optional candidate.
     #[must_use]
-    pub fn candidate(&self) -> Option<&AdaptationCandidate> {
+    pub const fn candidate(&self) -> Option<&AdaptationCandidate> {
         self.candidate.as_ref()
     }
 
@@ -1143,6 +1189,10 @@ pub trait AdaptationAdapter: Send + Sync + fmt::Debug {
     ///
     /// The default implementation rejects the operation. Concrete adapters
     /// must explicitly implement operations they support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     fn execute(
         &self,
         operation: &AdapterOperation,
@@ -1150,23 +1200,27 @@ pub trait AdaptationAdapter: Send + Sync + fmt::Debug {
     ) -> ResilienceResult<AdaptationResult>;
 
     /// Performs side-effect-free validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         request.validate()?;
 
         if !self.supports(request) {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CapabilityUnavailable,
             ));
         }
 
         if request.deterministic_required() && !self.capabilities().deterministic() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
         }
 
         if request.transactional_required() && !self.capabilities().supports_prepare() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
         }
@@ -1175,9 +1229,13 @@ pub trait AdaptationAdapter: Send + Sync + fmt::Debug {
     }
 
     /// Prepares an adaptation candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `preflight` fails.
     fn prepare(&self, request: &AdaptationRequest) -> ResilienceResult<AdaptationResult> {
         if !self.capabilities().supports_prepare() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CapabilityUnavailable,
             ));
         }
@@ -1188,13 +1246,17 @@ pub trait AdaptationAdapter: Send + Sync + fmt::Debug {
     }
 
     /// Commits a prepared adaptation candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_candidate` fails.
     fn commit(
         &self,
         request: &AdaptationRequest,
         candidate: AdaptationCandidate,
     ) -> ResilienceResult<AdaptationResult> {
         if !self.capabilities().supports_commit() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CapabilityUnavailable,
             ));
         }
@@ -1205,6 +1267,10 @@ pub trait AdaptationAdapter: Send + Sync + fmt::Debug {
     }
 
     /// Performs adapter-local verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_candidate` fails.
     fn verify(
         &self,
         request: &AdaptationRequest,
@@ -1262,6 +1328,10 @@ impl AdaptationAdapterSet {
     ///
     /// Duplicate adapter IDs are rejected because ambiguous identity would
     /// make deterministic replay impossible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         adapters: impl IntoIterator<Item = AdaptationAdapterHandle>,
     ) -> ResilienceResult<Self> {
@@ -1271,7 +1341,7 @@ impl AdaptationAdapterSet {
 
         for pair in values.windows(2) {
             if pair[0].id() == pair[1].id() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidConfiguration,
                 ));
             }
@@ -1307,6 +1377,10 @@ impl AdaptationAdapterSet {
     /// If multiple adapters support the same request, this method rejects the
     /// ambiguity instead of silently selecting one based on registration
     /// order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn select(&self, request: &AdaptationRequest) -> ResilienceResult<AdaptationAdapterHandle> {
         request.validate()?;
 
@@ -1318,7 +1392,7 @@ impl AdaptationAdapterSet {
             }
 
             if selected.is_some() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::PlanSelectionFailed,
                 ));
             }
@@ -1326,13 +1400,18 @@ impl AdaptationAdapterSet {
             selected = Some(Arc::clone(adapter));
         }
 
-        selected.ok_or_else(|| ResilienceError::new(ResilienceErrorCode::CapabilityUnavailable))
+        selected
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::CapabilityUnavailable))
     }
 
     /// Selects all compatible adapters in deterministic order.
     ///
     /// This is useful when the planner deliberately wants multiple candidate
     /// implementations evaluated and ranked elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn compatible(
         &self,
         request: &AdaptationRequest,
@@ -1369,12 +1448,12 @@ fn action_scope(action: &RecoveryAction) -> Option<ActionScope> {
         | ActionPayload::Reoptimize { scope }
         | ActionPayload::AdaptQec { scope }
         | ActionPayload::Escalate { scope }
-        | ActionPayload::Abort { scope } => Some(scope.clone()),
+        | ActionPayload::Abort { scope }
+        | ActionPayload::Mitigate { scope, .. }
+        | ActionPayload::Migrate { scope, .. } => Some(scope.clone()),
 
         ActionPayload::Resume { .. }
         | ActionPayload::Rollback { .. }
-        | ActionPayload::Mitigate { .. }
-        | ActionPayload::Migrate { .. }
         | ActionPayload::QuarantineResource { .. }
         | ActionPayload::Compensate { .. } => None,
     }
@@ -1389,15 +1468,17 @@ fn validate_candidate(
     candidate: &AdaptationCandidate,
 ) -> ResilienceResult<()> {
     if candidate.action() != request.action_kind() {
-        return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+        return Err(ResilienceError::from_code(
+            ResilienceErrorCode::InvalidArgument,
+        ));
     }
 
     if candidate.generation() != request.generation() {
-        return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+        return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
     }
 
     if candidate.semantic_revision() != request.semantic_revision() {
-        return Err(ResilienceError::new(
+        return Err(ResilienceError::from_code(
             ResilienceErrorCode::SemanticAdaptationViolation,
         ));
     }
@@ -1416,7 +1497,7 @@ fn validate_candidate(
 /// part of the lifecycle.
 #[must_use]
 pub fn unsupported_operation() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::CapabilityUnavailable)
+    ResilienceError::from_code(ResilienceErrorCode::CapabilityUnavailable)
 }
 
 // ============================================================================
@@ -1426,19 +1507,19 @@ pub fn unsupported_operation() -> ResilienceError {
 /// Creates an adaptation failure for an adapter implementation.
 #[must_use]
 pub fn adaptation_failed() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::AdaptationFailed)
+    ResilienceError::from_code(ResilienceErrorCode::AdaptationFailed)
 }
 
 /// Creates a stale-plan error for an adapter implementation.
 #[must_use]
 pub fn stale_request() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::PlanStale)
+    ResilienceError::from_code(ResilienceErrorCode::PlanStale)
 }
 
 /// Creates a semantic compatibility error.
 #[must_use]
 pub fn semantic_incompatibility() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::SemanticAdaptationViolation)
+    ResilienceError::from_code(ResilienceErrorCode::SemanticAdaptationViolation)
 }
 
 // ============================================================================
@@ -1491,8 +1572,9 @@ mod tests {
             request: &AdaptationRequest,
         ) -> ResilienceResult<AdaptationResult> {
             let status = match operation {
-                AdapterOperation::Preflight => AdaptationStatus::Prepared,
-                AdapterOperation::Prepare => AdaptationStatus::Prepared,
+                AdapterOperation::Preflight | AdapterOperation::Prepare => {
+                    AdaptationStatus::Prepared
+                }
                 AdapterOperation::Commit { .. } => AdaptationStatus::CommittedPendingVerification,
                 AdapterOperation::Verify { .. } => AdaptationStatus::Committed,
             };
@@ -1659,7 +1741,10 @@ mod tests {
             .commit(&request, candidate.clone())
             .expect("commit succeeds");
 
-        assert!(committed.status() == AdaptationStatus::CommittedPendingVerification);
+        assert_eq!(
+            committed.status(),
+            AdaptationStatus::CommittedPendingVerification
+        );
 
         let verified = adapter
             .verify(&request, candidate)

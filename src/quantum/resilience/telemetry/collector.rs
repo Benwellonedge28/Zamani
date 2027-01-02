@@ -247,9 +247,10 @@ use super::event::TelemetryEvent;
 use super::metric::Metric;
 
 /// Provider-neutral collection overflow behavior.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum OverflowPolicy {
     /// Reject the incoming observation and preserve existing buffered data.
+    #[default]
     Reject,
 
     /// Remove the oldest buffered observation before accepting the new one.
@@ -263,12 +264,6 @@ pub enum OverflowPolicy {
     /// This is appropriate only for workloads whose newest observations are
     /// intentionally lower priority than the existing buffer.
     DropNewest,
-}
-
-impl Default for OverflowPolicy {
-    fn default() -> Self {
-        Self::Reject
-    }
 }
 
 impl fmt::Display for OverflowPolicy {
@@ -629,6 +624,10 @@ impl std::error::Error for CollectorError {}
 /// The collector stores canonical events and metrics without interpreting
 /// their quantum semantics.
 #[derive(Debug)]
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
 pub struct TelemetryCollector {
     config: CollectorConfig,
     events: VecDeque<TelemetryEvent>,
@@ -641,6 +640,10 @@ pub struct TelemetryCollector {
 impl TelemetryCollector {
     /// Creates an empty collector with explicit configuration.
     #[must_use]
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn new(config: CollectorConfig) -> Self {
         Self {
             config,
@@ -694,6 +697,10 @@ impl TelemetryCollector {
     ///
     /// The producer remains responsible for constructing a valid
     /// `TelemetryEvent` or `Metric`, including timestamp and identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CollectorError`] when the input violates this function's preconditions.
     pub fn collect(&mut self, input: CollectorInput) -> Result<CollectionOutcome, CollectorError> {
         match input {
             CollectorInput::Event(event) => self.collect_event(event),
@@ -702,6 +709,10 @@ impl TelemetryCollector {
     }
 
     /// Collects one canonical event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CollectorError`] in these cases: an equivalent event identity already exists in the collector; the configured event capacity cannot accept the input; the supplied operation is incompatible with collector state.
     pub fn collect_event(
         &mut self,
         event: TelemetryEvent,
@@ -759,6 +770,10 @@ impl TelemetryCollector {
     }
 
     /// Collects one canonical metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CollectorError`] in these cases: an equivalent metric identity already exists in the collector; the configured metric capacity cannot accept the input; the supplied operation is incompatible with collector state.
     pub fn collect_metric(&mut self, metric: Metric) -> Result<CollectionOutcome, CollectorError> {
         let identity = metric_identity(&metric);
 

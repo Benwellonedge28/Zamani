@@ -310,14 +310,10 @@ impl CheckpointTimestamp {
                 .checked_sub(Duration::from_secs(seconds))
                 .ok_or(CheckpointError::TimestampOutOfRange)?;
 
-            if self.nanoseconds == 0 {
-                Ok(base)
-            } else {
-                base.checked_sub(Duration::from_nanos(u64::from(
-                    1_000_000_000 - self.nanoseconds,
-                )))
+            // `nanoseconds` always counts forward from `unix_seconds`, so
+            // {-1, 500_000_000} is half a second before the epoch.
+            base.checked_add(Duration::from_nanos(u64::from(self.nanoseconds)))
                 .ok_or(CheckpointError::TimestampOutOfRange)
-            }
         }
     }
 
@@ -1280,7 +1276,13 @@ impl CheckpointCreateRequest {
             resource_scope: self.resource_scope.clone(),
             provenance: self.provenance.clone(),
             payload: self.payload.clone(),
-            created_at: CheckpointTimestamp::now()?,
+            // Only the boundary/state shape is checked here; expiry is
+            // checked against the real creation time in `commit`, so no
+            // clock is read and validation stays deterministic.
+            created_at: CheckpointTimestamp {
+                unix_seconds: 0,
+                nanoseconds: 0,
+            },
             expires_at: self.expires_at,
             authorization: CheckpointAuthorization::Pending,
             lifecycle: CheckpointLifecycle::Building,
@@ -1288,7 +1290,6 @@ impl CheckpointCreateRequest {
         };
 
         temporary.validate_boundary_and_state()?;
-        temporary.validate_expiration()?;
 
         Ok(())
     }

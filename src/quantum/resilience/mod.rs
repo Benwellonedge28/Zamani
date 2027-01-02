@@ -926,11 +926,9 @@ pub mod mitigation;
 pub mod model;
 
 /// Recovery planning and plan feasibility/ranking.
-#[cfg(feature = "full")]
 pub mod planning;
 
 /// Resilience constraints, objectives, budgets and safety policy.
-#[cfg(feature = "full")]
 pub mod policy;
 
 /// Recovery execution and recovery-state contracts.
@@ -940,7 +938,6 @@ pub mod recovery;
 pub mod registry;
 
 /// Resilience serialization schema/version/codec contracts.
-#[cfg(feature = "full")]
 pub mod serialization;
 
 /// Resilience execution, resource and recovery state.
@@ -963,13 +960,13 @@ pub mod verification;
 // acquire test-only dependencies or test-only module coupling.
 
 #[cfg(test)]
-mod tests {}
+mod tests;
 
 // =============================================================================
 // Architectural compile-time checks
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod architecture_tests {
     use core::any::type_name;
 
@@ -982,19 +979,22 @@ mod architecture_tests {
 
         let _ = type_name::<crate::quantum::resilience::model::resource::ResourceIdentity>();
 
-        let _ = type_name::<crate::quantum::resilience::detection::detector::Detector>();
+        let _ = type_name::<dyn crate::quantum::resilience::detection::detector::DetectorObject>();
 
         let _ = type_name::<crate::quantum::resilience::diagnosis::diagnostician::Diagnostician>();
 
         let _ = type_name::<crate::quantum::resilience::planning::planner::Planner>();
 
-        let _ = type_name::<crate::quantum::resilience::adaptation::adapter::Adapter>();
+        let _ =
+            type_name::<crate::quantum::resilience::adaptation::adapter::AdaptationAdapterSet>();
 
-        let _ = type_name::<crate::quantum::resilience::recovery::recoverer::Recoverer>();
+        let _ = type_name::<crate::quantum::resilience::recovery::recoverer::RecoveryLimits>();
 
-        let _ = type_name::<crate::quantum::resilience::mitigation::strategy::MitigationStrategy>();
+        let _ =
+            type_name::<dyn crate::quantum::resilience::mitigation::strategy::MitigationStrategy>();
 
-        let _ = type_name::<crate::quantum::resilience::verification::verifier::Verifier>();
+        let _ =
+            type_name::<crate::quantum::resilience::verification::verifier::VerificationRequest>();
     }
 
     #[test]

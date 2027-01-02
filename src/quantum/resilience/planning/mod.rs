@@ -552,14 +552,12 @@ pub mod action;
 pub mod cost;
 
 /// Capability- and context-aware plan/action feasibility evaluation.
-#[cfg(feature = "full")]
 pub mod feasibility;
 
 /// Deterministic candidate ranking.
 pub mod ranking;
 
 /// Immutable recovery-plan contract.
-#[cfg(feature = "full")]
 pub mod plan;
 
 /// Durable planner lifecycle/state boundary.
@@ -583,8 +581,7 @@ pub use action::{
 // Re-export only types that are part of the actual cost module's public
 // contract. The concrete module remains authoritative if additional cost
 // dimensions are added later.
-#[cfg(feature = "full")]
-pub use cost::{CostModel, CostVector};
+pub use cost::{CostEstimator, CostVector, PlanCost};
 
 // Feasibility contract.
 pub use feasibility::FeasibilityResult;

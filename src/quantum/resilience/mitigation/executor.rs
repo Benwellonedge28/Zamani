@@ -222,6 +222,10 @@ pub struct MitigationStrategyId(Arc<str>);
 
 impl MitigationStrategyId {
     /// Creates a validated strategy identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] in these cases: strategy identifier is missing or malformed.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, MitigationExecutorError> {
         let value = value.into();
 
@@ -237,6 +241,7 @@ impl MitigationStrategyId {
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -275,6 +280,7 @@ pub struct MitigationStrategyVersion {
 
 impl MitigationStrategyVersion {
     /// Creates a strategy version.
+    #[must_use]
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
@@ -323,16 +329,19 @@ impl MitigationTarget {
     }
 
     /// Returns logical qubits associated with the mitigation.
+    #[must_use]
     pub fn logical_qubits(&self) -> &[QubitId] {
         &self.logical_qubits
     }
 
     /// Returns physical qubits associated with the resolved execution.
+    #[must_use]
     pub fn physical_qubits(&self) -> &[PhysicalQubitId] {
         &self.physical_qubits
     }
 
     /// Returns whether no explicit qubit subset was supplied.
+    #[must_use]
     pub fn is_global(&self) -> bool {
         self.logical_qubits.is_empty() && self.physical_qubits.is_empty()
     }
@@ -346,6 +355,10 @@ pub struct MitigationExecutionId(Arc<str>);
 
 impl MitigationExecutionId {
     /// Creates an execution identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] in these cases: execution identifier is missing or malformed.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, MitigationExecutorError> {
         let value = value.into();
 
@@ -361,6 +374,7 @@ impl MitigationExecutionId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -397,6 +411,10 @@ pub struct MitigationAuthorization {
 
 impl MitigationAuthorization {
     /// Creates an authorization capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] in these cases: policy revision is missing or malformed.
     pub fn new(
         strategy_id: MitigationStrategyId,
         execution_id: MitigationExecutionId,
@@ -420,16 +438,19 @@ impl MitigationAuthorization {
     }
 
     /// Returns the authorized strategy.
-    pub fn strategy_id(&self) -> &MitigationStrategyId {
+    #[must_use]
+    pub const fn strategy_id(&self) -> &MitigationStrategyId {
         &self.strategy_id
     }
 
     /// Returns the authorized execution identity.
-    pub fn execution_id(&self) -> &MitigationExecutionId {
+    #[must_use]
+    pub const fn execution_id(&self) -> &MitigationExecutionId {
         &self.execution_id
     }
 
     /// Returns the policy revision that authorized the execution.
+    #[must_use]
     pub fn policy_revision(&self) -> &str {
         &self.policy_revision
     }
@@ -504,36 +525,43 @@ impl MitigationExecutionPlan {
     }
 
     /// Returns the strategy identity.
-    pub fn strategy_id(&self) -> &MitigationStrategyId {
+    #[must_use]
+    pub const fn strategy_id(&self) -> &MitigationStrategyId {
         &self.strategy_id
     }
 
     /// Returns the strategy version.
+    #[must_use]
     pub const fn strategy_version(&self) -> MitigationStrategyVersion {
         self.strategy_version
     }
 
     /// Returns the execution identity.
-    pub fn execution_id(&self) -> &MitigationExecutionId {
+    #[must_use]
+    pub const fn execution_id(&self) -> &MitigationExecutionId {
         &self.execution_id
     }
 
     /// Returns the target.
-    pub fn target(&self) -> &MitigationTarget {
+    #[must_use]
+    pub const fn target(&self) -> &MitigationTarget {
         &self.target
     }
 
     /// Returns opaque strategy parameters.
+    #[must_use]
     pub fn parameters(&self) -> &[u8] {
         &self.parameters
     }
 
     /// Returns the deterministic seed, when supplied.
+    #[must_use]
     pub const fn seed(&self) -> Option<u64> {
         self.seed
     }
 
     /// Returns whether classical post-processing is required.
+    #[must_use]
     pub const fn requires_postprocessing(&self) -> bool {
         self.requires_postprocessing
     }
@@ -571,6 +599,7 @@ pub struct MitigationExecutionRequest<'a> {
 
 impl<'a> MitigationExecutionRequest<'a> {
     /// Creates a request.
+    #[must_use]
     pub const fn new(
         circuit: &'a QuantumCircuit,
         plan: &'a MitigationExecutionPlan,
@@ -676,6 +705,10 @@ pub struct MitigationResultPayload {
 
 impl MitigationResultPayload {
     /// Creates a result payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] in these cases: result format is missing or malformed.
     pub fn new(
         format: impl Into<Arc<str>>,
         bytes: impl Into<Arc<[u8]>>,
@@ -697,21 +730,25 @@ impl MitigationResultPayload {
     }
 
     /// Returns the result format.
+    #[must_use]
     pub fn format(&self) -> &str {
         &self.format
     }
 
     /// Returns the encoded result.
+    #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }
 
     /// Returns the result size.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the result is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
@@ -744,13 +781,26 @@ pub enum MitigationExecutionState {
     SubmissionUnknown,
 }
 
+impl fmt::Display for MitigationExecutionState {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Completed => "completed",
+            Self::Rejected => "rejected",
+            Self::Failed => "failed",
+            Self::SubmissionUnknown => "submission outcome unknown",
+        })
+    }
+}
+
 impl MitigationExecutionState {
     /// Returns whether this state is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         true
     }
 
     /// Returns whether automatic re-submission is safe.
+    #[must_use]
     pub const fn permits_automatic_resubmission(self) -> bool {
         matches!(self, Self::Rejected | Self::Failed)
     }
@@ -774,11 +824,13 @@ pub enum SubmissionOutcome {
 
 impl SubmissionOutcome {
     /// Returns true when execution is known to have been submitted.
+    #[must_use]
     pub const fn is_submitted(self) -> bool {
         matches!(self, Self::Submitted | Self::Unknown)
     }
 
     /// Returns true when the outcome is ambiguous.
+    #[must_use]
     pub const fn is_unknown(self) -> bool {
         matches!(self, Self::Unknown)
     }
@@ -803,6 +855,10 @@ pub struct PreparedMitigationExecution {
 
 impl PreparedMitigationExecution {
     /// Creates a prepared execution artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] in these cases: prepared execution artifact is invalid.
     pub fn new(
         format: impl Into<Arc<str>>,
         payload: impl Into<Arc<[u8]>>,
@@ -896,6 +952,10 @@ pub trait MitigationExecutionPipeline: Send + Sync {
     /// This is where the selected mitigation strategy is lowered into a
     /// provider-neutral executable representation through the normal
     /// compilation/routing/scheduling pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] when the input violates this function's preconditions.
     fn prepare(
         &self,
         request: &MitigationExecutionRequest<'_>,
@@ -908,6 +968,10 @@ pub trait MitigationExecutionPipeline: Send + Sync {
     ///
     /// If the transport result is ambiguous, implementations MUST return
     /// `SubmissionOutcome::Unknown` rather than claiming `NotSubmitted`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] when the input violates this function's preconditions.
     fn submit(
         &self,
         request: &MitigationExecutionRequest<'_>,
@@ -919,6 +983,10 @@ pub trait MitigationExecutionPipeline: Send + Sync {
     /// This method owns provider-specific asynchronous lifecycle handling.
     ///
     /// It MUST NOT automatically submit the workload again.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] when the input violates this function's preconditions.
     fn collect(
         &self,
         request: &MitigationExecutionRequest<'_>,
@@ -936,6 +1004,10 @@ pub trait MitigationPostProcessor: Send + Sync {
     /// post-processing.
     ///
     /// The processor must not change the canonical quantum program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] when the input violates this function's preconditions.
     fn process(
         &self,
         request: &MitigationExecutionRequest<'_>,
@@ -967,11 +1039,12 @@ where
     P: MitigationExecutionPipeline + 'static,
 {
     /// Creates an executor over a provider-independent execution pipeline.
-    pub fn new(pipeline: Arc<P>) -> Self {
+    pub const fn new(pipeline: Arc<P>) -> Self {
         Self { pipeline }
     }
 
     /// Returns a shared reference to the execution pipeline.
+    #[must_use]
     pub fn pipeline(&self) -> &P {
         &self.pipeline
     }
@@ -989,6 +1062,10 @@ where
     /// 7. return an unverified result.
     ///
     /// Verification is intentionally outside this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MitigationExecutorError`] in these cases: the remote submission outcome is ambiguous; the pipeline returned without confirming submission; the pipeline reached a non-completed terminal state; backend reported completion without returning a normalized result; the selected strategy requires classical post-processing but no processor was supplied; or when `validate_request`, `prepare`, `collect` or `process` fails.
     pub fn execute(
         &self,
         request: &MitigationExecutionRequest<'_>,
@@ -1071,6 +1148,10 @@ where
     ///
     /// This is intentionally strict because an invalid mitigation must never
     /// reach a real quantum backend.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_request(
         &self,
         request: &MitigationExecutionRequest<'_>,
@@ -1226,6 +1307,7 @@ impl MitigationExecutorError {
     ///
     /// Existing pipeline errors retain their original reason while acquiring
     /// the stage at which the executor observed them.
+    #[must_use]
     pub fn at_stage(self, stage: MitigationExecutionStage) -> Self {
         match self {
             Self::Pipeline { reason, .. } => Self::Pipeline { stage, reason },
@@ -1234,6 +1316,7 @@ impl MitigationExecutorError {
     }
 
     /// Returns the execution stage associated with the error, if any.
+    #[must_use]
     pub const fn stage(&self) -> Option<MitigationExecutionStage> {
         match self {
             Self::Pipeline { stage, .. } => Some(*stage),
@@ -1258,6 +1341,7 @@ impl MitigationExecutorError {
     /// Returns whether automatic resubmission is forbidden.
     ///
     /// Ambiguous submissions always return true.
+    #[must_use]
     pub const fn forbids_automatic_resubmission(&self) -> bool {
         matches!(
             self,
@@ -1298,41 +1382,33 @@ impl fmt::Display for MitigationExecutorError {
             Self::AuthorizationStrategyMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "mitigation authorization strategy mismatch: expected {}, authorized {}",
-                    expected, actual
+                    "mitigation authorization strategy mismatch: expected {expected}, authorized {actual}"
                 )
             }
 
             Self::AuthorizationExecutionMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "mitigation authorization execution mismatch: expected {}, authorized {}",
-                    expected, actual
+                    "mitigation authorization execution mismatch: expected {expected}, authorized {actual}"
                 )
             }
 
             Self::SubmissionOutcomeUnknown { execution_id } => {
                 write!(
                     formatter,
-                    "mitigation submission outcome is unknown for execution {}",
-                    execution_id
+                    "mitigation submission outcome is unknown for execution {execution_id}"
                 )
             }
 
             Self::SubmissionNotConfirmed { execution_id } => {
                 write!(
                     formatter,
-                    "mitigation submission was not confirmed for execution {}",
-                    execution_id
+                    "mitigation submission was not confirmed for execution {execution_id}"
                 )
             }
 
             Self::PipelineDidNotComplete { state } => {
-                write!(
-                    formatter,
-                    "mitigation execution did not complete: {}",
-                    state
-                )
+                write!(formatter, "mitigation execution did not complete: {state}")
             }
 
             Self::CompletedWithoutResult => {
@@ -1346,8 +1422,7 @@ impl fmt::Display for MitigationExecutorError {
             Self::Pipeline { stage, reason } => {
                 write!(
                     formatter,
-                    "mitigation execution pipeline failure at {}: {}",
-                    stage, reason
+                    "mitigation execution pipeline failure at {stage}: {reason}"
                 )
             }
         }

@@ -182,8 +182,6 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-
 use super::checkpoint::{Checkpoint, CheckpointBoundary, CheckpointId, CheckpointStateKind};
 
 // ============================================================================
@@ -442,6 +440,10 @@ pub enum CapabilityValue {
 
 impl CapabilityValue {
     /// Validates the value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: capability value is malformed; or when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         if let Self::Text(value) | Self::Version(value) = self {
             validate_non_empty(value, "capability_value")?;
@@ -473,13 +475,17 @@ pub struct CapabilitySet {
 impl CapabilitySet {
     /// Creates an empty capability set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             values: BTreeMap::new(),
         }
     }
 
     /// Adds or replaces a capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate_non_empty` or `validate` fails.
     pub fn insert(
         &mut self,
         name: impl Into<String>,
@@ -568,7 +574,11 @@ impl ResourceRequirements {
     }
 
     /// Validates the requirements.
-    pub fn validate(&self) -> Result<(), CompatibilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), CompatibilityError> {
         Ok(())
     }
 }
@@ -633,7 +643,7 @@ pub struct OperationRequirements {
 impl OperationRequirements {
     /// Creates empty operation requirements.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             required: BTreeSet::new(),
             preferred: BTreeSet::new(),
@@ -641,6 +651,10 @@ impl OperationRequirements {
     }
 
     /// Adds a required operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate_non_empty` fails.
     pub fn require(&mut self, operation: impl Into<String>) -> Result<(), CompatibilityError> {
         let operation = operation.into();
         validate_non_empty(&operation, "operation")?;
@@ -649,6 +663,10 @@ impl OperationRequirements {
     }
 
     /// Adds a preferred operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate_non_empty` fails.
     pub fn prefer(&mut self, operation: impl Into<String>) -> Result<(), CompatibilityError> {
         let operation = operation.into();
         validate_non_empty(&operation, "operation")?;
@@ -657,6 +675,10 @@ impl OperationRequirements {
     }
 
     /// Validates operation requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: operation requirement is malformed.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         if self
             .required
@@ -694,13 +716,17 @@ pub struct TargetOperations {
 impl TargetOperations {
     /// Creates an empty set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             supported: BTreeSet::new(),
         }
     }
 
     /// Adds an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate_non_empty` fails.
     pub fn insert(&mut self, operation: impl Into<String>) -> Result<(), CompatibilityError> {
         let operation = operation.into();
         validate_non_empty(&operation, "operation")?;
@@ -882,6 +908,10 @@ impl QecRequirements {
     }
 
     /// Validates QEC requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         if let Some(value) = &self.code_family {
             validate_non_empty(value, "code_family")?;
@@ -924,7 +954,7 @@ pub struct TargetQec {
 impl TargetQec {
     /// Unknown QEC capability.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self {
             supported: false,
             code_families: BTreeSet::new(),
@@ -996,6 +1026,10 @@ impl RestorationRequirement {
 
 /// Restoration capabilities of the target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TargetRestorationCapabilities {
     /// Whether any checkpoint restoration is supported.
     pub restoration_supported: bool,
@@ -1111,6 +1145,10 @@ impl SecurityRequirements {
     }
 
     /// Validates the requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         if let Some(profile) = &self.profile {
             validate_non_empty(profile, "security_profile")?;
@@ -1143,7 +1181,7 @@ pub struct TargetSecurity {
 impl TargetSecurity {
     /// Unknown security capabilities.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self {
             authenticated_metadata_supported: false,
             encrypted_payload_supported: false,
@@ -1219,6 +1257,10 @@ pub struct CheckpointCompatibilityRequirements {
 
 impl CheckpointCompatibilityRequirements {
     /// Creates a requirements object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: state cannot be restored; or when `validate_non_empty` fails.
     pub fn new(
         checkpoint_id: CheckpointId,
         checkpoint_schema_version: impl Into<String>,
@@ -1264,6 +1306,10 @@ impl CheckpointCompatibilityRequirements {
     }
 
     /// Validates all requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: state cannot be restored; restoration requirement is inconsistent with checkpoint semantics; or when `validate_non_empty` or `validate` fails.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         validate_non_empty(&self.checkpoint_schema_version, "checkpoint_schema_version")?;
 
@@ -1354,6 +1400,10 @@ pub struct CompatibilityTarget {
 
 impl CompatibilityTarget {
     /// Creates an empty target description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate_non_empty` fails.
     pub fn new(target_id: impl Into<String>) -> Result<Self, CompatibilityError> {
         let target_id = target_id.into();
 
@@ -1380,6 +1430,10 @@ impl CompatibilityTarget {
     }
 
     /// Validates structural target metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: schema version was invalid; program identity was invalid; or when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         validate_non_empty(&self.target_id, "target_id")?;
 
@@ -1595,6 +1649,10 @@ pub enum CompatibilityReasonCode {
 ///
 /// The assessment is immutable after construction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CompatibilityAssessment {
     /// Schema version used for the assessment.
     pub schema_version: CompatibilitySchemaVersion,
@@ -1683,6 +1741,10 @@ impl CompatibilityEngine {
     /// Assesses checkpoint requirements against target capabilities.
     ///
     /// The function is deterministic for identical inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate` fails.
     pub fn assess(
         &self,
         requirements: &CheckpointCompatibilityRequirements,
@@ -1691,19 +1753,14 @@ impl CompatibilityEngine {
         requirements.validate()?;
         target.validate()?;
 
-        let mut findings = Vec::new();
-
-        findings.push(self.check_schema(requirements, target));
-
-        findings.push(self.check_checkpoint_schema(requirements, target));
-
-        findings.push(self.check_ir_schema(requirements, target));
-
-        findings.push(self.check_program(requirements, target));
-
-        findings.push(self.check_state(requirements, target));
-
-        findings.push(self.check_restoration(requirements, target));
+        let mut findings = vec![
+            self.check_schema(requirements, target),
+            self.check_checkpoint_schema(requirements, target),
+            self.check_ir_schema(requirements, target),
+            self.check_program(requirements, target),
+            self.check_state(requirements, target),
+            self.check_restoration(requirements, target),
+        ];
 
         findings.extend(self.check_resources(requirements, target));
 
@@ -1777,8 +1834,12 @@ impl CompatibilityEngine {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_schema(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -1802,8 +1863,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_checkpoint_schema(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -1827,8 +1892,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_ir_schema(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -1852,8 +1921,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_program(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -1881,8 +1954,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_state(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         _target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -1903,8 +1980,12 @@ impl CompatibilityEngine {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_restoration(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -1937,7 +2018,7 @@ impl CompatibilityEngine {
 
         if requirements.migration_allowed && target.migration_supported {
             return CompatibilityFinding::failed(
-                CompatibilityDimension::Required,
+                CompatibilityDimension::Restoration,
                 RequirementStrength::Required,
                 CompatibilityReasonCode::MigrationRequired,
                 "Restoration requires migration to another compatible target.",
@@ -1952,8 +2033,12 @@ impl CompatibilityEngine {
         )
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_resources(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> Vec<CompatibilityFinding> {
@@ -2012,8 +2097,12 @@ impl CompatibilityEngine {
         findings
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_operations(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> Vec<CompatibilityFinding> {
@@ -2048,8 +2137,12 @@ impl CompatibilityEngine {
             .collect()
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_topology(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -2114,8 +2207,12 @@ impl CompatibilityEngine {
         )
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_timing(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -2169,8 +2266,12 @@ impl CompatibilityEngine {
         )
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_qec(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> Vec<CompatibilityFinding> {
@@ -2286,8 +2387,12 @@ impl CompatibilityEngine {
         findings
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_security(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> Vec<CompatibilityFinding> {
@@ -2377,8 +2482,12 @@ impl CompatibilityEngine {
         findings
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_generic_capabilities(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> Vec<CompatibilityFinding> {
@@ -2409,8 +2518,12 @@ impl CompatibilityEngine {
             .collect()
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_mapping(
-        &self,
+        self,
         requirements: &CheckpointCompatibilityRequirements,
         target: &CompatibilityTarget,
     ) -> CompatibilityFinding {
@@ -2424,11 +2537,13 @@ impl CompatibilityEngine {
         }
 
         if target.remapping_supported {
-            CompatibilityFinding::failed(
+            // The requirement is met, but only through adaptation; the
+            // reason code marks the assessment as needing it.
+            CompatibilityFinding::satisfied(
                 CompatibilityDimension::PhysicalResources,
                 RequirementStrength::Required,
                 CompatibilityReasonCode::RemappingRequired,
-                "Checkpoint physical mapping differs and remapping support is required.",
+                "Checkpoint physical mapping must be re-established by remapping.",
             )
         } else {
             CompatibilityFinding::failed(
@@ -2501,26 +2616,32 @@ fn check_resource(
 /// This conversion intentionally performs only structural interpretation.
 /// It does not inspect storage, read payloads, calculate hashes, or perform
 /// hardware discovery.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] when the input violates this function's preconditions.
 pub fn requirements_from_checkpoint(
     checkpoint: &Checkpoint,
 ) -> Result<CheckpointCompatibilityRequirements, CompatibilityError> {
-    let checkpoint_id = checkpoint.id().clone();
-
     let requirements = CheckpointCompatibilityRequirements::new(
-        checkpoint_id,
-        checkpoint.schema_version().to_string(),
-        checkpoint.ir_schema_version().to_string(),
-        checkpoint.program_id().to_string(),
-        checkpoint.boundary(),
-        checkpoint.state_kind(),
-        restoration_requirement_from_checkpoint(checkpoint.boundary(), checkpoint.state_kind())?,
+        checkpoint.checkpoint_id.clone(),
+        checkpoint.schema_version.to_string(),
+        checkpoint.provenance.ir_schema_version.clone(),
+        checkpoint.program_id.as_str(),
+        checkpoint.boundary,
+        checkpoint.state_kind,
+        restoration_requirement_from_checkpoint(checkpoint.boundary, checkpoint.state_kind)?,
     )?;
 
     Ok(requirements)
 }
 
 /// Converts checkpoint semantics to the corresponding restoration requirement.
-pub fn restoration_requirement_from_checkpoint(
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: state cannot be restored.
+pub const fn restoration_requirement_from_checkpoint(
     boundary: CheckpointBoundary,
     state_kind: CheckpointStateKind,
 ) -> Result<RestorationRequirement, CompatibilityError> {
@@ -2564,6 +2685,10 @@ pub fn restoration_requirement_from_checkpoint(
 /// without changing recovery orchestration.
 pub trait CheckpointCompatibilityValidator: Send + Sync {
     /// Validates compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when validation finds a violated invariant.
     fn validate(
         &self,
         requirements: &CheckpointCompatibilityRequirements,
@@ -2671,6 +2796,7 @@ fn validate_non_empty(value: &str, field: &'static str) -> Result<(), Compatibil
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
     fn checkpoint_requirements() -> CheckpointCompatibilityRequirements {
         let checkpoint_id = CheckpointId::new("checkpoint-test").expect("valid checkpoint id");

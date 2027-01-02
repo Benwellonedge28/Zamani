@@ -142,7 +142,7 @@
 
 use core::fmt;
 
-use crate::quantum::resilience::model::Confidence;
+use crate::quantum::resilience::model::confidence::Confidence;
 
 // =============================================================================
 // Schema
@@ -685,6 +685,10 @@ impl ConfidenceEvaluator {
 /// mathematical model requires another aggregation rule must implement that
 /// rule in the appropriate domain-specific subsystem.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn minimum_confidence<I>(confidences: I) -> Option<Confidence>
 where
     I: IntoIterator<Item = Confidence>,
@@ -707,6 +711,10 @@ where
 ///
 /// `None` is returned when no confidence values are supplied.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn maximum_confidence<I>(confidences: I) -> Option<Confidence>
 where
     I: IntoIterator<Item = Confidence>,
@@ -733,6 +741,10 @@ where
 ///
 /// This function intentionally does not treat missing confidence as zero.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn confidence_meets_requirement(
     confidence: Option<Confidence>,
     requirement: ConfidenceRequirement,

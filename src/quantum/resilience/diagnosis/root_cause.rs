@@ -322,7 +322,7 @@ pub enum RootCauseKind {
 impl RootCauseKind {
     /// Returns the stable machine-readable identifier.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::HardwareDegradation => "hardware_degradation",
             Self::HardwareFault => "hardware_fault",
@@ -339,6 +339,10 @@ impl RootCauseKind {
     /// Maps a root-cause hypothesis into the existing generic diagnosis
     /// category.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn diagnosis_category(&self) -> DiagnosisCategory {
         match self {
             Self::HardwareDegradation => DiagnosisCategory::Hardware,
@@ -445,7 +449,7 @@ impl RootCauseHypothesis {
 
     /// Returns the root-cause category.
     #[must_use]
-    pub fn kind(&self) -> &RootCauseKind {
+    pub const fn kind(&self) -> &RootCauseKind {
         &self.kind
     }
 
@@ -489,7 +493,7 @@ pub struct RootCauseAnalysis {
 }
 
 impl RootCauseAnalysis {
-    fn new(
+    const fn new(
         hypotheses: Vec<RootCauseHypothesis>,
         examined_signals: usize,
         supported_signals: usize,
@@ -521,7 +525,7 @@ impl RootCauseAnalysis {
 
     /// Returns whether at least one root-cause hypothesis was generated.
     #[must_use]
-    pub fn is_conclusive(&self) -> bool {
+    pub const fn is_conclusive(&self) -> bool {
         !self.hypotheses.is_empty()
     }
 }
@@ -613,11 +617,19 @@ pub struct RootCauseAnalyzer {
 
 impl RootCauseAnalyzer {
     /// Creates a root-cause analyzer using conservative defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(version: impl Into<String>) -> ResilienceResult<Self> {
         Self::with_config(version, RootCauseConfig::default())
     }
 
     /// Creates an analyzer with explicit structural configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_config(
         version: impl Into<String>,
         config: RootCauseConfig,
@@ -630,7 +642,7 @@ impl RootCauseAnalyzer {
 
     /// Returns the contributor identity.
     #[must_use]
-    pub fn identity(&self) -> &ContributorIdentity {
+    pub const fn identity(&self) -> &ContributorIdentity {
         &self.identity
     }
 
@@ -649,6 +661,7 @@ impl RootCauseAnalyzer {
     /// - hardware;
     /// - QEC;
     /// - runtime state.
+    #[must_use]
     pub fn analyze(&self, request: &DiagnosisRequest) -> RootCauseAnalysis {
         let signals = unique_actionable_signals(request);
 
@@ -708,7 +721,7 @@ impl RootCauseAnalyzer {
                 RootCauseKind::Unknown,
                 CausalRelation::Unknown,
                 mean_signal_confidence(&signals),
-                evidence_for_signals(&signals),
+                evidence_for_signals(&signals.iter().collect::<Vec<_>>()),
                 "The supplied evidence did not satisfy any registered root-cause rule; no causal conclusion is asserted.",
             ));
         }
@@ -721,7 +734,7 @@ impl RootCauseAnalyzer {
                 hypothesis
                     .evidence()
                     .iter()
-                    .map(|evidence| evidence.signal_id())
+                    .map(super::diagnostician::EvidenceReference::signal_id)
             })
             .collect::<BTreeSet<_>>()
             .len();
@@ -773,7 +786,7 @@ impl crate::quantum::resilience::diagnosis::diagnostician::DiagnosisContributor
 // Signal normalization
 // =============================================================================
 
-/// Deduplicates signals by canonical SignalId.
+/// Deduplicates signals by canonical `SignalId`.
 ///
 /// If duplicate IDs occur, the first occurrence is retained. The existing
 /// `DiagnosisRequest` already provides deterministic output ordering, so this
@@ -825,7 +838,7 @@ fn signals_for<'a>(
 /// Converts detection signals into diagnosis evidence references.
 ///
 /// Invalid evidence conversion is intentionally ignored here because the
-/// existing DetectionSignal contract already validates normalized confidence.
+/// existing `DetectionSignal` contract already validates normalized confidence.
 /// The diagnostician independently validates the final finding contract.
 fn evidence_for_signals(signals: &[&DetectionSignal]) -> Vec<EvidenceReference> {
     signals
@@ -845,6 +858,10 @@ fn evidence_for_signals(signals: &[&DetectionSignal]) -> Vec<EvidenceReference> 
 /// It is only the confidence inherited from the supporting detection signals.
 ///
 /// No hard-coded confidence threshold is applied.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn mean_signal_confidence(signals: &[DetectionSignal]) -> DiagnosisConfidence {
     if signals.is_empty() {
         return DiagnosisConfidence::zero();
@@ -871,6 +888,10 @@ fn mean_signal_confidence(signals: &[DetectionSignal]) -> DiagnosisConfidence {
 /// detector confidence from each required evidence class.
 ///
 /// This avoids allowing one strong signal to hide an absent/weak second class.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn combined_confidence(
     left: &[&DetectionSignal],
     right: &[&DetectionSignal],
@@ -1162,7 +1183,7 @@ mod tests {
     }
 
     #[test]
-    fn hardware_degradation_is_correlated_not_direct() {
+    fn hardware_degradation_is_correlated_not_direct() -> Result<(), &'static str> {
         let raw = vec![
             make_signal(1, DetectionClassification::HardwareSignal, 0.9),
             make_signal(2, DetectionClassification::Degradation, 0.8),
@@ -1172,15 +1193,11 @@ mod tests {
 
         let signals = raw.into_iter().flatten().collect();
 
-        let Some(request) = make_request(signals) else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(signals).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) = RootCauseAnalyzer::new("1").ok() else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
@@ -1188,10 +1205,12 @@ mod tests {
             hypothesis.kind() == &RootCauseKind::HardwareDegradation
                 && hypothesis.relation() == CausalRelation::Correlated
         }));
+
+        Ok(())
     }
 
     #[test]
-    fn duplicate_signal_ids_do_not_double_count() {
+    fn duplicate_signal_ids_do_not_double_count() -> Result<(), &'static str> {
         let raw = vec![
             make_signal(1, DetectionClassification::Fault, 0.8),
             make_signal(1, DetectionClassification::Fault, 0.8),
@@ -1202,15 +1221,11 @@ mod tests {
 
         let signals = raw.into_iter().flatten().collect();
 
-        let Some(request) = make_request(signals) else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(signals).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) = RootCauseAnalyzer::new("1").ok() else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
@@ -1221,33 +1236,31 @@ mod tests {
 
         assert!(hypothesis.is_some());
         assert_eq!(result.examined_signals(), 2);
+
+        Ok(())
     }
 
     #[test]
-    fn no_supported_pattern_does_not_invent_root_cause() {
-        let Some(signal) = make_signal(1, DetectionClassification::Anomaly, 0.7) else {
-            assert!(false);
-            return;
-        };
+    fn no_supported_pattern_does_not_invent_root_cause() -> Result<(), &'static str> {
+        let signal = make_signal(1, DetectionClassification::Anomaly, 0.7)
+            .ok_or("test fixture `signal` must build")?;
 
-        let Some(request) = make_request(vec![signal]) else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(vec![signal]).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) = RootCauseAnalyzer::new("1").ok() else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
         assert!(result.hypotheses().is_empty());
         assert!(!result.is_conclusive());
+
+        Ok(())
     }
 
     #[test]
-    fn qec_requires_upstream_candidate() {
+    fn qec_requires_upstream_candidate() -> Result<(), &'static str> {
         let raw = vec![
             make_signal(1, DetectionClassification::QecSignal, 0.9),
             make_signal(2, DetectionClassification::Fault, 0.8),
@@ -1257,15 +1270,11 @@ mod tests {
 
         let signals = raw.into_iter().flatten().collect();
 
-        let Some(request) = make_request(signals) else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(signals).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) = RootCauseAnalyzer::new("1").ok() else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
@@ -1273,24 +1282,24 @@ mod tests {
             .hypotheses()
             .iter()
             .any(|hypothesis| { hypothesis.kind() == &RootCauseKind::QecUpstreamCondition }));
+
+        Ok(())
     }
 
     #[test]
-    fn empty_input_does_not_invent_failure() {
-        let Some(request) = make_request(Vec::new()) else {
-            assert!(false);
-            return;
-        };
+    fn empty_input_does_not_invent_failure() -> Result<(), &'static str> {
+        let request = make_request(Vec::new()).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) = RootCauseAnalyzer::new("1").ok() else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
         assert!(result.hypotheses().is_empty());
         assert_eq!(result.examined_signals(), 0);
         assert_eq!(result.supported_signals(), 0);
+
+        Ok(())
     }
 }

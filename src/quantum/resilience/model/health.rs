@@ -452,9 +452,10 @@ use core::str::FromStr;
 ///
 /// The ordering is from least usable/known to most terminally constrained;
 /// it must NOT be interpreted as severity or probability.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum HealthState {
     /// No sufficiently trustworthy health state has been established.
+    #[default]
     Unknown,
 
     /// Resource is operating within the applicable health expectations.
@@ -685,7 +686,7 @@ impl HealthState {
     /// The rules intentionally permit recovery and degradation paths required
     /// by distributed and heterogeneous quantum systems.
     #[must_use]
-    pub const fn can_transition_to(self, target: Self) -> bool {
+    pub fn can_transition_to(self, target: Self) -> bool {
         if self == target {
             return true;
         }
@@ -756,12 +757,6 @@ impl HealthState {
 
             Self::Retired => false,
         }
-    }
-}
-
-impl Default for HealthState {
-    fn default() -> Self {
-        Self::Unknown
     }
 }
 
@@ -1082,10 +1077,10 @@ impl HealthObservation {
 
     /// Returns a copy with the supplied health state.
     #[must_use]
-    pub const fn with_state(&self, state: HealthState) -> Self {
+    pub fn with_state(&self, state: HealthState) -> Self {
         Self {
             state,
-            condition: self.condition,
+            condition: self.condition.clone(),
         }
     }
 
@@ -1128,7 +1123,7 @@ impl Default for HealthObservation {
 ///
 /// Higher-level incident/diagnosis logic owns multi-condition correlation.
 #[must_use]
-pub const fn aggregate(left: HealthObservation, right: HealthObservation) -> HealthObservation {
+pub fn aggregate(left: HealthObservation, right: HealthObservation) -> HealthObservation {
     let state = left.state.max(right.state);
 
     if state == left.state {
@@ -1145,11 +1140,15 @@ pub const fn aggregate(left: HealthObservation, right: HealthObservation) -> Hea
 /// This function performs no allocation and imposes no artificial collection
 /// size limit.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn aggregate_states<I>(states: I) -> Option<HealthState>
 where
     I: IntoIterator<Item = HealthState>,
 {
-    let mut result = None;
+    let mut result: Option<HealthState> = None;
 
     for state in states {
         result = Some(match result {

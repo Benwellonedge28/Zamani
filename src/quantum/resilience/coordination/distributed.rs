@@ -101,7 +101,7 @@
 //! is determined by the supplied implementation and available resources.
 //!
 //! The implementation deliberately avoids fixed-size arrays and constants such
-//! as MAX_NODES, MAX_QUBITS, MAX_PARTICIPANTS, or fixed quorum sizes.
+//! as `MAX_NODES`, `MAX_QUBITS`, `MAX_PARTICIPANTS`, or fixed quorum sizes.
 //!
 //! Actual scalability is bounded by the resources of the deployment:
 //!
@@ -113,7 +113,7 @@
 //! QUANTUM IDENTITY
 //! -----------------------------------------------------------------------------
 //!
-//! This module deliberately does not define a QubitId.
+//! This module deliberately does not define a `QubitId`.
 //!
 //! If a concrete distributed implementation needs logical or physical qubit
 //! identity, it must use the canonical definitions:
@@ -237,16 +237,12 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::resilience::coordination::coordinator::{
-    CoordinationBackend, CoordinationDecision, CoordinationFence, CoordinationGeneration,
-    CoordinationMode, CoordinationPolicy, CoordinationRequest, CoordinationResourceId,
-    CoordinationResult, LeaseGrant, OwnershipGrant, Participant, ParticipantId, ParticipantState,
+    CoordinationBackend, CoordinationDecision, CoordinationMode, CoordinationPolicy,
+    CoordinationRequest, CoordinationResult, LeaseGrant, OwnershipGrant, ParticipantState,
     PreparedParticipants, RequiredLeaseError, ResilienceCoordinator, ValidatedCoordinationBackend,
 };
 
-use crate::quantum::resilience::errors::error::{
-    Recoverability, ResilienceError, ResilienceErrorCategory, ResilienceErrorCode,
-    ResilienceSeverity, Retryability,
-};
+use crate::quantum::resilience::errors::error::{ResilienceError, ResilienceErrorCode};
 
 use std::fmt;
 
@@ -272,11 +268,19 @@ pub const DISTRIBUTED_COORDINATION_SCHEMA_VERSION: u16 = 1;
 /// This trait intentionally contains no machine-size assumptions.
 pub trait DistributedOwnershipService {
     /// Validates whether ownership can participate in the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Acquires authoritative ownership.
     ///
     /// The returned generation and fence are authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire(
         &self,
         request: &CoordinationRequest,
@@ -285,6 +289,10 @@ pub trait DistributedOwnershipService {
     /// Releases ownership.
     ///
     /// The implementation must verify fencing where appropriate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn release(
         &self,
         request: &CoordinationRequest,
@@ -297,9 +305,17 @@ pub trait DistributedOwnershipService {
 /// The implementation belongs in `lease.rs`.
 pub trait DistributedLeaseService {
     /// Validates lease requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Acquires a lease associated with the ownership grant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire(
         &self,
         request: &CoordinationRequest,
@@ -307,6 +323,10 @@ pub trait DistributedLeaseService {
     ) -> Result<Option<LeaseGrant>, ResilienceError>;
 
     /// Releases the lease.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn release(
         &self,
         request: &CoordinationRequest,
@@ -330,12 +350,20 @@ pub trait DistributedLeaseService {
 /// The transport itself belongs to the implementation.
 pub trait DistributedParticipantService {
     /// Validates the request against the participant/control plane.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Prepares the participants.
     ///
     /// Preparation must be safe to repeat when the concrete implementation
     /// supports idempotency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(
         &self,
         request: &CoordinationRequest,
@@ -347,6 +375,10 @@ pub trait DistributedParticipantService {
     ///
     /// The participant implementation must validate the supplied ownership
     /// and lease fences before performing externally visible mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &CoordinationRequest,
@@ -366,12 +398,20 @@ pub trait DistributedParticipantService {
 /// The appropriate mechanism is determined by the deployment.
 pub trait DistributedConsensusService {
     /// Validates the consensus requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Produces the authoritative coordination decision.
     ///
     /// This method may perform proposal, voting, quorum collection, leader
     /// coordination, or another protocol.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn decide(
         &self,
         request: &CoordinationRequest,
@@ -385,6 +425,10 @@ pub trait DistributedConsensusService {
     /// This is critical for crash recovery: if participant application fails
     /// after durable decision, the system can recover from the decision rather
     /// than incorrectly attempting to invent a rollback.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the record is rejected.
     fn record_decision(
         &self,
         request: &CoordinationRequest,
@@ -394,6 +438,10 @@ pub trait DistributedConsensusService {
     ) -> Result<(), ResilienceError>;
 
     /// Finalizes a successfully applied decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn finalize(
         &self,
         request: &CoordinationRequest,
@@ -441,6 +489,7 @@ pub enum DistributedPhase {
 
 impl DistributedPhase {
     /// Stable machine-readable phase name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Validate => "validate",
@@ -570,6 +619,10 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     ///
     /// If more than one cleanup operation fails, the first error is returned.
     /// Cleanup is never silently ignored.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn release_all(
         &self,
         request: &CoordinationRequest,
@@ -579,6 +632,7 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     where
         O: DistributedOwnershipService,
         L: DistributedLeaseService,
+        E: DistributedObserver,
     {
         self.observer.observe(request, DistributedPhase::Release);
 
@@ -608,6 +662,10 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
 
     /// Produces the canonical error for a required ownership contract
     /// violation.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn missing_ownership_error(request: &CoordinationRequest) -> ResilienceError {
         ResilienceError::new(
             ResilienceErrorCode::ResourceOwnershipConflict,
@@ -617,6 +675,10 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     }
 
     /// Produces the canonical error for a required lease contract violation.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn missing_lease_error(request: &CoordinationRequest) -> ResilienceError {
         ResilienceError::new(
             ResilienceErrorCode::LeaseExpired,
@@ -626,6 +688,10 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     }
 
     /// Produces a canonical invalid coordination-mode error.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn invalid_mode_error(
         request: &CoordinationRequest,
         mode: CoordinationMode,
@@ -945,6 +1011,10 @@ where
 /// This is descriptive metadata only. It does not replace hardware or network
 /// capability discovery.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DistributedProtocolCapabilities {
     /// Whether ownership fencing is supported.
     fencing: bool,
@@ -965,6 +1035,10 @@ pub struct DistributedProtocolCapabilities {
 impl DistributedProtocolCapabilities {
     /// Creates a capability description.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         fencing: bool,
         leases: bool,
@@ -1018,6 +1092,10 @@ impl DistributedProtocolCapabilities {
 
 /// Validates that a distributed backend has the minimum protocol guarantees
 /// required for safe exclusive coordination.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_exclusive_capabilities(
     capabilities: &DistributedProtocolCapabilities,
 ) -> Result<(), ResilienceError> {
@@ -1050,6 +1128,10 @@ pub fn validate_exclusive_capabilities(
 // =============================================================================
 
 /// Validates a distributed decision before participant application.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_decision(
     request: &CoordinationRequest,
     decision: &CoordinationDecision,
@@ -1080,6 +1162,10 @@ pub fn validate_decision(
 ///
 /// The authoritative participant service decides whether those states can
 /// participate.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_participant_snapshot(
     _request: &CoordinationRequest,
     participants: &PreparedParticipants,
@@ -1105,6 +1191,10 @@ pub fn validate_participant_snapshot(
 // Mode helper
 // =============================================================================
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const fn mode_name(mode: CoordinationMode) -> &'static str {
     match mode {
         CoordinationMode::Exclusive => "exclusive",
@@ -1213,7 +1303,7 @@ impl std::error::Error for DistributedCoordinationError {}
 // integration surface explicit and compiler-checked as the repository evolves.
 
 #[allow(dead_code)]
-fn assert_coordination_contract<B, P>()
+const fn assert_coordination_contract<B, P>()
 where
     B: CoordinationBackend,
     P: CoordinationPolicy,
@@ -1223,6 +1313,10 @@ where
 /// Explicit integration constructor for the standard coordinator.
 ///
 /// This does not hide policy or service construction.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn coordinate_with_backend<B, P>(
     coordinator: &ResilienceCoordinator,
     backend: &B,
@@ -1238,6 +1332,10 @@ where
 
 /// Explicit integration constructor for the fully validated coordinator
 /// contract.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn coordinate_with_validated_backend<B, P>(
     coordinator: &ResilienceCoordinator,
     backend: &B,

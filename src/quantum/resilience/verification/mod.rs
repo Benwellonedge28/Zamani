@@ -736,25 +736,20 @@ pub mod invariant;
 pub mod semantic;
 
 /// Execution-result validation.
-#[cfg(feature = "full")]
 pub mod result;
 
 /// Verification-confidence assessment.
-#[cfg(feature = "full")]
 pub mod confidence;
 
 /// Verification provenance and integrity.
-#[cfg(feature = "full")]
 pub mod provenance;
 
 /// Final acceptance-policy evaluation.
-#[cfg(feature = "full")]
 pub mod acceptance;
 
 /// Aggregate verification orchestration.
 ///
 /// This is the primary composition boundary used by the resilience controller.
-#[cfg(feature = "full")]
 pub mod verifier;
 
 // ============================================================================
@@ -801,13 +796,14 @@ pub mod verifier;
 // These are re-exported here so higher-level resilience components do not need
 // to depend on the physical file layout of the verification subsystem.
 
-#[cfg(feature = "full")]
 pub use verifier::{
-    ExecutionIdentity, ResilienceVerifier, SemanticFingerprint, VerificationConfidence,
-    VerificationDecision, VerificationPolicy, VerificationReport, VerificationRequest,
-    VerificationResourceScope, VerificationStage, VerificationStageResult, VerificationState,
-    VerificationViolation, VerificationViolationKind, RESILIENCE_VERIFIER_SCHEMA_ID,
-    RESILIENCE_VERIFIER_SCHEMA_VERSION,
+    ConfidenceVerifier, ExecutionIdentity, InvariantVerifier, ProvenanceVerifier,
+    RecoveryIntegrityVerifier, ResilienceVerifier, ResourceIdentityVerifier, ResultVerifier,
+    SemanticFingerprint, SemanticVerifier, StructuralResourceIdentityVerifier,
+    VerificationComponent, VerificationConfidence, VerificationDecision, VerificationEvidence,
+    VerificationPolicy, VerificationReport, VerificationRequest, VerificationResourceScope,
+    VerificationStage, VerificationStageResult, VerificationState, VerificationViolation,
+    VerificationViolationKind, RESILIENCE_VERIFIER_SCHEMA_ID, RESILIENCE_VERIFIER_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -819,7 +815,6 @@ pub use verifier::{
 // - acceptance remains the final fail-closed boundary;
 // - recovery can react to Repeat/Escalate without forging acceptance.
 
-#[cfg(feature = "full")]
 pub use acceptance::{
     AcceptanceEvaluator, AcceptanceMode, AcceptanceOutcome, AcceptanceReason, ACCEPTANCE_SCHEMA_ID,
     ACCEPTANCE_SCHEMA_VERSION,

@@ -888,7 +888,6 @@
 ///
 /// Classification is semantic interpretation only. It does not establish
 /// causality and does not execute recovery.
-#[cfg(feature = "full")]
 pub mod classifier;
 
 /// Correlates multiple observations or diagnosis findings into higher-level
@@ -896,7 +895,6 @@ pub mod classifier;
 ///
 /// Correlation is especially important for large and distributed quantum
 /// systems where many observations may represent one underlying incident.
-#[cfg(feature = "full")]
 pub mod correlation;
 
 /// Evaluates and combines evidentiary confidence according to explicit
@@ -904,7 +902,6 @@ pub mod correlation;
 ///
 /// Confidence analysis does not authorize recovery and does not replace
 /// probability, fidelity, severity, or policy.
-#[cfg(feature = "full")]
 pub mod confidence;
 
 /// Stable diagnosis composition/orchestration contract.
@@ -912,21 +909,18 @@ pub mod confidence;
 /// This module owns the principal diagnosis request, contributor, finding,
 /// diagnosis, and identity contracts used by the surrounding resilience
 /// system.
-#[cfg(feature = "full")]
 pub mod diagnostician;
 
 /// Determines the resource or execution scope associated with diagnosis
 /// evidence.
 ///
 /// Quantum identities remain canonical in `crate::quantum::ir::qubit`.
-#[cfg(feature = "full")]
 pub mod localization;
 
 /// Represents causal hypotheses and supporting evidence.
 ///
 /// A hypothesis must not be presented as proven causality unless its evidence
 /// contract establishes that level of certainty.
-#[cfg(feature = "full")]
 pub mod root_cause;
 
 // =============================================================================

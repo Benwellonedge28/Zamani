@@ -66,7 +66,7 @@
 //! QUANTUM IDENTITY
 //! -----------------------------------------------------------------------------
 //!
-//! Migration does not define QubitId, PhysicalQubitId or LogicalQubitId.
+//! Migration does not define `QubitId`, `PhysicalQubitId` or `LogicalQubitId`.
 //!
 //! If future migration tests need explicit quantum-resource identity, they must
 //! use the canonical types owned by:
@@ -101,36 +101,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::quantum::resilience::recovery::migration::{
-    CheckpointId,
-    CheckpointValidation,
-    ExecutionId,
-    MigrationAuthorizer,
-    MigrationAuthorizationError,
-    MigrationCapabilities,
-    MigrationCancellation,
-    MigrationCheckpointProvider,
-    MigrationClock,
-    MigrationError,
-    MigrationExecutionAdapter,
-    MigrationExecutionRequest,
-    MigrationExecutor,
-    MigrationId,
-    MigrationObserver,
-    MigrationOutcome,
-    MigrationPolicy,
-    MigrationProvenance,
-    MigrationRequest,
-    MigrationService,
-    MigrationStatus,
-    MigrationVerifier,
-    MigratedExecution,
-    MigratableStateKind,
-    PreparedMigration,
-    ProgramIdentity,
-    QuantumStateTransfer,
-    ReplaySafety,
-    SideEffectMode,
-    TargetId,
+    CheckpointId, CheckpointValidation, ExecutionId, MigratableStateKind, MigratedExecution,
+    MigrationAuthorizationError, MigrationAuthorizer, MigrationCancellation, MigrationCapabilities,
+    MigrationCapabilityProvider, MigrationCheckpointProvider, MigrationClock, MigrationError,
+    MigrationExecutionAdapter, MigrationExecutionRequest, MigrationExecutor, MigrationId,
+    MigrationObserver, MigrationOutcome, MigrationPolicy, MigrationProvenance, MigrationRequest,
+    MigrationService, MigrationStatus, MigrationVerifier, PreparedMigration, ProgramIdentity,
+    QuantumStateTransfer, ReplaySafety, SideEffectMode, TargetId,
 };
 
 // ============================================================================
@@ -150,8 +127,7 @@ fn migration_id() -> MigrationId {
 }
 
 fn source_execution_id() -> ExecutionId {
-    ExecutionId::new(SOURCE_EXECUTION_ID)
-        .expect("test execution ID must be valid")
+    ExecutionId::new(SOURCE_EXECUTION_ID).expect("test execution ID must be valid")
 }
 
 fn program_id() -> ProgramIdentity {
@@ -159,18 +135,15 @@ fn program_id() -> ProgramIdentity {
 }
 
 fn source_target() -> TargetId {
-    TargetId::new(SOURCE_TARGET_ID)
-        .expect("test source target ID must be valid")
+    TargetId::new(SOURCE_TARGET_ID).expect("test source target ID must be valid")
 }
 
 fn destination_target() -> TargetId {
-    TargetId::new(DESTINATION_TARGET_ID)
-        .expect("test destination target ID must be valid")
+    TargetId::new(DESTINATION_TARGET_ID).expect("test destination target ID must be valid")
 }
 
 fn checkpoint_id() -> CheckpointId {
-    CheckpointId::new(CHECKPOINT_ID)
-        .expect("test checkpoint ID must be valid")
+    CheckpointId::new(CHECKPOINT_ID).expect("test checkpoint ID must be valid")
 }
 
 // ============================================================================
@@ -277,10 +250,7 @@ impl TestCapabilityProvider {
 impl MigrationCapabilityProvider for TestCapabilityProvider {
     type Error = TestError;
 
-    fn capabilities(
-        &self,
-        target: &TargetId,
-    ) -> Result<MigrationCapabilities, Self::Error> {
+    fn capabilities(&self, target: &TargetId) -> Result<MigrationCapabilities, Self::Error> {
         self.calls
             .lock()
             .expect("capability mutex must not be poisoned")
@@ -353,10 +323,11 @@ impl TestCheckpointProvider {
 impl MigrationCheckpointProvider for TestCheckpointProvider {
     type Error = TestError;
 
-    fn validate(
-        &self,
-        _request: &MigrationRequest,
-    ) -> Result<CheckpointValidation, Self::Error> {
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    fn validate(&self, _request: &MigrationRequest) -> Result<CheckpointValidation, Self::Error> {
         let mut calls = self
             .calls
             .lock()
@@ -425,10 +396,7 @@ impl MigrationExecutor for TestExecutor {
     type Execution = TestRuntimeExecution;
     type Error = TestError;
 
-    fn migrate(
-        &self,
-        request: &MigrationExecutionRequest,
-    ) -> Result<Self::Execution, Self::Error> {
+    fn migrate(&self, request: &MigrationExecutionRequest) -> Result<Self::Execution, Self::Error> {
         self.calls
             .lock()
             .expect("executor mutex must not be poisoned")
@@ -440,9 +408,7 @@ impl MigrationExecutor for TestExecutor {
                 resumed: true,
             }),
 
-            ExecutorMode::Failure => {
-                Err(TestError::new("migration executor failed"))
-            }
+            ExecutorMode::Failure => Err(TestError::new("migration executor failed")),
         }
     }
 }
@@ -476,9 +442,7 @@ impl TestExecutionAdapter {
     }
 }
 
-impl MigrationExecutionAdapter<TestRuntimeExecution>
-    for TestExecutionAdapter
-{
+impl MigrationExecutionAdapter<TestRuntimeExecution> for TestExecutionAdapter {
     type Error = TestError;
 
     fn normalize(
@@ -487,9 +451,7 @@ impl MigrationExecutionAdapter<TestRuntimeExecution>
         execution: &TestRuntimeExecution,
     ) -> Result<MigratedExecution, Self::Error> {
         match self.mode {
-            AdapterMode::Failure => {
-                Err(TestError::new("execution adapter failed"))
-            }
+            AdapterMode::Failure => Err(TestError::new("execution adapter failed")),
 
             AdapterMode::Success => Ok(MigratedExecution {
                 execution_id: ExecutionId::new(execution.id.clone())
@@ -541,15 +503,21 @@ impl TestVerifier {
 impl MigrationVerifier<TestRuntimeExecution> for TestVerifier {
     type Error = TestError;
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn verify(
         &self,
         _request: &MigrationRequest,
         _prepared: &PreparedMigration,
         _execution: &TestRuntimeExecution,
-    ) -> Result<
-        crate::quantum::resilience::recovery::migration::MigrationVerification,
-        Self::Error,
-    > {
+    ) -> Result<crate::quantum::resilience::recovery::migration::MigrationVerification, Self::Error>
+    {
         let mut calls = self
             .calls
             .lock()
@@ -587,9 +555,7 @@ impl MigrationVerifier<TestRuntimeExecution> for TestVerifier {
                 provenance_complete: true,
                 degraded: false,
                 confidence: Some(0.2),
-                diagnostics: vec![
-                    "semantic equivalence failed".to_owned()
-                ],
+                diagnostics: vec!["semantic equivalence failed".to_owned()],
             }),
 
             VerificationMode::InvalidConfidence => Ok(MigrationVerification {
@@ -602,9 +568,7 @@ impl MigrationVerifier<TestRuntimeExecution> for TestVerifier {
                 diagnostics: Vec::new(),
             }),
 
-            VerificationMode::Failed => {
-                Err(TestError::new("verification failed"))
-            }
+            VerificationMode::Failed => Err(TestError::new("verification failed")),
         }
     }
 }
@@ -645,10 +609,11 @@ impl TestAuthorizer {
 impl MigrationAuthorizer for TestAuthorizer {
     type Error = MigrationAuthorizationError;
 
-    fn authorize(
-        &self,
-        _request: &MigrationRequest,
-    ) -> Result<(), Self::Error> {
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    fn authorize(&self, _request: &MigrationRequest) -> Result<(), Self::Error> {
         let mut calls = self
             .calls
             .lock()
@@ -750,19 +715,21 @@ type TestService = MigrationService<
     TestVerifier,
 >;
 
+/// Builds a service. Each collaborator is taken by value or as a shared
+/// `Arc`, so a test can keep a handle and inspect the calls it received.
 fn make_service(
-    capabilities: TestCapabilityProvider,
-    checkpoints: TestCheckpointProvider,
-    executor: TestExecutor,
-    adapter: TestExecutionAdapter,
-    verifier: TestVerifier,
+    capabilities: impl Into<Arc<TestCapabilityProvider>>,
+    checkpoints: impl Into<Arc<TestCheckpointProvider>>,
+    executor: impl Into<Arc<TestExecutor>>,
+    adapter: impl Into<Arc<TestExecutionAdapter>>,
+    verifier: impl Into<Arc<TestVerifier>>,
 ) -> TestService {
     MigrationService::new(
-        Arc::new(capabilities),
-        Arc::new(checkpoints),
-        Arc::new(executor),
-        Arc::new(adapter),
-        Arc::new(verifier),
+        capabilities.into(),
+        checkpoints.into(),
+        executor.into(),
+        adapter.into(),
+        verifier.into(),
     )
 }
 
@@ -798,9 +765,7 @@ fn identifiers_reject_empty_values() {
 
     assert!(matches!(
         TargetId::new(""),
-        Err(MigrationError::InvalidIdentifier {
-            field: "target_id"
-        })
+        Err(MigrationError::InvalidIdentifier { field: "target_id" })
     ));
 
     assert!(matches!(
@@ -873,8 +838,7 @@ fn inconsistent_policy_is_rejected() {
 fn arbitrary_unknown_quantum_state_transfer_is_rejected() {
     let mut request = valid_request();
 
-    request.quantum_state_transfer =
-        QuantumStateTransfer::ArbitraryUnknownState;
+    request.quantum_state_transfer = QuantumStateTransfer::ArbitraryUnknownState;
 
     assert!(matches!(
         request.validate(),
@@ -897,8 +861,7 @@ fn logical_state_requires_checkpoint() {
 fn provider_managed_state_requires_checkpoint() {
     let mut request = valid_request();
 
-    request.quantum_state_transfer =
-        QuantumStateTransfer::ProviderManaged;
+    request.quantum_state_transfer = QuantumStateTransfer::ProviderManaged;
     request.checkpoint = None;
 
     assert!(matches!(
@@ -922,10 +885,8 @@ fn unsafe_replay_is_rejected() {
 fn unknown_replay_safety_is_rejected_for_reconstruction() {
     let mut request = valid_request();
 
-    request.state_kind =
-        MigratableStateKind::ReconstructibleProgram;
-    request.quantum_state_transfer =
-        QuantumStateTransfer::NotRequired;
+    request.state_kind = MigratableStateKind::ReconstructibleProgram;
+    request.quantum_state_transfer = QuantumStateTransfer::NotRequired;
     request.checkpoint = None;
     request.replay_safety = ReplaySafety::Unknown;
 
@@ -939,8 +900,7 @@ fn unknown_replay_safety_is_rejected_for_reconstruction() {
 fn conditional_replay_requires_explicit_permission() {
     let mut request = valid_request();
 
-    request.replay_safety =
-        ReplaySafety::ConditionallySafe;
+    request.replay_safety = ReplaySafety::ConditionallySafe;
     request.policy.allow_conditional_replay = false;
 
     assert!(matches!(
@@ -953,8 +913,7 @@ fn conditional_replay_requires_explicit_permission() {
 fn conditional_replay_is_valid_when_policy_allows_it() {
     let mut request = valid_request();
 
-    request.replay_safety =
-        ReplaySafety::ConditionallySafe;
+    request.replay_safety = ReplaySafety::ConditionallySafe;
     request.policy.allow_conditional_replay = true;
 
     assert!(request.validate().is_ok());
@@ -964,13 +923,10 @@ fn conditional_replay_is_valid_when_policy_allows_it() {
 fn non_replayable_side_effects_block_reconstruction() {
     let mut request = valid_request();
 
-    request.state_kind =
-        MigratableStateKind::ReconstructibleProgram;
-    request.quantum_state_transfer =
-        QuantumStateTransfer::NotRequired;
+    request.state_kind = MigratableStateKind::ReconstructibleProgram;
+    request.quantum_state_transfer = QuantumStateTransfer::NotRequired;
     request.checkpoint = None;
-    request.side_effects =
-        SideEffectMode::NonReplayable;
+    request.side_effects = SideEffectMode::NonReplayable;
 
     assert!(matches!(
         request.validate(),
@@ -982,13 +938,10 @@ fn non_replayable_side_effects_block_reconstruction() {
 fn unknown_side_effects_block_reconstruction() {
     let mut request = valid_request();
 
-    request.state_kind =
-        MigratableStateKind::ReconstructibleProgram;
-    request.quantum_state_transfer =
-        QuantumStateTransfer::NotRequired;
+    request.state_kind = MigratableStateKind::ReconstructibleProgram;
+    request.quantum_state_transfer = QuantumStateTransfer::NotRequired;
     request.checkpoint = None;
-    request.side_effects =
-        SideEffectMode::Unknown;
+    request.side_effects = SideEffectMode::Unknown;
 
     assert!(matches!(
         request.validate(),
@@ -1037,32 +990,14 @@ fn semantic_compatibility_is_required() {
 
 #[test]
 fn preparation_preserves_request_identity() {
-    let prepared = PreparedMigration::prepare(
-        &valid_request(),
-        default_capabilities(),
-    )
-    .expect("valid migration must prepare");
+    let prepared = PreparedMigration::prepare(&valid_request(), default_capabilities())
+        .expect("valid migration must prepare");
 
-    assert_eq!(
-        prepared.migration_id.as_str(),
-        MIGRATION_ID
-    );
-    assert_eq!(
-        prepared.execution_id.as_str(),
-        SOURCE_EXECUTION_ID
-    );
-    assert_eq!(
-        prepared.program.as_str(),
-        PROGRAM_ID
-    );
-    assert_eq!(
-        prepared.source_target.as_str(),
-        SOURCE_TARGET_ID
-    );
-    assert_eq!(
-        prepared.destination_target.as_str(),
-        DESTINATION_TARGET_ID
-    );
+    assert_eq!(prepared.migration_id.as_str(), MIGRATION_ID);
+    assert_eq!(prepared.execution_id.as_str(), SOURCE_EXECUTION_ID);
+    assert_eq!(prepared.program.as_str(), PROGRAM_ID);
+    assert_eq!(prepared.source_target.as_str(), SOURCE_TARGET_ID);
+    assert_eq!(prepared.destination_target.as_str(), DESTINATION_TARGET_ID);
 }
 
 #[test]
@@ -1071,10 +1006,7 @@ fn logical_migration_requires_destination_logical_state_support() {
     capabilities.logical_state_migration = false;
 
     assert!(matches!(
-        PreparedMigration::prepare(
-            &valid_request(),
-            capabilities,
-        ),
+        PreparedMigration::prepare(&valid_request(), capabilities,),
         Err(MigrationError::CapabilityUnavailable {
             capability: "logical_state_migration"
         })
@@ -1085,17 +1017,13 @@ fn logical_migration_requires_destination_logical_state_support() {
 fn provider_managed_migration_requires_destination_support() {
     let mut request = valid_request();
 
-    request.quantum_state_transfer =
-        QuantumStateTransfer::ProviderManaged;
+    request.quantum_state_transfer = QuantumStateTransfer::ProviderManaged;
 
     let mut capabilities = default_capabilities();
     capabilities.provider_state_migration = false;
 
     assert!(matches!(
-        PreparedMigration::prepare(
-            &request,
-            capabilities,
-        ),
+        PreparedMigration::prepare(&request, capabilities,),
         Err(MigrationError::CapabilityUnavailable {
             capability: "provider_state_migration"
         })
@@ -1107,11 +1035,8 @@ fn destination_without_canonical_program_requires_recompilation() {
     let mut capabilities = default_capabilities();
     capabilities.canonical_program = false;
 
-    let prepared = PreparedMigration::prepare(
-        &valid_request(),
-        capabilities,
-    )
-    .expect("default policy permits recompilation");
+    let prepared = PreparedMigration::prepare(&valid_request(), capabilities)
+        .expect("default policy permits recompilation");
 
     assert!(prepared.recompilation_required);
 }
@@ -1125,10 +1050,7 @@ fn required_recompilation_can_be_forbidden_by_policy() {
     capabilities.canonical_program = false;
 
     assert!(matches!(
-        PreparedMigration::prepare(
-            &request,
-            capabilities,
-        ),
+        PreparedMigration::prepare(&request, capabilities,),
         Err(MigrationError::RecompilationNotAllowed)
     ));
 }
@@ -1139,65 +1061,60 @@ fn required_recompilation_can_be_forbidden_by_policy() {
 
 #[test]
 fn checkpoint_validation_occurs_before_execution() {
-    let checkpoints = TestCheckpointProvider::usable();
-    let executor = TestExecutor::successful();
+    let checkpoints = Arc::new(TestCheckpointProvider::usable());
+    let executor = Arc::new(TestExecutor::successful());
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
-        checkpoints,
-        executor,
+        Arc::clone(&checkpoints),
+        Arc::clone(&executor),
         TestExecutionAdapter::successful(),
         TestVerifier::new(VerificationMode::Accepted),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
+    assert_eq!(checkpoints.calls(), 1);
+    assert_eq!(executor.calls().len(), 1);
 }
 
 #[test]
 fn unusable_checkpoint_prevents_destination_execution() {
-    let executor = TestExecutor::successful();
+    let executor = Arc::new(TestExecutor::successful());
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
         TestCheckpointProvider::unusable(),
-        executor,
+        Arc::clone(&executor),
         TestExecutionAdapter::successful(),
         TestVerifier::new(VerificationMode::Accepted),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Rejected
-    );
+    assert_eq!(outcome.status, MigrationStatus::Rejected);
     assert!(outcome.destination_execution.is_none());
+    assert!(executor.calls().is_empty());
 }
 
 #[test]
 fn checkpoint_provider_failure_prevents_execution() {
-    let executor = TestExecutor::successful();
+    let executor = Arc::new(TestExecutor::successful());
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
         TestCheckpointProvider::failing(),
-        executor,
+        Arc::clone(&executor),
         TestExecutionAdapter::successful(),
         TestVerifier::new(VerificationMode::Accepted),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Rejected
-    );
+    assert_eq!(outcome.status, MigrationStatus::Rejected);
     assert!(outcome.destination_execution.is_none());
+    assert!(executor.calls().is_empty());
 }
 
 // ============================================================================
@@ -1206,11 +1123,10 @@ fn checkpoint_provider_failure_prevents_execution() {
 
 #[test]
 fn destination_capabilities_are_requested_for_destination_target() {
-    let capabilities =
-        TestCapabilityProvider::new(default_capabilities());
+    let capabilities = Arc::new(TestCapabilityProvider::new(default_capabilities()));
 
     let service = make_service(
-        capabilities,
+        Arc::clone(&capabilities),
         TestCheckpointProvider::usable(),
         TestExecutor::successful(),
         TestExecutionAdapter::successful(),
@@ -1219,31 +1135,27 @@ fn destination_capabilities_are_requested_for_destination_target() {
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
+    assert_eq!(capabilities.calls(), vec![destination_target()]);
 }
 
 #[test]
 fn capability_provider_failure_prevents_execution() {
-    let executor = TestExecutor::successful();
+    let executor = Arc::new(TestExecutor::successful());
 
     let service = make_service(
         TestCapabilityProvider::failing(default_capabilities()),
         TestCheckpointProvider::usable(),
-        executor,
+        Arc::clone(&executor),
         TestExecutionAdapter::successful(),
         TestVerifier::new(VerificationMode::Accepted),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Rejected
-    );
+    assert_eq!(outcome.status, MigrationStatus::Rejected);
     assert!(outcome.destination_execution.is_none());
+    assert!(executor.calls().is_empty());
 }
 
 // ============================================================================
@@ -1254,15 +1166,11 @@ fn capability_provider_failure_prevents_execution() {
 fn authorization_denial_prevents_migration() {
     let authorizer = Arc::new(TestAuthorizer::denying());
 
-    let service =
-        successful_service().with_authorizer(authorizer.clone());
+    let service = successful_service().with_authorizer(authorizer.clone());
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Rejected
-    );
+    assert_eq!(outcome.status, MigrationStatus::Rejected);
     assert_eq!(authorizer.calls(), 1);
 }
 
@@ -1270,15 +1178,11 @@ fn authorization_denial_prevents_migration() {
 fn successful_authorization_allows_migration() {
     let authorizer = Arc::new(TestAuthorizer::allowing());
 
-    let service =
-        successful_service().with_authorizer(authorizer.clone());
+    let service = successful_service().with_authorizer(authorizer.clone());
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
     assert_eq!(authorizer.calls(), 1);
 }
 
@@ -1288,16 +1192,12 @@ fn successful_authorization_allows_migration() {
 
 #[test]
 fn cancellation_before_preparation_prevents_migration() {
-    let service = successful_service().with_cancellation(
-        Arc::new(TestCancellation { cancelled: true }),
-    );
+    let service =
+        successful_service().with_cancellation(Arc::new(TestCancellation { cancelled: true }));
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Cancelled
-    );
+    assert_eq!(outcome.status, MigrationStatus::Cancelled);
     assert!(outcome.destination_execution.is_none());
 }
 
@@ -1307,22 +1207,25 @@ fn cancellation_before_preparation_prevents_migration() {
 
 #[test]
 fn executor_receives_prepared_migration() {
-    let executor = TestExecutor::successful();
+    let executor = Arc::new(TestExecutor::successful());
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
         TestCheckpointProvider::usable(),
-        executor,
+        Arc::clone(&executor),
         TestExecutionAdapter::successful(),
         TestVerifier::new(VerificationMode::Accepted),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
+    let calls = executor.calls();
+    assert_eq!(calls.len(), 1);
+    let received = &calls[0].migration;
+    assert_eq!(received.source_target, source_target());
+    assert_eq!(received.destination_target, destination_target());
+    assert_eq!(received.migration_id, migration_id());
 }
 
 #[test]
@@ -1337,10 +1240,7 @@ fn executor_failure_is_not_success() {
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Failed
-    );
+    assert_eq!(outcome.status, MigrationStatus::Failed);
     assert!(!outcome.accepted());
     assert!(outcome.destination_execution.is_none());
 }
@@ -1361,10 +1261,7 @@ fn adapter_failure_is_not_success() {
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Failed
-    );
+    assert_eq!(outcome.status, MigrationStatus::Failed);
     assert!(!outcome.accepted());
 }
 
@@ -1374,9 +1271,7 @@ fn adapter_failure_is_not_success() {
 
 #[test]
 fn verification_is_mandatory_for_acceptance() {
-    let verifier = TestVerifier::new(
-        VerificationMode::Rejected,
-    );
+    let verifier = TestVerifier::new(VerificationMode::Rejected);
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
@@ -1388,10 +1283,7 @@ fn verification_is_mandatory_for_acceptance() {
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Escalated
-    );
+    assert_eq!(outcome.status, MigrationStatus::Escalated);
     assert!(!outcome.accepted());
 }
 
@@ -1407,10 +1299,7 @@ fn verification_failure_escalates() {
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Escalated
-    );
+    assert_eq!(outcome.status, MigrationStatus::Escalated);
     assert!(!outcome.accepted());
 }
 
@@ -1421,17 +1310,12 @@ fn invalid_verification_confidence_is_rejected() {
         TestCheckpointProvider::usable(),
         TestExecutor::successful(),
         TestExecutionAdapter::successful(),
-        TestVerifier::new(
-            VerificationMode::InvalidConfidence,
-        ),
+        TestVerifier::new(VerificationMode::InvalidConfidence),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Rejected
-    );
+    assert_eq!(outcome.status, MigrationStatus::Rejected);
     assert!(!outcome.accepted());
 }
 
@@ -1442,17 +1326,12 @@ fn degraded_execution_requires_explicit_policy_permission() {
         TestCheckpointProvider::usable(),
         TestExecutor::successful(),
         TestExecutionAdapter::successful(),
-        TestVerifier::new(
-            VerificationMode::AcceptedDegraded,
-        ),
+        TestVerifier::new(VerificationMode::AcceptedDegraded),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Escalated
-    );
+    assert_eq!(outcome.status, MigrationStatus::Escalated);
     assert!(!outcome.accepted());
 }
 
@@ -1466,17 +1345,12 @@ fn degraded_execution_can_be_explicitly_accepted() {
         TestCheckpointProvider::usable(),
         TestExecutor::successful(),
         TestExecutionAdapter::successful(),
-        TestVerifier::new(
-            VerificationMode::AcceptedDegraded,
-        ),
+        TestVerifier::new(VerificationMode::AcceptedDegraded),
     );
 
     let outcome = service.migrate(request);
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Degraded
-    );
+    assert_eq!(outcome.status, MigrationStatus::Degraded);
     assert!(outcome.accepted());
 }
 
@@ -1486,16 +1360,13 @@ fn degraded_execution_can_be_explicitly_accepted() {
 
 #[test]
 fn accepted_outcome_contains_destination_execution() {
-    let outcome = successful_service()
-        .migrate(valid_request());
+    let outcome = successful_service().migrate(valid_request());
+
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
 
     assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
-
-    assert_eq!(
-        outcome.destination_execution
+        outcome
+            .destination_execution
             .as_ref()
             .map(ExecutionId::as_str),
         Some(DESTINATION_EXECUTION_ID)
@@ -1504,13 +1375,9 @@ fn accepted_outcome_contains_destination_execution() {
 
 #[test]
 fn accepted_outcome_contains_verification() {
-    let outcome = successful_service()
-        .migrate(valid_request());
+    let outcome = successful_service().migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
 
     let verification = outcome
         .verification
@@ -1525,56 +1392,46 @@ fn accepted_outcome_contains_verification() {
 
 #[test]
 fn provenance_preserves_source_and_destination() {
-    let outcome = successful_service()
-        .migrate(valid_request());
+    let outcome = successful_service().migrate(valid_request());
 
-    let provenance: &MigrationProvenance =
-        &outcome.provenance;
+    let provenance: &MigrationProvenance = &outcome.provenance;
 
-    assert_eq!(
-        provenance.source_execution.as_str(),
-        SOURCE_EXECUTION_ID
-    );
-    assert_eq!(
-        provenance.source_target.as_str(),
-        SOURCE_TARGET_ID
-    );
+    assert_eq!(provenance.source_execution.as_str(), SOURCE_EXECUTION_ID);
+    assert_eq!(provenance.source_target.as_str(), SOURCE_TARGET_ID);
     assert_eq!(
         provenance.destination_target.as_str(),
         DESTINATION_TARGET_ID
     );
-    assert_eq!(
-        provenance.program.as_str(),
-        PROGRAM_ID
-    );
+    assert_eq!(provenance.program.as_str(), PROGRAM_ID);
 }
 
 #[test]
 fn caller_metadata_is_preserved_in_provenance() {
     let mut request = valid_request();
 
-    request.metadata.insert(
-        "trace_id".to_owned(),
-        "trace-001".to_owned(),
-    );
+    let _ = request
+        .metadata
+        .insert("trace_id".to_owned(), "trace-001".to_owned());
 
-    request.metadata.insert(
-        "reason".to_owned(),
-        "hardware-degradation".to_owned(),
-    );
+    let _ = request
+        .metadata
+        .insert("reason".to_owned(), "hardware-degradation".to_owned());
 
-    let outcome = successful_service()
-        .migrate(request);
+    let outcome = successful_service().migrate(request);
 
     assert_eq!(
-        outcome.provenance.metadata
+        outcome
+            .provenance
+            .metadata
             .get("trace_id")
             .map(String::as_str),
         Some("trace-001")
     );
 
     assert_eq!(
-        outcome.provenance.metadata
+        outcome
+            .provenance
+            .metadata
             .get("reason")
             .map(String::as_str),
         Some("hardware-degradation")
@@ -1593,20 +1450,14 @@ fn failure_preserves_source_provenance() {
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Failed
-    );
+    assert_eq!(outcome.status, MigrationStatus::Failed);
 
     assert_eq!(
         outcome.provenance.source_execution.as_str(),
         SOURCE_EXECUTION_ID
     );
 
-    assert_eq!(
-        outcome.provenance.source_target.as_str(),
-        SOURCE_TARGET_ID
-    );
+    assert_eq!(outcome.provenance.source_target.as_str(), SOURCE_TARGET_ID);
 }
 
 // ============================================================================
@@ -1617,20 +1468,13 @@ fn failure_preserves_source_provenance() {
 fn observer_receives_started_and_completed_events() {
     let observer = Arc::new(TestObserver::default());
 
-    let service =
-        successful_service().with_observer(observer.clone());
+    let service = successful_service().with_observer(observer.clone());
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        observer.started(),
-        vec![migration_id()]
-    );
+    assert_eq!(observer.started(), vec![migration_id()]);
 
-    assert_eq!(
-        observer.completed(),
-        vec![outcome]
-    );
+    assert_eq!(observer.completed(), vec![outcome]);
 }
 
 // ============================================================================
@@ -1640,58 +1484,33 @@ fn observer_receives_started_and_completed_events() {
 #[test]
 fn fixed_clock_makes_elapsed_observation_deterministic() {
     let clock = FixedClock {
-        time: UNIX_EPOCH
-            + Duration::from_secs(10_000),
+        time: UNIX_EPOCH + Duration::from_secs(10_000),
     };
 
-    let service =
-        successful_service().with_clock(Arc::new(clock));
+    let service = successful_service().with_clock(Arc::new(clock));
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.elapsed,
-        Some(Duration::ZERO)
-    );
+    assert_eq!(outcome.elapsed, Some(Duration::ZERO));
 }
 
 #[test]
 fn repeated_deterministic_migrations_preserve_semantics() {
-    let first = successful_service()
-        .migrate(valid_request());
+    let first = successful_service().migrate(valid_request());
 
-    let second = successful_service()
-        .migrate(valid_request());
+    let second = successful_service().migrate(valid_request());
 
-    assert_eq!(
-        first.migration_id,
-        second.migration_id
-    );
+    assert_eq!(first.migration_id, second.migration_id);
 
-    assert_eq!(
-        first.source_execution,
-        second.source_execution
-    );
+    assert_eq!(first.source_execution, second.source_execution);
 
-    assert_eq!(
-        first.source_target,
-        second.source_target
-    );
+    assert_eq!(first.source_target, second.source_target);
 
-    assert_eq!(
-        first.destination_target,
-        second.destination_target
-    );
+    assert_eq!(first.destination_target, second.destination_target);
 
-    assert_eq!(
-        first.status,
-        second.status
-    );
+    assert_eq!(first.status, second.status);
 
-    assert_eq!(
-        first.provenance,
-        second.provenance
-    );
+    assert_eq!(first.provenance, second.provenance);
 }
 
 // ============================================================================
@@ -1732,18 +1551,11 @@ fn active_statuses_are_not_terminal() {
 fn migration_contract_has_no_machine_size_limit() {
     let request = valid_request();
 
-    let prepared = PreparedMigration::prepare(
-        &request,
-        default_capabilities(),
-    )
-    .expect("valid migration must prepare");
+    let prepared = PreparedMigration::prepare(&request, default_capabilities())
+        .expect("valid migration must prepare");
 
     assert!(prepared.destination_capabilities.executable);
-    assert!(
-        prepared
-            .destination_capabilities
-            .semantic_compatibility
-    );
+    assert!(prepared.destination_capabilities.semantic_compatibility);
 }
 
 // ============================================================================
@@ -1752,21 +1564,18 @@ fn migration_contract_has_no_machine_size_limit() {
 
 #[test]
 fn implementation_identity_is_stable() {
-    let outcome = successful_service()
-        .migrate(valid_request());
+    let outcome = successful_service().migrate(valid_request());
 
     assert_eq!(
         outcome.provenance.implementation,
-        crate::quantum::resilience::recovery::migration::
-            MIGRATION_IMPLEMENTATION_ID
+        crate::quantum::resilience::recovery::migration::MIGRATION_IMPLEMENTATION_ID
     );
 }
 
 #[test]
 fn migration_contract_version_is_explicit() {
     assert_eq!(
-        crate::quantum::resilience::recovery::migration::
-            MIGRATION_CONTRACT_VERSION,
+        crate::quantum::resilience::recovery::migration::MIGRATION_CONTRACT_VERSION,
         1
     );
 }
@@ -1778,8 +1587,7 @@ fn migration_contract_version_is_explicit() {
 #[test]
 fn unix_timestamp_is_observability_only() {
     assert_eq!(
-        crate::quantum::resilience::recovery::migration::
-            unix_timestamp_millis(UNIX_EPOCH),
+        crate::quantum::resilience::recovery::migration::unix_timestamp_millis(UNIX_EPOCH),
         Some(0)
     );
 }
@@ -1790,13 +1598,9 @@ fn unix_timestamp_is_observability_only() {
 
 #[test]
 fn migration_is_accepted_only_when_all_required_verification_invariants_pass() {
-    let outcome = successful_service()
-        .migrate(valid_request());
+    let outcome = successful_service().migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
 
     let verification = outcome
         .verification
@@ -1817,22 +1621,27 @@ fn migration_is_accepted_only_when_all_required_verification_invariants_pass() {
 
 #[test]
 fn executor_is_invoked_only_after_validation_boundaries_pass() {
-    let executor = TestExecutor::successful();
+    let executor = Arc::new(TestExecutor::successful());
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
         TestCheckpointProvider::usable(),
-        executor,
+        Arc::clone(&executor),
         TestExecutionAdapter::successful(),
         TestVerifier::new(VerificationMode::Accepted),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
+    assert_eq!(executor.calls().len(), 1);
+
+    // A request that fails validation never reaches the executor.
+    let mut invalid = valid_request();
+    invalid.destination_target = invalid.source_target.clone();
+    let rejected = service.migrate(invalid);
+    assert_ne!(rejected.status, MigrationStatus::Accepted);
+    assert_eq!(executor.calls().len(), 1);
 }
 
 // ============================================================================
@@ -1841,12 +1650,11 @@ fn executor_is_invoked_only_after_validation_boundaries_pass() {
 
 #[test]
 fn checkpoint_provider_is_consulted_for_migration_state() {
-    let checkpoints =
-        TestCheckpointProvider::usable();
+    let checkpoints = Arc::new(TestCheckpointProvider::usable());
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
-        checkpoints,
+        Arc::clone(&checkpoints),
         TestExecutor::successful(),
         TestExecutionAdapter::successful(),
         TestVerifier::new(VerificationMode::Accepted),
@@ -1854,10 +1662,8 @@ fn checkpoint_provider_is_consulted_for_migration_state() {
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
+    assert_eq!(checkpoints.calls(), 1);
 }
 
 // ============================================================================
@@ -1866,23 +1672,20 @@ fn checkpoint_provider_is_consulted_for_migration_state() {
 
 #[test]
 fn verifier_is_called_for_successful_destination_execution() {
-    let verifier =
-        TestVerifier::new(VerificationMode::Accepted);
+    let verifier = Arc::new(TestVerifier::new(VerificationMode::Accepted));
 
     let service = make_service(
         TestCapabilityProvider::new(default_capabilities()),
         TestCheckpointProvider::usable(),
         TestExecutor::successful(),
         TestExecutionAdapter::successful(),
-        verifier,
+        Arc::clone(&verifier),
     );
 
     let outcome = service.migrate(valid_request());
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Accepted
-    );
+    assert_eq!(outcome.status, MigrationStatus::Accepted);
+    assert_eq!(verifier.calls(), 1);
 }
 
 // ============================================================================
@@ -1893,19 +1696,11 @@ fn verifier_is_called_for_successful_destination_execution() {
 fn request_contains_no_required_provider_specific_identity() {
     let request = valid_request();
 
-    assert_eq!(
-        request.source_target.as_str(),
-        SOURCE_TARGET_ID
-    );
+    assert_eq!(request.source_target.as_str(), SOURCE_TARGET_ID);
 
-    assert_eq!(
-        request.destination_target.as_str(),
-        DESTINATION_TARGET_ID
-    );
+    assert_eq!(request.destination_target.as_str(), DESTINATION_TARGET_ID);
 
-    assert!(
-        !request.metadata.contains_key("provider")
-    );
+    assert!(!request.metadata.contains_key("provider"));
 }
 
 // ============================================================================
@@ -1916,20 +1711,13 @@ fn request_contains_no_required_provider_specific_identity() {
 fn migration_never_accepts_arbitrary_unknown_quantum_state_transfer() {
     let mut request = valid_request();
 
-    request.quantum_state_transfer =
-        QuantumStateTransfer::ArbitraryUnknownState;
+    request.quantum_state_transfer = QuantumStateTransfer::ArbitraryUnknownState;
 
-    let outcome = successful_service()
-        .migrate(request);
+    let outcome = successful_service().migrate(request);
 
-    assert_eq!(
-        outcome.status,
-        MigrationStatus::Rejected
-    );
+    assert_eq!(outcome.status, MigrationStatus::Rejected);
 
-    assert!(
-        outcome.destination_execution.is_none()
-    );
+    assert!(outcome.destination_execution.is_none());
 }
 
 // ============================================================================
@@ -1938,13 +1726,9 @@ fn migration_never_accepts_arbitrary_unknown_quantum_state_transfer() {
 
 #[test]
 fn successful_migration_preserves_destination_target() {
-    let outcome = successful_service()
-        .migrate(valid_request());
+    let outcome = successful_service().migrate(valid_request());
 
-    assert_eq!(
-        outcome.destination_target.as_str(),
-        DESTINATION_TARGET_ID
-    );
+    assert_eq!(outcome.destination_target.as_str(), DESTINATION_TARGET_ID);
 
     assert_eq!(
         outcome.provenance.destination_target.as_str(),

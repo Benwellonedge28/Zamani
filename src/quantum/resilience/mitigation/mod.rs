@@ -586,21 +586,18 @@ pub mod strategy;
 /// Deterministic, policy-aware strategy selection.
 ///
 /// This module selects candidates but does not execute them.
-#[cfg(feature = "full")]
 pub mod selection;
 
 /// Measurement/readout error mitigation.
 ///
 /// Operates on measurement results and associated calibration/characterization
 /// contracts.
-#[cfg(feature = "full")]
 pub mod readout;
 
 /// Zero-noise extrapolation and related noise-scaling mechanisms.
 ///
 /// Execution variants and extrapolation choices remain configuration- and
 /// policy-driven.
-#[cfg(feature = "full")]
 pub mod zero_noise;
 
 /// Probabilistic error cancellation and related probabilistic mitigation
@@ -608,7 +605,6 @@ pub mod zero_noise;
 ///
 /// Sampling overhead and reconstruction behavior remain target- and
 /// policy-dependent.
-#[cfg(feature = "full")]
 pub mod probabilistic;
 
 /// Randomized compiling and twirling mechanisms.
@@ -620,13 +616,11 @@ pub mod twirling;
 ///
 /// Scheduling, timing, and pulse capabilities remain owned by their respective
 /// quantum subsystems.
-#[cfg(feature = "full")]
 pub mod dynamical_decoupling;
 
 /// Extension point for custom/provider-independent mitigation strategies.
 ///
 /// Custom implementations must still satisfy the common `strategy` contract.
-#[cfg(feature = "full")]
 pub mod custom;
 
 /// Execution orchestration for an already-selected mitigation strategy.
@@ -634,5 +628,4 @@ pub mod custom;
 /// Execution is intentionally declared after the domain/strategy modules in
 /// this composition boundary. It must consume contracts rather than define
 /// them.
-#[cfg(feature = "full")]
 pub mod executor;

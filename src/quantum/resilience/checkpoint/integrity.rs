@@ -242,7 +242,7 @@ use sha2::{Digest as Sha2Digest, Sha256};
 use sha3::Sha3_256;
 use thiserror::Error;
 
-use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode};
 
 use super::checkpoint::ArtifactId;
 
@@ -462,7 +462,11 @@ impl DigestBytes {
     }
 
     /// Creates a digest from a byte slice.
-    pub fn from_slice(bytes: &[u8]) -> Result<Self, IntegrityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: invalid digest representation.
+    pub const fn from_slice(bytes: &[u8]) -> Result<Self, IntegrityError> {
         if bytes.len() != 32 {
             return Err(IntegrityError::InvalidDigest);
         }
@@ -480,6 +484,10 @@ impl DigestBytes {
     }
 
     /// Parses a hexadecimal digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: invalid digest representation; or when `decode` fails.
     pub fn from_hex(value: &str) -> Result<Self, IntegrityError> {
         let decoded = hex::decode(value).map_err(|_| IntegrityError::InvalidDigest)?;
 
@@ -643,6 +651,7 @@ impl DigestHasher for Sha3_256Hasher {
 // ============================================================================
 
 /// Creates an incremental digest calculator.
+#[must_use]
 pub fn hasher_for(algorithm: DigestAlgorithm) -> Box<dyn DigestHasher> {
     match algorithm {
         DigestAlgorithm::Sha256 => Box::new(Sha256Hasher::new()),
@@ -670,6 +679,10 @@ pub fn digest_bytes(algorithm: DigestAlgorithm, bytes: &[u8]) -> Digest {
 ///
 /// The reader is consumed in bounded chunks. No complete artifact is
 /// materialized in memory.
+///
+/// # Errors
+///
+/// Returns an [`IntegrityError`] in these cases: input/output error while streaming bytes; arithmetic overflow; or when `read` fails.
 pub fn digest_reader<R: Read>(
     algorithm: DigestAlgorithm,
     mut reader: R,
@@ -764,7 +777,7 @@ pub struct ArtifactIntegrity {
 impl ArtifactIntegrity {
     /// Creates artifact integrity evidence.
     #[must_use]
-    pub fn new(artifact_id: ArtifactId, digest: Digest) -> Self {
+    pub const fn new(artifact_id: ArtifactId, digest: Digest) -> Self {
         Self {
             artifact_id,
             digest,
@@ -775,13 +788,16 @@ impl ArtifactIntegrity {
 
     /// Adds a declared byte length.
     #[must_use]
-    pub fn with_byte_length(mut self, byte_length: u64) -> Self {
+    pub const fn with_byte_length(mut self, byte_length: u64) -> Self {
         self.byte_length = Some(byte_length);
         self
     }
 
     /// Adds an opaque storage/content version.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity record is structurally invalid.
     pub fn with_content_version(
         mut self,
         version: impl Into<Arc<str>>,
@@ -806,6 +822,10 @@ impl ArtifactIntegrity {
     }
 
     /// Validates structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: unsupported digest algorithm; integrity record is structurally invalid.
     pub fn validate(&self) -> Result<(), IntegrityError> {
         if !self.digest.algorithm.is_supported() {
             return Err(IntegrityError::UnsupportedDigestAlgorithm(
@@ -874,6 +894,10 @@ impl CheckpointIntegrityRoot {
     }
 
     /// Validates the commitment metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: unsupported digest algorithm.
     pub fn validate(&self) -> Result<(), IntegrityError> {
         if !self.digest.algorithm.is_supported() {
             return Err(IntegrityError::UnsupportedDigestAlgorithm(
@@ -933,6 +957,10 @@ pub struct VerificationKey {
 
 impl VerificationKey {
     /// Creates an Ed25519 verification key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity record is structurally invalid; invalid public key representation; or when `from_bytes` fails.
     pub fn ed25519(
         key_id: impl Into<Arc<str>>,
         public_key: [u8; ED25519_PUBLIC_KEY_BYTES],
@@ -961,6 +989,10 @@ impl VerificationKey {
     }
 
     /// Validates the public key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: invalid public key representation; or when `from_bytes` fails.
     pub fn validate(&self) -> Result<(), IntegrityError> {
         match self.algorithm {
             SignatureAlgorithm::Ed25519 => {
@@ -994,11 +1026,44 @@ pub struct IntegritySignature {
     pub public_key: [u8; ED25519_PUBLIC_KEY_BYTES],
 
     /// Signature bytes.
+    #[serde(with = "signature_bytes")]
     pub signature: [u8; ED25519_SIGNATURE_BYTES],
+}
+
+/// Serde support for the 64-byte signature, which is longer than the arrays
+/// serde handles natively. It is written as a byte sequence and its length is
+/// checked when read back.
+mod signature_bytes {
+    use serde::de::Error as _;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::ED25519_SIGNATURE_BYTES;
+
+    pub fn serialize<S: Serializer>(
+        value: &[u8; ED25519_SIGNATURE_BYTES],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        value.as_slice().serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<[u8; ED25519_SIGNATURE_BYTES], D::Error> {
+        let bytes = Vec::<u8>::deserialize(deserializer)?;
+        let length = bytes.len();
+
+        bytes
+            .try_into()
+            .map_err(|_| D::Error::invalid_length(length, &"a 64-byte Ed25519 signature"))
+    }
 }
 
 impl IntegritySignature {
     /// Creates an Ed25519 integrity signature record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity record is structurally invalid; invalid public key representation; or when `from_bytes` fails.
     pub fn ed25519(
         key_id: impl Into<Arc<str>>,
         public_key: [u8; ED25519_PUBLIC_KEY_BYTES],
@@ -1023,6 +1088,10 @@ impl IntegritySignature {
     }
 
     /// Verifies this signature over the supplied message.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: invalid public key representation; signature verification failed; or when `from_bytes` fails.
     pub fn verify(&self, message: &[u8]) -> Result<(), IntegrityError> {
         match self.algorithm {
             SignatureAlgorithm::Ed25519 => {
@@ -1038,6 +1107,10 @@ impl IntegritySignature {
     }
 
     /// Validates the structural representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity record is structurally invalid; invalid public key representation; or when `from_bytes` fails.
     pub fn validate(&self) -> Result<(), IntegrityError> {
         if self.key_id.trim().is_empty() {
             return Err(IntegrityError::InvalidRecord(
@@ -1107,6 +1180,10 @@ impl IntegrityEvidence {
     }
 
     /// Validates the evidence structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: unsupported digest algorithm; or when `validate` fails.
     pub fn validate(&self) -> Result<(), IntegrityError> {
         if !self.digest.algorithm.is_supported() {
             return Err(IntegrityError::UnsupportedDigestAlgorithm(
@@ -1195,6 +1272,10 @@ pub struct IntegrityPolicy {
 
 impl IntegrityPolicy {
     /// Creates a digest-only policy for one or more algorithms.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity policy is structurally invalid.
     pub fn new(
         requirement: IntegrityRequirement,
         allowed_digest_algorithms: impl IntoIterator<Item = DigestAlgorithm>,
@@ -1220,6 +1301,10 @@ impl IntegrityPolicy {
     }
 
     /// Adds allowed signature algorithms.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] when the value is rejected.
     pub fn with_signature_algorithms(
         mut self,
         algorithms: impl IntoIterator<Item = SignatureAlgorithm>,
@@ -1235,6 +1320,10 @@ impl IntegrityPolicy {
     }
 
     /// Requires a particular verification-key identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity policy is structurally invalid.
     pub fn with_expected_key_id(
         mut self,
         key_id: impl Into<Arc<str>>,
@@ -1254,6 +1343,10 @@ impl IntegrityPolicy {
     }
 
     /// Validates policy invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity policy is structurally invalid.
     pub fn validate(&self) -> Result<(), IntegrityError> {
         if self.allowed_digest_algorithms.is_empty() {
             return Err(IntegrityError::InvalidPolicy(
@@ -1368,6 +1461,10 @@ pub struct IntegrityVerifier {
 
 impl IntegrityVerifier {
     /// Creates a verifier from a validated policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] when `validate` fails.
     pub fn new(policy: IntegrityPolicy) -> Result<Self, IntegrityError> {
         policy.validate()?;
 
@@ -1376,11 +1473,15 @@ impl IntegrityVerifier {
 
     /// Returns the policy.
     #[must_use]
-    pub fn policy(&self) -> &IntegrityPolicy {
+    pub const fn policy(&self) -> &IntegrityPolicy {
         &self.policy
     }
 
     /// Verifies digest evidence for an in-memory byte slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity policy is structurally invalid; arithmetic overflow.
     pub fn verify_bytes(
         &self,
         bytes: &[u8],
@@ -1410,6 +1511,10 @@ impl IntegrityVerifier {
     }
 
     /// Verifies a streamed artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity policy is structurally invalid; or when `digest_reader` fails.
     pub fn verify_reader<R: Read>(
         &self,
         reader: R,
@@ -1434,6 +1539,14 @@ impl IntegrityVerifier {
     }
 
     /// Verifies a complete integrity evidence record against bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity policy is structurally invalid; signature verification failed; required integrity evidence is missing; digest verification failed; arithmetic overflow; or when `validate` or `verify` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn verify_evidence(
         &self,
         bytes: &[u8],
@@ -1618,12 +1731,22 @@ pub fn canonical_digest_signing_message(digest: &Digest) -> Vec<u8> {
 /// calculated integrity records into this builder.
 ///
 /// The builder does not impose an artifact-count limit.
-#[derive(Debug)]
 pub struct IntegrityCommitmentBuilder {
     algorithm: DigestAlgorithm,
     hasher: Box<dyn DigestHasher>,
     artifact_count: u64,
     total_byte_length: u64,
+}
+
+impl fmt::Debug for IntegrityCommitmentBuilder {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("IntegrityCommitmentBuilder")
+            .field("algorithm", &self.algorithm)
+            .field("artifact_count", &self.artifact_count)
+            .field("total_byte_length", &self.total_byte_length)
+            .finish_non_exhaustive()
+    }
 }
 
 impl IntegrityCommitmentBuilder {
@@ -1648,6 +1771,10 @@ impl IntegrityCommitmentBuilder {
     ///
     /// The caller is responsible for supplying artifacts in the canonical
     /// manifest order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegrityError`] in these cases: integrity record is structurally invalid; arithmetic overflow; or when `validate` fails.
     pub fn add_artifact(&mut self, artifact: &ArtifactIntegrity) -> Result<(), IntegrityError> {
         artifact.validate()?;
 
@@ -1708,6 +1835,10 @@ impl IntegrityCommitmentBuilder {
 
 /// Calculates an artifact digest and returns complete artifact integrity
 /// evidence.
+///
+/// # Errors
+///
+/// Returns an [`IntegrityError`] in these cases: arithmetic overflow; or when `validate` fails.
 pub fn calculate_artifact_integrity(
     artifact_id: ArtifactId,
     algorithm: DigestAlgorithm,
@@ -1717,13 +1848,18 @@ pub fn calculate_artifact_integrity(
 
     let byte_length = u64::try_from(bytes.len()).map_err(|_| IntegrityError::ArithmeticOverflow)?;
 
-    ArtifactIntegrity::new(artifact_id, digest)
-        .with_byte_length(byte_length)
-        .validate()
-        .map(|_| ArtifactIntegrity::new(artifact_id, digest).with_byte_length(byte_length))
+    let integrity = ArtifactIntegrity::new(artifact_id, digest).with_byte_length(byte_length);
+
+    integrity.validate()?;
+
+    Ok(integrity)
 }
 
 /// Calculates artifact integrity from a stream.
+///
+/// # Errors
+///
+/// Returns an [`IntegrityError`] when `digest_reader` or `validate` fails.
 pub fn calculate_artifact_integrity_reader<R: Read>(
     artifact_id: ArtifactId,
     algorithm: DigestAlgorithm,
@@ -1731,15 +1867,19 @@ pub fn calculate_artifact_integrity_reader<R: Read>(
 ) -> Result<ArtifactIntegrity, IntegrityError> {
     let result = digest_reader(algorithm, reader)?;
 
-    ArtifactIntegrity::new(artifact_id, result.digest)
-        .with_byte_length(result.byte_count)
-        .validate()
-        .map(|_| {
-            ArtifactIntegrity::new(artifact_id, result.digest).with_byte_length(result.byte_count)
-        })
+    let integrity =
+        ArtifactIntegrity::new(artifact_id, result.digest).with_byte_length(result.byte_count);
+
+    integrity.validate()?;
+
+    Ok(integrity)
 }
 
 /// Verifies a byte slice against an expected digest.
+///
+/// # Errors
+///
+/// Returns an [`IntegrityError`] in these cases: digest verification failed; arithmetic overflow.
 pub fn verify_bytes_against_digest(
     bytes: &[u8],
     expected: &Digest,
@@ -1762,6 +1902,10 @@ pub fn verify_bytes_against_digest(
 }
 
 /// Verifies a reader against an expected digest.
+///
+/// # Errors
+///
+/// Returns an [`IntegrityError`] in these cases: digest verification failed; or when `digest_reader` fails.
 pub fn verify_reader_against_digest<R: Read>(
     reader: R,
     expected: &Digest,

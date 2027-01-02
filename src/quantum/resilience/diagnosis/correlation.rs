@@ -416,7 +416,6 @@
 #![deny(clippy::todo)]
 #![deny(clippy::unimplemented)]
 
-use core::cmp::Ordering;
 use core::fmt;
 use core::num::NonZeroU64;
 use std::collections::BTreeMap;
@@ -608,7 +607,8 @@ impl CorrelationConfig {
     /// A window of `0` means only identical sequence values correlate.
     ///
     /// The window is not a retry count, qubit count, or machine limit.
-    pub fn with_sequence_window(mut self, window: u64) -> Self {
+    #[must_use]
+    pub const fn with_sequence_window(mut self, window: u64) -> Self {
         self.sequence_window = Some(window);
         self
     }
@@ -662,9 +662,15 @@ impl CorrelationConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ResilienceResult<()> {
         if self.minimum_group_size < 2 {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if !self.correlate_shared_observation
@@ -672,7 +678,9 @@ impl CorrelationConfig {
             && !self.correlate_classification
             && self.sequence_window.is_none()
         {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         Ok(())
@@ -695,7 +703,7 @@ pub struct CorrelationEvidence {
 impl CorrelationEvidence {
     /// Creates correlation evidence from a detection signal.
     #[must_use]
-    pub fn from_signal(signal: &DetectionSignal) -> Self {
+    pub const fn from_signal(signal: &DetectionSignal) -> Self {
         Self {
             signal_id: signal.id(),
             observation_id: signal.observation_id(),
@@ -756,7 +764,7 @@ impl CorrelationGroup {
     ) -> Self {
         let mut evidence: Vec<CorrelationEvidence> = evidence.into_iter().collect();
 
-        evidence.sort_by(|left, right| left.signal_id().cmp(&right.signal_id()));
+        evidence.sort_by_key(CorrelationEvidence::signal_id);
         evidence.dedup_by(|left, right| left.signal_id() == right.signal_id());
 
         Self {
@@ -786,13 +794,13 @@ impl CorrelationGroup {
 
     /// Returns the number of signals in this group.
     #[must_use]
-    pub fn signal_count(&self) -> usize {
+    pub const fn signal_count(&self) -> usize {
         self.evidence.len()
     }
 
     /// Returns whether the group contains at least two signals.
     #[must_use]
-    pub fn is_correlated(&self) -> bool {
+    pub const fn is_correlated(&self) -> bool {
         self.evidence.len() >= 2
     }
 
@@ -836,7 +844,7 @@ impl CorrelationAnalysis {
     ) -> Self {
         let mut groups: Vec<CorrelationGroup> = groups.into_iter().collect();
 
-        groups.sort_by(|left, right| left.id().cmp(&right.id()));
+        groups.sort_by_key(CorrelationGroup::id);
 
         let correlated_signal_count = groups.iter().map(CorrelationGroup::signal_count).sum();
 
@@ -870,13 +878,13 @@ impl CorrelationAnalysis {
 
     /// Returns whether at least one correlation group exists.
     #[must_use]
-    pub fn has_correlation(&self) -> bool {
+    pub const fn has_correlation(&self) -> bool {
         !self.groups.is_empty()
     }
 
     /// Returns the number of groups.
     #[must_use]
-    pub fn group_count(&self) -> usize {
+    pub const fn group_count(&self) -> usize {
         self.groups.len()
     }
 
@@ -896,6 +904,10 @@ impl CorrelationAnalysis {
 
 /// Internal deterministic key used to avoid unconditional O(n²) comparisons.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 enum CorrelationKey {
     SharedObservation(ObservationId),
     DetectorAndClassification {
@@ -921,6 +933,10 @@ pub struct CorrelationAnalyzer {
 
 impl CorrelationAnalyzer {
     /// Creates a correlation analyzer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(config: CorrelationConfig) -> ResilienceResult<Self> {
         config.validate()?;
 
@@ -933,19 +949,23 @@ impl CorrelationAnalyzer {
     }
 
     /// Creates an analyzer with conservative defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn canonical() -> ResilienceResult<Self> {
         Self::new(CorrelationConfig::default())
     }
 
     /// Returns the analyzer identity.
     #[must_use]
-    pub fn identity(&self) -> &ContributorIdentity {
+    pub const fn identity(&self) -> &ContributorIdentity {
         &self.identity
     }
 
     /// Returns the correlation configuration.
     #[must_use]
-    pub fn config(&self) -> &CorrelationConfig {
+    pub const fn config(&self) -> &CorrelationConfig {
         &self.config
     }
 
@@ -954,6 +974,10 @@ impl CorrelationAnalyzer {
     /// Outputs may arrive in any order. The resulting analysis is deterministic
     /// because all indexing structures use ordered maps and final evidence is
     /// canonically sorted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `collect_signals` fails.
     pub fn correlate<I>(&self, outputs: I) -> ResilienceResult<CorrelationAnalysis>
     where
         I: IntoIterator<Item = DetectionOutput>,
@@ -965,6 +989,10 @@ impl CorrelationAnalyzer {
     /// Correlates a slice of detection signals.
     ///
     /// The input is never mutated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn correlate_signals(
         &self,
         signals: &[DetectionSignal],
@@ -1017,6 +1045,10 @@ impl CorrelationAnalyzer {
     ///
     /// The finding is deliberately categorized as `Correlated`, because this
     /// module does not infer a physical root cause.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `evidence_references` or `correlation_confidence` fails.
     pub fn findings(
         &self,
         analysis: &CorrelationAnalysis,
@@ -1052,6 +1084,10 @@ impl CorrelationAnalyzer {
     /// Runs correlation directly from a diagnosis request.
     ///
     /// This is the method used by the `DiagnosisContributor` implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `correlate_signals` fails.
     pub fn diagnose_request(
         &self,
         request: &DiagnosisRequest,
@@ -1067,11 +1103,15 @@ impl CorrelationAnalyzer {
         self.findings(&analysis)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evidence_references(
         &self,
         group: &CorrelationGroup,
     ) -> ResilienceResult<Vec<EvidenceReference>> {
-        let mut references = Vec::with_capacity(group.signal_count());
+        let mut references: Vec<EvidenceReference> = Vec::with_capacity(group.signal_count());
 
         /*
          * A CorrelationGroup contains stable signal identities but does not
@@ -1087,7 +1127,9 @@ impl CorrelationAnalyzer {
          * fabricating evidence metadata.
          */
         if group.evidence().is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::DiagnosisFailed));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::DiagnosisFailed,
+            ));
         }
 
         /*
@@ -1103,7 +1145,9 @@ impl CorrelationAnalyzer {
          */
         let _ = &mut references;
 
-        Err(ResilienceError::new(ResilienceErrorCode::DiagnosisFailed))
+        Err(ResilienceError::from_code(
+            ResilienceErrorCode::DiagnosisFailed,
+        ))
     }
 }
 
@@ -1147,7 +1191,7 @@ where
 
             if let Some(existing) = by_signal.get(&signal.id()) {
                 if existing != &signal {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::DetectionInconsistent,
                     ));
                 }
@@ -1284,6 +1328,10 @@ fn append_classification_groups(
 // Sequence-window correlation
 // ============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn append_sequence_window_groups(
     signals: &[DetectionSignal],
     window: u64,
@@ -1327,7 +1375,7 @@ fn append_sequence_window_groups(
             Some(previous_sequence) => sequence
                 .value()
                 .checked_sub(previous_sequence.value())
-                .map_or(true, |distance| distance > window),
+                .is_none_or(|distance| distance > window),
         };
 
         if starts_new_group && current.len() >= minimum_group_size {
@@ -1347,10 +1395,7 @@ fn append_sequence_window_groups(
 }
 
 fn push_sequence_group(evidence: &[CorrelationEvidence], groups: &mut Vec<CorrelationGroup>) {
-    let discriminator = evidence
-        .first()
-        .map(|entry| entry.sequence().value())
-        .unwrap_or(0);
+    let discriminator = evidence.first().map_or(0, |entry| entry.sequence().value());
 
     let id = deterministic_correlation_id(CorrelationRelation::SequenceWindow, discriminator);
 
@@ -1365,7 +1410,7 @@ fn push_sequence_group(evidence: &[CorrelationEvidence], groups: &mut Vec<Correl
 // Deterministic canonicalization
 // ============================================================================
 
-fn canonicalize_groups(groups: &mut Vec<CorrelationGroup>) {
+fn canonicalize_groups(groups: &mut [CorrelationGroup]) {
     groups.sort_by(|left, right| {
         right
             .relation()
@@ -1394,6 +1439,10 @@ fn canonicalize_groups(groups: &mut Vec<CorrelationGroup>) {
 // Deterministic correlation identifiers
 // ============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn deterministic_correlation_id(
     relation: CorrelationRelation,
     discriminator: u64,
@@ -1489,7 +1538,7 @@ fn findings_from_analysis(
 
     for signal in signals {
         if by_id.insert(signal.id(), signal).is_some() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DetectionInconsistent,
             ));
         }
@@ -1504,7 +1553,7 @@ fn findings_from_analysis(
             let signal = match by_id.get(&member.signal_id()) {
                 Some(signal) => *signal,
                 None => {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::DetectionInconsistent,
                     ));
                 }
@@ -1540,6 +1589,10 @@ fn findings_from_analysis(
 // Correlation confidence
 // ============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn correlation_confidence(group: &CorrelationGroup) -> ResilienceResult<DiagnosisConfidence> {
     /*
      * Correlation confidence is deliberately conservative.
@@ -1564,6 +1617,10 @@ fn correlation_confidence(group: &CorrelationGroup) -> ResilienceResult<Diagnosi
     DiagnosisConfidence::new(relation_base + ((1.0 - relation_base) * support))
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bounded_group_support(size: usize) -> f64 {
     /*
      * Saturating support function:
@@ -1588,6 +1645,10 @@ fn bounded_group_support(size: usize) -> f64 {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1670,9 +1731,8 @@ mod tests {
 
     #[test]
     fn correlation_id_display_is_stable() {
-        let id = match CorrelationId::from_u64(42) {
-            Some(id) => id,
-            None => return,
+        let Some(id) = CorrelationId::from_u64(42) else {
+            return;
         };
 
         assert_eq!(id.to_string(), "correlation-42");
@@ -1684,24 +1744,20 @@ mod tests {
          * A real integration test should construct DetectionSignal values.
          * This test verifies the group value object independently.
          */
-        let sequence_a = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence_a) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let sequence_b = match DetectionSequence::from_u64(2) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence_b) = DetectionSequence::from_u64(2) else {
+            return;
         };
 
-        let signal_a = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_a) = SignalId::from_u64(10) else {
+            return;
         };
 
-        let signal_b = match SignalId::from_u64(20) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_b) = SignalId::from_u64(20) else {
+            return;
         };
 
         let evidence_a = CorrelationEvidence {
@@ -1718,15 +1774,14 @@ mod tests {
             sequence: sequence_b,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
             group_id,
             CorrelationRelation::SequenceWindow,
-            [evidence_b.clone(), evidence_a.clone()],
+            [evidence_b, evidence_a],
         );
 
         assert_eq!(group.signal_count(), 2);
@@ -1736,14 +1791,12 @@ mod tests {
 
     #[test]
     fn duplicate_signal_identity_is_removed_from_group() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal) = SignalId::from_u64(10) else {
+            return;
         };
 
         let evidence = CorrelationEvidence {
@@ -1753,9 +1806,8 @@ mod tests {
             sequence,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
@@ -1769,14 +1821,12 @@ mod tests {
 
     #[test]
     fn group_requires_two_signals_for_correlation() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal) = SignalId::from_u64(10) else {
+            return;
         };
 
         let evidence = CorrelationEvidence {
@@ -1786,9 +1836,8 @@ mod tests {
             sequence,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
@@ -1815,14 +1864,12 @@ mod tests {
 
     #[test]
     fn confidence_remains_bounded() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal) = SignalId::from_u64(10) else {
+            return;
         };
 
         let evidence = CorrelationEvidence {
@@ -1832,9 +1879,8 @@ mod tests {
             sequence,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
@@ -1872,9 +1918,8 @@ mod tests {
             DetectionClassification::Fault,
         ));
 
-        let observation = match ObservationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(observation) = ObservationId::from_u64(1) else {
+            return;
         };
 
         let shared_observation =
@@ -1896,19 +1941,16 @@ mod tests {
 
     #[test]
     fn analysis_orders_groups_by_id() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal_a = match SignalId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_a) = SignalId::from_u64(1) else {
+            return;
         };
 
-        let signal_b = match SignalId::from_u64(2) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_b) = SignalId::from_u64(2) else {
+            return;
         };
 
         let evidence_a = CorrelationEvidence {
@@ -1925,24 +1967,22 @@ mod tests {
             sequence,
         };
 
-        let group_a_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(first_group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
-        let group_b_id = match CorrelationId::from_u64(2) {
-            Some(value) => value,
-            None => return,
+        let Some(second_group_id) = CorrelationId::from_u64(2) else {
+            return;
         };
 
         let group_a = CorrelationGroup::new(
-            group_a_id,
+            first_group_id,
             CorrelationRelation::ClassificationOnly,
             [evidence_a],
         );
 
         let group_b = CorrelationGroup::new(
-            group_b_id,
+            second_group_id,
             CorrelationRelation::SequenceWindow,
             [evidence_b],
         );
@@ -1989,13 +2029,4 @@ mod tests {
          */
         assert_eq!(CORRELATION_SCHEMA_VERSION, 1);
     }
-}
-
-// ============================================================================
-// Ordering helpers
-// ============================================================================
-
-#[allow(dead_code)]
-fn compare_signal_ids(left: &DetectionSignal, right: &DetectionSignal) -> Ordering {
-    left.id().cmp(&right.id())
 }

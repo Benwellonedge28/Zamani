@@ -530,6 +530,10 @@ impl fmt::Display for RetryDecision {
 ///
 /// The retry policy should already have been evaluated by the planning layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RetryRequest {
     /// Stable execution identity.
     execution_id: String,
@@ -711,6 +715,10 @@ impl RetryRequest {
 
 /// Builder for [`RetryRequest`].
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RetryRequestBuilder {
     execution_id: String,
     operation_id: String,
@@ -818,12 +826,17 @@ impl RetryRequestBuilder {
     }
 
     /// Sets an opaque idempotency key.
+    #[must_use]
     pub fn idempotency_key(mut self, value: impl Into<String>) -> Self {
         self.idempotency_key = Some(value.into());
         self
     }
 
     /// Builds the immutable request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RetryError`] in these cases: execution identity is empty; logical operation identity is empty; A retry request incorrectly used the initial attempt number; idempotency key was supplied but empty.
     pub fn build(self) -> Result<RetryRequest, RetryError> {
         if self.execution_id.is_empty() {
             return Err(RetryError::EmptyExecutionId);
@@ -1077,6 +1090,10 @@ pub trait RetryExecutionBoundary: Send + Sync {
     ///
     /// Implementations MUST distinguish an accepted submission whose outcome
     /// is unknown from a submission that definitely never occurred.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn execute_retry(
         &self,
         request: &RetryRequest,
@@ -1210,6 +1227,10 @@ where
     ///
     /// The caller is responsible for waiting according to the returned
     /// execution status and, if necessary, asking the planner for a new plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RetryError`] in these cases: previous execution succeeded; previous execution outcome is unknown; retry was not authorized by policy; the underlying execution boundary failed; or when `validate_request` fails.
     pub fn execute(&self, request: &RetryRequest) -> Result<RetryExecutionResult, RetryError> {
         validate_request(request)?;
 
@@ -1233,7 +1254,9 @@ where
         let boundary_result = self
             .boundary
             .execute_retry(request)
-            .map_err(RetryError::Boundary)?;
+            // The boundary's error type is only required to display itself,
+            // so it is carried as a boxed error holding its message.
+            .map_err(|error| RetryError::Boundary(error.to_string().into()))?;
 
         let result = match boundary_result {
             RetryBoundaryOutcome::Succeeded(_) => RetryExecutionResult::success(request, None),

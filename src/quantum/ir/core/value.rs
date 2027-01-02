@@ -568,7 +568,10 @@ impl PartialOrd for FiniteFloat {
 
 impl Ord for FiniteFloat {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.partial_cmp(other).unwrap_or(Ordering::Equal)
+        // Equality is bitwise, so the IEEE total order is the consistent
+        // ordering: it separates -0.0 from 0.0 exactly as `eq` does.
+        // (Calling `partial_cmp` here would recurse forever.)
+        self.0.total_cmp(&other.0)
     }
 }
 
@@ -2862,6 +2865,20 @@ impl From<ValueId> for Value {
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finite_float_ordering_terminates_and_matches_equality() {
+        let negative = FiniteFloat::new(-1.5).expect("finite");
+        let negative_zero = FiniteFloat::new(-0.0).expect("finite");
+        let zero = FiniteFloat::new(0.0).expect("finite");
+        let positive = FiniteFloat::new(2.0).expect("finite");
+
+        assert!(negative < negative_zero);
+        assert!(negative_zero < zero);
+        assert!(zero < positive);
+        assert_eq!(zero.cmp(&zero), Ordering::Equal);
+        assert_ne!(negative_zero, zero);
+    }
 
     #[test]
     fn finite_float_rejects_nan() {

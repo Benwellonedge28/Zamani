@@ -1335,13 +1335,8 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-#[cfg(feature = "full")]
 pub mod consensus;
-#[cfg(feature = "full")]
 pub mod coordinator;
-#[cfg(feature = "full")]
 pub mod distributed;
-#[cfg(feature = "full")]
 pub mod lease;
-#[cfg(feature = "full")]
 pub mod ownership;

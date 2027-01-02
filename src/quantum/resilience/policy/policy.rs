@@ -306,6 +306,7 @@ pub enum PolicyAction {
 
 impl PolicyAction {
     /// Stable machine-readable action name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Continue => "continue",
@@ -328,6 +329,7 @@ impl PolicyAction {
     }
 
     /// Returns whether this action modifies the physical execution strategy.
+    #[must_use]
     pub const fn is_adaptation(self) -> bool {
         matches!(
             self,
@@ -342,6 +344,7 @@ impl PolicyAction {
     }
 
     /// Returns whether this action is a recovery operation.
+    #[must_use]
     pub const fn is_recovery(self) -> bool {
         matches!(
             self,
@@ -355,16 +358,19 @@ impl PolicyAction {
     }
 
     /// Returns whether this action invokes mitigation.
+    #[must_use]
     pub const fn is_mitigation(self) -> bool {
         matches!(self, Self::Mitigate)
     }
 
     /// Returns whether this action requires another authority.
+    #[must_use]
     pub const fn is_escalation(self) -> bool {
         matches!(self, Self::Escalate)
     }
 
     /// Returns whether this action explicitly rejects execution/result.
+    #[must_use]
     pub const fn is_rejection(self) -> bool {
         matches!(self, Self::Reject)
     }
@@ -407,6 +413,7 @@ pub enum PolicyOutcome {
 
 impl PolicyOutcome {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Allow => "allow",
@@ -420,6 +427,7 @@ impl PolicyOutcome {
     }
 
     /// Returns whether this outcome permits autonomous continuation.
+    #[must_use]
     pub const fn permits_autonomous_continuation(self) -> bool {
         matches!(
             self,
@@ -428,11 +436,13 @@ impl PolicyOutcome {
     }
 
     /// Returns whether this outcome requires escalation.
+    #[must_use]
     pub const fn requires_escalation(self) -> bool {
         matches!(self, Self::Escalate)
     }
 
     /// Returns whether this outcome rejects the execution/result.
+    #[must_use]
     pub const fn rejects(self) -> bool {
         matches!(self, Self::Reject)
     }
@@ -519,6 +529,7 @@ pub enum PolicyReason {
 
 impl PolicyReason {
     /// Stable machine-readable reason name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NoInterventionRequired => "no_intervention_required",
@@ -580,6 +591,15 @@ impl PolicyConfidence {
     /// Creates confidence from a normalized floating-point value.
     ///
     /// NaN and infinite values are rejected.
+    #[must_use]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn from_f64(value: f64) -> Option<Self> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
             return None;
@@ -598,6 +618,7 @@ impl PolicyConfidence {
     /// Creates confidence from a numerator and denominator.
     ///
     /// `denominator == 0` is rejected.
+    #[must_use]
     pub fn from_ratio(numerator: u64, denominator: u64) -> Option<Self> {
         if denominator == 0 || numerator > denominator {
             return None;
@@ -611,21 +632,25 @@ impl PolicyConfidence {
     }
 
     /// Returns the normalized confidence as `f64`.
+    #[must_use]
     pub fn as_f64(self) -> f64 {
         f64::from(self.0) / f64::from(Self::SCALE)
     }
 
     /// Returns whether confidence is exactly zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether confidence is maximal.
+    #[must_use]
     pub const fn is_max(self) -> bool {
         self.0 == Self::SCALE
     }
 
     /// Returns the internal normalized representation.
+    #[must_use]
     pub const fn units(self) -> u32 {
         self.0
     }
@@ -660,6 +685,7 @@ pub enum EvidenceTrust {
 
 impl EvidenceTrust {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -670,11 +696,13 @@ impl EvidenceTrust {
     }
 
     /// Returns whether the evidence is trusted.
+    #[must_use]
     pub const fn is_trusted(self) -> bool {
         matches!(self, Self::Trusted)
     }
 
     /// Returns whether the evidence is unsafe for autonomous action.
+    #[must_use]
     pub const fn is_unsafe(self) -> bool {
         matches!(self, Self::Unknown | Self::Untrusted | Self::Conflicting)
     }
@@ -728,6 +756,7 @@ pub enum DiagnosisState {
 
 impl DiagnosisState {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -743,6 +772,7 @@ impl DiagnosisState {
     }
 
     /// Returns whether intervention is explicitly required.
+    #[must_use]
     pub const fn requires_intervention(self) -> bool {
         matches!(
             self,
@@ -755,6 +785,7 @@ impl DiagnosisState {
 
     /// Returns whether autonomous action is inherently unsafe without more
     /// evidence.
+    #[must_use]
     pub const fn requires_additional_evidence(self) -> bool {
         matches!(self, Self::Conflicting | Self::Unknown)
     }
@@ -795,6 +826,7 @@ pub enum VerificationState {
 
 impl VerificationState {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NotPerformed => "not_performed",
@@ -807,11 +839,13 @@ impl VerificationState {
     }
 
     /// Returns whether the result is verified.
+    #[must_use]
     pub const fn is_verified(self) -> bool {
         matches!(self, Self::Verified | Self::VerifiedDegraded)
     }
 
     /// Returns whether verification definitively failed.
+    #[must_use]
     pub const fn is_failed(self) -> bool {
         matches!(self, Self::Failed)
     }
@@ -850,6 +884,7 @@ pub enum CapabilityState {
 
 impl CapabilityState {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -860,6 +895,7 @@ impl CapabilityState {
     }
 
     /// Returns whether the capability can currently be relied upon.
+    #[must_use]
     pub const fn is_available(self) -> bool {
         matches!(self, Self::Available)
     }
@@ -900,6 +936,7 @@ pub enum ResourceState {
 
 impl ResourceState {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -911,6 +948,7 @@ impl ResourceState {
     }
 
     /// Returns whether resources are definitely available.
+    #[must_use]
     pub const fn is_available(self) -> bool {
         matches!(self, Self::Available)
     }
@@ -948,6 +986,7 @@ pub struct PolicyBudgetState {
 
 impl PolicyBudgetState {
     /// Creates an unbounded budget state.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             retry_remaining: None,
@@ -958,6 +997,7 @@ impl PolicyBudgetState {
     }
 
     /// Creates a budget state.
+    #[must_use]
     pub const fn new(
         retry_remaining: Option<NonZeroU64>,
         time_remaining: Option<Duration>,
@@ -973,31 +1013,37 @@ impl PolicyBudgetState {
     }
 
     /// Returns remaining retries.
+    #[must_use]
     pub const fn retry_remaining(self) -> Option<NonZeroU64> {
         self.retry_remaining
     }
 
     /// Returns remaining time.
+    #[must_use]
     pub const fn time_remaining(self) -> Option<Duration> {
         self.time_remaining
     }
 
     /// Returns remaining shots.
+    #[must_use]
     pub const fn shot_remaining(self) -> Option<NonZeroU64> {
         self.shot_remaining
     }
 
     /// Returns whether the deadline has been exceeded.
+    #[must_use]
     pub const fn deadline_exceeded(self) -> bool {
         self.deadline_exceeded
     }
 
     /// Returns whether retry budget is exhausted.
+    #[must_use]
     pub const fn retry_exhausted(self) -> bool {
         matches!(self.retry_remaining, Some(value) if value.get() == 0)
     }
 
     /// Returns whether no bounded retry information exists.
+    #[must_use]
     pub const fn retry_is_unbounded(self) -> bool {
         self.retry_remaining.is_none()
     }
@@ -1049,6 +1095,7 @@ impl PolicyInput {
     ///
     /// Conservative means that missing information cannot silently authorize
     /// destructive or semantic-risk actions.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             diagnosis: DiagnosisState::None,
@@ -1064,6 +1111,11 @@ impl PolicyInput {
     }
 
     /// Creates an explicit policy input.
+    #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub const fn new(
         diagnosis: DiagnosisState,
         diagnosis_confidence: PolicyConfidence,
@@ -1089,46 +1141,55 @@ impl PolicyInput {
     }
 
     /// Returns diagnosis state.
+    #[must_use]
     pub const fn diagnosis(self) -> DiagnosisState {
         self.diagnosis
     }
 
     /// Returns diagnosis confidence.
+    #[must_use]
     pub const fn diagnosis_confidence(self) -> PolicyConfidence {
         self.diagnosis_confidence
     }
 
     /// Returns evidence trust.
+    #[must_use]
     pub const fn evidence_trust(self) -> EvidenceTrust {
         self.evidence_trust
     }
 
     /// Returns verification state.
+    #[must_use]
     pub const fn verification(self) -> VerificationState {
         self.verification
     }
 
     /// Returns capability state.
+    #[must_use]
     pub const fn capability(self) -> CapabilityState {
         self.capability
     }
 
     /// Returns resource state.
+    #[must_use]
     pub const fn resources(self) -> ResourceState {
         self.resources
     }
 
     /// Returns budget state.
+    #[must_use]
     pub const fn budgets(self) -> PolicyBudgetState {
         self.budgets
     }
 
     /// Returns whether execution state is valid.
+    #[must_use]
     pub const fn execution_state_valid(self) -> bool {
         self.execution_state_valid
     }
 
     /// Returns whether policy state is stale.
+    #[must_use]
     pub const fn policy_state_stale(self) -> bool {
         self.policy_state_stale
     }
@@ -1161,6 +1222,7 @@ pub struct ActionRule {
 
 impl ActionRule {
     /// Creates an action rule.
+    #[must_use]
     pub const fn new(allowed: bool, autonomous: bool, verification_required: bool) -> Self {
         Self {
             allowed,
@@ -1170,48 +1232,57 @@ impl ActionRule {
     }
 
     /// Creates a denied rule.
+    #[must_use]
     pub const fn denied() -> Self {
         Self::new(false, false, true)
     }
 
     /// Creates an allowed autonomous rule.
-    pub const fn autonomous() -> Self {
+    #[must_use]
+    pub const fn allowed_autonomous() -> Self {
         Self::new(true, true, true)
     }
 
     /// Creates an allowed but externally-authorized rule.
+    #[must_use]
     pub const fn authorized() -> Self {
         Self::new(true, false, true)
     }
 
     /// Returns whether the action is allowed.
+    #[must_use]
     pub const fn allowed(self) -> bool {
         self.allowed
     }
 
     /// Returns whether the action may be selected autonomously.
+    #[must_use]
     pub const fn autonomous(self) -> bool {
         self.autonomous
     }
 
     /// Returns whether verification is required after the action.
+    #[must_use]
     pub const fn verification_required(self) -> bool {
         self.verification_required
     }
 
     /// Changes whether the action is allowed.
+    #[must_use]
     pub const fn with_allowed(mut self, value: bool) -> Self {
         self.allowed = value;
         self
     }
 
     /// Changes whether the action may be selected autonomously.
+    #[must_use]
     pub const fn with_autonomous(mut self, value: bool) -> Self {
         self.autonomous = value;
         self
     }
 
     /// Changes whether verification is required.
+    #[must_use]
     pub const fn with_verification_required(mut self, value: bool) -> Self {
         self.verification_required = value;
         self
@@ -1284,6 +1355,11 @@ impl ResiliencePolicy {
     ///
     /// The request remains the caller-facing contract. This method converts
     /// request options into the immutable policy used during evaluation.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_request(request: &ResilienceRequest) -> Self {
         Self::from_request_options(request.options())
     }
@@ -1292,7 +1368,8 @@ impl ResiliencePolicy {
     ///
     /// This method avoids making the policy evaluator depend on the entire
     /// request/program representation.
-    pub fn from_request_options(
+    #[must_use]
+    pub const fn from_request_options(
         options: &crate::quantum::resilience::api::request::ResilienceRequestOptions,
     ) -> Self {
         let adaptation = options.adaptation();
@@ -1310,7 +1387,7 @@ impl ResiliencePolicy {
             qec_adaptation: options.qec_adaptation(),
             escalation_allowed: options.escalation_allowed(),
 
-            continue_rule: ActionRule::autonomous(),
+            continue_rule: ActionRule::allowed_autonomous(),
 
             retry_rule: ActionRule::new(recovery.retry_allowed(), recovery.retry_allowed(), true),
 
@@ -1392,7 +1469,7 @@ impl ResiliencePolicy {
                 true,
             ),
 
-            reject_rule: ActionRule::autonomous(),
+            reject_rule: ActionRule::allowed_autonomous(),
         }
     }
 
@@ -1402,6 +1479,7 @@ impl ResiliencePolicy {
     ///
     /// The default diagnosis confidence is zero because autonomous action
     /// should not be authorized by an absent diagnosis.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             diagnosis_confidence: PolicyConfidence::ZERO,
@@ -1415,7 +1493,7 @@ impl ResiliencePolicy {
             qec_adaptation: QecAdaptationPermission::Disabled,
             escalation_allowed: true,
 
-            continue_rule: ActionRule::autonomous(),
+            continue_rule: ActionRule::allowed_autonomous(),
             retry_rule: ActionRule::denied(),
             restart_rule: ActionRule::denied(),
             resume_rule: ActionRule::denied(),
@@ -1429,8 +1507,8 @@ impl ResiliencePolicy {
             mitigate_rule: ActionRule::denied(),
             migrate_rule: ActionRule::denied(),
             compensate_rule: ActionRule::denied(),
-            escalate_rule: ActionRule::autonomous(),
-            reject_rule: ActionRule::autonomous(),
+            escalate_rule: ActionRule::allowed_autonomous(),
+            reject_rule: ActionRule::allowed_autonomous(),
         }
     }
 
@@ -1439,11 +1517,13 @@ impl ResiliencePolicy {
     /// All permissions originate from the request; this function does not
     /// insert a machine-specific retry count, fidelity threshold, qubit count,
     /// or provider assumption.
+    #[must_use]
     pub fn production(request: &ResilienceRequest) -> Self {
         Self::from_request(request)
     }
 
     /// Returns the configured minimum diagnosis confidence.
+    #[must_use]
     pub const fn diagnosis_confidence(&self) -> PolicyConfidence {
         self.diagnosis_confidence
     }
@@ -1451,12 +1531,14 @@ impl ResiliencePolicy {
     /// Sets the minimum diagnosis confidence for autonomous intervention.
     ///
     /// This is a policy threshold, not a hardware/noise threshold.
+    #[must_use]
     pub const fn with_diagnosis_confidence(mut self, confidence: PolicyConfidence) -> Self {
         self.diagnosis_confidence = confidence;
         self
     }
 
     /// Returns whether uncertain evidence may authorize autonomous action.
+    #[must_use]
     pub const fn allows_uncertain_autonomous_action(&self) -> bool {
         self.allow_uncertain_autonomous_action
     }
@@ -1465,52 +1547,62 @@ impl ResiliencePolicy {
     ///
     /// Enabling this should normally be reserved for carefully controlled
     /// policies. Safety-critical verification requirements remain in force.
+    #[must_use]
     pub const fn with_uncertain_autonomous_action(mut self, allowed: bool) -> Self {
         self.allow_uncertain_autonomous_action = allowed;
         self
     }
 
     /// Returns the resource preference.
+    #[must_use]
     pub const fn resource_preference(&self) -> ResourcePreference {
         self.resource_preference
     }
 
     /// Returns the semantic guarantee.
+    #[must_use]
     pub const fn semantic_guarantee(&self) -> SemanticGuarantee {
         self.semantic_guarantee
     }
 
     /// Returns the execution mode.
+    #[must_use]
     pub const fn execution_mode(&self) -> ResilienceExecutionMode {
         self.execution_mode
     }
 
     /// Returns adaptation permissions.
+    #[must_use]
     pub const fn adaptation(&self) -> AdaptationPermissions {
         self.adaptation
     }
 
     /// Returns recovery permissions.
+    #[must_use]
     pub const fn recovery(&self) -> RecoveryPermissions {
         self.recovery
     }
 
     /// Returns mitigation permission.
+    #[must_use]
     pub const fn mitigation(&self) -> MitigationPermission {
         self.mitigation
     }
 
     /// Returns QEC adaptation permission.
+    #[must_use]
     pub const fn qec_adaptation(&self) -> QecAdaptationPermission {
         self.qec_adaptation
     }
 
     /// Returns whether escalation is allowed.
+    #[must_use]
     pub const fn escalation_allowed(&self) -> bool {
         self.escalation_allowed
     }
 
     /// Returns the rule for an action.
+    #[must_use]
     pub const fn rule(&self, action: PolicyAction) -> ActionRule {
         match action {
             PolicyAction::Continue => self.continue_rule,
@@ -1545,6 +1637,7 @@ impl ResiliencePolicy {
     /// - invokes mitigation;
     /// - invokes hardware;
     /// - retries execution.
+    #[must_use]
     pub fn evaluate(&self, input: PolicyInput) -> PolicyDecision {
         if input.policy_state_stale() {
             return PolicyDecision::reject(PolicyReason::StalePolicyState, PolicyAction::Escalate);
@@ -1641,7 +1734,7 @@ impl ResiliencePolicy {
             ResourcePreference::AvailabilityFirst => self
                 .find_first_allowed_adaptation()
                 .or_else(|| {
-                    if self.mitigation_rule.allowed() {
+                    if self.mitigate_rule.allowed() {
                         Some(PolicyDecision::new(
                             PolicyOutcome::Mitigate,
                             PolicyAction::Mitigate,
@@ -1694,17 +1787,16 @@ impl ResiliencePolicy {
                 .unwrap_or_else(|| self.escalate_or_reject(PolicyReason::BudgetExhausted));
         }
 
-        if input.capability() == CapabilityState::Unavailable
-            || input.resources() == ResourceState::Unavailable
+        if (input.capability() == CapabilityState::Unavailable
+            || input.resources() == ResourceState::Unavailable)
+            && self.migrate_rule.allowed()
         {
-            if self.migrate_rule.allowed() {
-                return PolicyDecision::new(
-                    PolicyOutcome::Recover,
-                    PolicyAction::Migrate,
-                    PolicyReason::RecoveryPermitted,
-                    true,
-                );
-            }
+            return PolicyDecision::new(
+                PolicyOutcome::Recover,
+                PolicyAction::Migrate,
+                PolicyReason::RecoveryPermitted,
+                true,
+            );
         }
 
         self.find_first_recovery()
@@ -1722,12 +1814,12 @@ impl ResiliencePolicy {
                     return self.escalate_or_reject(PolicyReason::CapabilityUnavailable);
                 }
 
-                if self.mitigation_rule.allowed() {
+                if self.mitigate_rule.allowed() {
                     PolicyDecision::new(
                         PolicyOutcome::Mitigate,
                         PolicyAction::Mitigate,
                         PolicyReason::MitigationPermitted,
-                        self.mitigation_rule.verification_required(),
+                        self.mitigate_rule.verification_required(),
                     )
                 } else {
                     self.escalate_or_reject(PolicyReason::ActionNotPermitted)
@@ -1753,6 +1845,10 @@ impl ResiliencePolicy {
         PolicyDecision::reject(PolicyReason::EscalationForbidden, PolicyAction::Reject)
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn handle_untrusted_evidence(&self, input: PolicyInput) -> PolicyDecision {
         if input.diagnosis().requires_intervention() {
             self.fail_closed(PolicyReason::UntrustedEvidence)
@@ -1766,7 +1862,7 @@ impl ResiliencePolicy {
         }
     }
 
-    fn handle_insufficient_confidence(&self) -> PolicyDecision {
+    const fn handle_insufficient_confidence(&self) -> PolicyDecision {
         if self.escalation_allowed && self.escalate_rule.allowed() {
             PolicyDecision::new(
                 PolicyOutcome::Escalate,
@@ -1779,7 +1875,7 @@ impl ResiliencePolicy {
         }
     }
 
-    fn handle_conflict(&self) -> PolicyDecision {
+    const fn handle_conflict(&self) -> PolicyDecision {
         if self.escalation_allowed && self.escalate_rule.allowed() {
             PolicyDecision::new(
                 PolicyOutcome::Escalate,
@@ -1792,7 +1888,7 @@ impl ResiliencePolicy {
         }
     }
 
-    fn handle_unknown(&self) -> PolicyDecision {
+    const fn handle_unknown(&self) -> PolicyDecision {
         if self.escalation_allowed && self.escalate_rule.allowed() {
             PolicyDecision::new(
                 PolicyOutcome::Escalate,
@@ -1805,7 +1901,7 @@ impl ResiliencePolicy {
         }
     }
 
-    fn handle_deadline(&self) -> PolicyDecision {
+    const fn handle_deadline(&self) -> PolicyDecision {
         if self.escalation_allowed && self.escalate_rule.allowed() {
             PolicyDecision::new(
                 PolicyOutcome::Escalate,
@@ -1818,7 +1914,7 @@ impl ResiliencePolicy {
         }
     }
 
-    fn handle_verification_failure(&self) -> PolicyDecision {
+    const fn handle_verification_failure(&self) -> PolicyDecision {
         if self.escalation_allowed && self.escalate_rule.allowed() {
             PolicyDecision::new(
                 PolicyOutcome::Escalate,
@@ -1831,7 +1927,7 @@ impl ResiliencePolicy {
         }
     }
 
-    fn fail_closed(&self, reason: PolicyReason) -> PolicyDecision {
+    const fn fail_closed(&self, reason: PolicyReason) -> PolicyDecision {
         if self.escalation_allowed && self.escalate_rule.allowed() {
             PolicyDecision::new(
                 PolicyOutcome::Escalate,
@@ -1844,7 +1940,7 @@ impl ResiliencePolicy {
         }
     }
 
-    fn escalate_or_reject(&self, reason: PolicyReason) -> PolicyDecision {
+    const fn escalate_or_reject(&self, reason: PolicyReason) -> PolicyDecision {
         if self.escalation_allowed && self.escalate_rule.allowed() {
             PolicyDecision::new(
                 PolicyOutcome::Escalate,
@@ -2014,6 +2110,7 @@ pub struct PolicyDecision {
 
 impl PolicyDecision {
     /// Creates a policy decision.
+    #[must_use]
     pub const fn new(
         outcome: PolicyOutcome,
         action: PolicyAction,
@@ -2029,6 +2126,7 @@ impl PolicyDecision {
     }
 
     /// Creates a rejection decision.
+    #[must_use]
     pub const fn reject(reason: PolicyReason, action: PolicyAction) -> Self {
         Self {
             outcome: PolicyOutcome::Reject,
@@ -2039,36 +2137,43 @@ impl PolicyDecision {
     }
 
     /// Returns the policy outcome.
+    #[must_use]
     pub const fn outcome(self) -> PolicyOutcome {
         self.outcome
     }
 
     /// Returns the selected policy action.
+    #[must_use]
     pub const fn action(self) -> PolicyAction {
         self.action
     }
 
     /// Returns the decision reason.
+    #[must_use]
     pub const fn reason(self) -> PolicyReason {
         self.reason
     }
 
     /// Returns whether verification is required.
+    #[must_use]
     pub const fn verification_required(self) -> bool {
         self.verification_required
     }
 
     /// Returns whether the decision permits autonomous continuation.
+    #[must_use]
     pub const fn permits_continuation(self) -> bool {
         self.outcome.permits_autonomous_continuation()
     }
 
     /// Returns whether the decision requires escalation.
+    #[must_use]
     pub const fn requires_escalation(self) -> bool {
         self.outcome.requires_escalation()
     }
 
     /// Returns whether the decision rejects the operation/result.
+    #[must_use]
     pub const fn rejects(self) -> bool {
         self.outcome.rejects()
     }
@@ -2141,6 +2246,10 @@ impl ResiliencePolicy {
     ///
     /// This function performs only local validation. Cross-subsystem
     /// capability validation belongs to the planner/controller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyValidationError`] in these cases: the minimum confidence configuration is inconsistent; an escalation rule is enabled while escalation is globally disabled; QEC adaptation is marked required while the QEC action is denied; mitigation is marked required while the mitigation action is denied; A recovery rule is autonomous without being allowed.
     pub fn validate(&self) -> Result<(), PolicyValidationError> {
         if self.diagnosis_confidence.units() > PolicyConfidence::SCALE {
             return Err(PolicyValidationError::InvalidConfidence);
@@ -2203,6 +2312,7 @@ pub struct ResiliencePolicyBuilder {
 
 impl ResiliencePolicyBuilder {
     /// Creates a builder from a conservative policy.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             policy: ResiliencePolicy::conservative(),
@@ -2210,6 +2320,7 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Creates a builder from request options.
+    #[must_use]
     pub fn from_request(request: &ResilienceRequest) -> Self {
         Self {
             policy: ResiliencePolicy::from_request(request),
@@ -2217,110 +2328,136 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Sets diagnosis confidence.
+    #[must_use]
     pub const fn with_diagnosis_confidence(mut self, confidence: PolicyConfidence) -> Self {
         self.policy.diagnosis_confidence = confidence;
         self
     }
 
     /// Controls uncertain autonomous actions.
+    #[must_use]
     pub const fn with_uncertain_autonomous_action(mut self, allowed: bool) -> Self {
         self.policy.allow_uncertain_autonomous_action = allowed;
         self
     }
 
     /// Sets resource preference.
+    #[must_use]
     pub const fn with_resource_preference(mut self, preference: ResourcePreference) -> Self {
         self.policy.resource_preference = preference;
         self
     }
 
     /// Sets semantic guarantee.
+    #[must_use]
     pub const fn with_semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
         self.policy.semantic_guarantee = guarantee;
         self
     }
 
     /// Sets execution mode.
+    #[must_use]
     pub const fn with_execution_mode(mut self, mode: ResilienceExecutionMode) -> Self {
         self.policy.execution_mode = mode;
         self
     }
 
     /// Sets adaptation permissions.
+    ///
+    /// A permitted action may also be chosen autonomously, matching the
+    /// rules that [`ResiliencePolicy::from_request`] derives from the same
+    /// permissions.
+    #[must_use]
     pub const fn with_adaptation(mut self, permissions: AdaptationPermissions) -> Self {
         self.policy.adaptation = permissions;
 
         self.policy.remap_rule = self
             .policy
             .remap_rule
-            .with_allowed(permissions.remapping_allowed());
+            .with_allowed(permissions.remapping_allowed())
+            .with_autonomous(permissions.remapping_allowed());
 
         self.policy.reroute_rule = self
             .policy
             .reroute_rule
-            .with_allowed(permissions.rerouting_allowed());
+            .with_allowed(permissions.rerouting_allowed())
+            .with_autonomous(permissions.rerouting_allowed());
 
         self.policy.reschedule_rule = self
             .policy
             .reschedule_rule
-            .with_allowed(permissions.rescheduling_allowed());
+            .with_allowed(permissions.rescheduling_allowed())
+            .with_autonomous(permissions.rescheduling_allowed());
 
         self.policy.recompile_rule = self
             .policy
             .recompile_rule
-            .with_allowed(permissions.recompilation_allowed());
+            .with_allowed(permissions.recompilation_allowed())
+            .with_autonomous(permissions.recompilation_allowed());
 
         self.policy.reoptimize_rule = self
             .policy
             .reoptimize_rule
-            .with_allowed(permissions.reoptimization_allowed());
+            .with_allowed(permissions.reoptimization_allowed())
+            .with_autonomous(permissions.reoptimization_allowed());
 
         self.policy.migrate_rule = self
             .policy
             .migrate_rule
-            .with_allowed(permissions.migration_allowed());
+            .with_allowed(permissions.migration_allowed())
+            .with_autonomous(permissions.migration_allowed());
 
         self
     }
 
     /// Sets recovery permissions.
+    ///
+    /// As with adaptation, a permitted action may be chosen autonomously.
+    #[must_use]
     pub const fn with_recovery(mut self, permissions: RecoveryPermissions) -> Self {
         self.policy.recovery = permissions;
 
         self.policy.retry_rule = self
             .policy
             .retry_rule
-            .with_allowed(permissions.retry_allowed());
+            .with_allowed(permissions.retry_allowed())
+            .with_autonomous(permissions.retry_allowed());
 
         self.policy.restart_rule = self
             .policy
             .restart_rule
-            .with_allowed(permissions.restart_allowed());
+            .with_allowed(permissions.restart_allowed())
+            .with_autonomous(permissions.restart_allowed());
 
         self.policy.resume_rule = self
             .policy
             .resume_rule
-            .with_allowed(permissions.resume_allowed());
+            .with_allowed(permissions.resume_allowed())
+            .with_autonomous(permissions.resume_allowed());
 
         self.policy.rollback_rule = self
             .policy
             .rollback_rule
-            .with_allowed(permissions.rollback_allowed());
+            .with_allowed(permissions.rollback_allowed())
+            .with_autonomous(permissions.rollback_allowed());
 
         self.policy.compensate_rule = self
             .policy
             .compensate_rule
-            .with_allowed(permissions.compensation_allowed());
+            .with_allowed(permissions.compensation_allowed())
+            .with_autonomous(permissions.compensation_allowed());
 
         self.policy.migrate_rule = self
             .policy
             .migrate_rule
-            .with_allowed(permissions.migration_allowed());
+            .with_allowed(permissions.migration_allowed())
+            .with_autonomous(permissions.migration_allowed());
 
         self
     }
 
     /// Sets mitigation permission.
+    #[must_use]
     pub const fn with_mitigation(mut self, permission: MitigationPermission) -> Self {
         self.policy.mitigation = permission;
 
@@ -2333,6 +2470,7 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Sets QEC adaptation permission.
+    #[must_use]
     pub const fn with_qec_adaptation(mut self, permission: QecAdaptationPermission) -> Self {
         self.policy.qec_adaptation = permission;
 
@@ -2345,6 +2483,7 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Controls escalation.
+    #[must_use]
     pub const fn with_escalation(mut self, allowed: bool) -> Self {
         self.policy.escalation_allowed = allowed;
 
@@ -2354,6 +2493,7 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Overrides an individual action rule.
+    #[must_use]
     pub const fn with_action_rule(mut self, action: PolicyAction, rule: ActionRule) -> Self {
         match action {
             PolicyAction::Continue => self.policy.continue_rule = rule,
@@ -2378,6 +2518,10 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Finalizes and validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyValidationError`] when `validate` fails.
     pub fn build(self) -> Result<ResiliencePolicy, PolicyValidationError> {
         self.policy.validate()?;
         Ok(self.policy)
@@ -2404,16 +2548,19 @@ pub struct PolicyEvaluator;
 
 impl PolicyEvaluator {
     /// Creates an evaluator.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Evaluates an explicit policy/input pair.
+    #[must_use]
     pub fn evaluate(&self, policy: &ResiliencePolicy, input: PolicyInput) -> PolicyDecision {
         policy.evaluate(input)
     }
 
     /// Evaluates using a policy constructed from a request.
+    #[must_use]
     pub fn evaluate_request(
         &self,
         request: &ResilienceRequest,
@@ -2429,6 +2576,10 @@ impl PolicyEvaluator {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

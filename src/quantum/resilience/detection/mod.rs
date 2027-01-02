@@ -750,38 +750,30 @@
 // ============================================================================
 
 /// General anomaly detection.
-#[cfg(feature = "full")]
 pub mod anomaly;
 
 /// Common provider-neutral detector contract and normalized detection types.
-#[cfg(feature = "full")]
 pub mod detector;
 
 /// Calibration, distribution, and noise drift detection.
-#[cfg(feature = "full")]
 pub mod drift;
 
 /// Normalization and detection of execution failures.
-#[cfg(feature = "full")]
 pub mod execution_failure;
 
 /// Detection of resilience-relevant hardware observations.
-#[cfg(feature = "full")]
 pub mod hardware_signal;
 
 /// Detection of resilience-relevant QEC observations.
-#[cfg(feature = "full")]
 pub mod qec_signal;
 
 /// Statistical detection mechanisms.
 pub mod statistical;
 
 /// Explicit threshold and hysteresis detection.
-#[cfg(feature = "full")]
 pub mod threshold;
 
 /// Timeout and deadline detection.
-#[cfg(feature = "full")]
 pub mod timeout;
 
 // ============================================================================
@@ -792,7 +784,6 @@ pub mod timeout;
 // types remain under their respective modules so that adding a new detector
 // cannot accidentally collide with an existing public name.
 
-#[cfg(feature = "full")]
 pub use detector::{
     detect_with_all, sort_signals_deterministically, validate_observations,
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
@@ -810,7 +801,7 @@ pub use detector::{
 // the module boundary continues to compile against the canonical detector
 // contract and does not accidentally drift toward duplicate local types.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -897,7 +888,7 @@ mod tests {
         // The purpose is architectural: detection/mod.rs must remain a
         // namespace/composition layer rather than becoming a source of
         // hardware limits.
-        assert!(DETECTOR_SCHEMA_VERSION > 0);
+        const { assert!(DETECTOR_SCHEMA_VERSION > 0) };
     }
 
     #[test]
@@ -918,7 +909,8 @@ mod tests {
         )
         .expect("observation should be valid");
 
-        let validated = validate_observations(&context, [observation].iter())
+        let observations = [observation];
+        let validated = validate_observations(&context, observations.iter())
             .expect("observation should validate");
 
         assert_eq!(validated.len(), 1);

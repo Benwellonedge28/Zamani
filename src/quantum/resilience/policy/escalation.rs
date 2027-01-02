@@ -430,6 +430,7 @@ pub enum EscalationTrigger {
 
 impl EscalationTrigger {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -458,6 +459,7 @@ impl EscalationTrigger {
     }
 
     /// Returns whether the trigger represents a safety-critical condition.
+    #[must_use]
     pub const fn is_safety_critical(self) -> bool {
         matches!(
             self,
@@ -472,6 +474,7 @@ impl EscalationTrigger {
     }
 
     /// Returns whether the trigger is primarily evidence-related.
+    #[must_use]
     pub const fn is_evidence_related(self) -> bool {
         matches!(
             self,
@@ -495,7 +498,7 @@ impl fmt::Display for EscalationTrigger {
 // =============================================================================
 
 /// Defines how aggressively a policy escalates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum EscalationMode {
     /// Escalation is disabled unless explicitly required by a safety invariant
     /// or caller requirement.
@@ -505,6 +508,7 @@ pub enum EscalationMode {
     Conditional,
 
     /// Any unresolved safety-critical condition requires escalation.
+    #[default]
     FailClosed,
 
     /// Every autonomous recovery boundary requires external approval.
@@ -515,6 +519,7 @@ pub enum EscalationMode {
 
 impl EscalationMode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Disabled => "disabled",
@@ -525,14 +530,9 @@ impl EscalationMode {
     }
 
     /// Returns whether safety-critical conditions must escalate.
+    #[must_use]
     pub const fn requires_safety_escalation(self) -> bool {
         matches!(self, Self::FailClosed | Self::OperatorRequired)
-    }
-}
-
-impl Default for EscalationMode {
-    fn default() -> Self {
-        Self::FailClosed
     }
 }
 
@@ -569,6 +569,10 @@ pub enum EscalationDestination {
 
 impl EscalationDestination {
     /// Creates a custom destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] in these cases: A textual identifier was empty; A textual identifier contained a control character.
     pub fn custom<S>(name: S) -> Result<Self, EscalationError>
     where
         S: Into<String>,
@@ -591,7 +595,8 @@ impl EscalationDestination {
     }
 
     /// Stable machine-readable representation.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Caller => "caller",
             Self::Operator => "operator",
@@ -619,7 +624,7 @@ impl fmt::Display for EscalationDestination {
 ///
 /// `None` means that this specific finite threshold is not imposed here.
 /// It does NOT mean that safety checks or resource constraints are ignored.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct EscalationThresholds {
     /// Minimum diagnosis confidence required for autonomous action.
     ///
@@ -650,21 +655,9 @@ pub struct EscalationThresholds {
     pub maximum_recovery_cost: Option<f64>,
 }
 
-impl Default for EscalationThresholds {
-    fn default() -> Self {
-        Self {
-            minimum_confidence: None,
-            maximum_recovery_attempts: None,
-            maximum_escalation_cycles: None,
-            maximum_consecutive_failures: None,
-            maximum_elapsed_nanos: None,
-            maximum_recovery_cost: None,
-        }
-    }
-}
-
 impl EscalationThresholds {
     /// Creates an unlimited threshold configuration.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             minimum_confidence: None,
@@ -677,6 +670,10 @@ impl EscalationThresholds {
     }
 
     /// Validates all configured thresholds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] in these cases: A floating-point value was NaN or infinite; A policy contains mutually incompatible settings; or when `validate_probability` fails.
     pub fn validate(&self) -> Result<(), EscalationError> {
         if let Some(value) = self.minimum_confidence {
             validate_probability("minimum_confidence", value)?;
@@ -713,6 +710,10 @@ impl EscalationThresholds {
 /// The authoritative subsystem owns the original data and supplies these facts
 /// to policy.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct EscalationContext {
     /// Whether the caller explicitly requires escalation.
     pub caller_requires_escalation: bool,
@@ -816,6 +817,10 @@ impl Default for EscalationContext {
 
 impl EscalationContext {
     /// Validates externally supplied numeric observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] in these cases: A floating-point value was NaN or infinite; A policy contains mutually incompatible settings; or when `validate_probability` fails.
     pub fn validate(&self) -> Result<(), EscalationError> {
         if let Some(value) = self.diagnosis_confidence {
             validate_probability("diagnosis_confidence", value)?;
@@ -866,7 +871,8 @@ pub struct EscalationDecision {
 
 impl EscalationDecision {
     /// Creates a non-escalation decision.
-    pub fn continue_autonomously() -> Self {
+    #[must_use]
+    pub const fn continue_autonomously() -> Self {
         Self {
             escalate: false,
             trigger: EscalationTrigger::None,
@@ -877,7 +883,8 @@ impl EscalationDecision {
     }
 
     /// Creates an escalation decision.
-    pub fn escalate(trigger: EscalationTrigger, destination: EscalationDestination) -> Self {
+    #[must_use]
+    pub const fn escalate(trigger: EscalationTrigger, destination: EscalationDestination) -> Self {
         Self {
             escalate: true,
             trigger,
@@ -888,11 +895,13 @@ impl EscalationDecision {
     }
 
     /// Returns whether escalation is required.
+    #[must_use]
     pub const fn requires_escalation(&self) -> bool {
         self.escalate
     }
 
     /// Returns whether autonomous continuation is allowed by this evaluator.
+    #[must_use]
     pub const fn permits_autonomous_continuation(&self) -> bool {
         self.autonomous_continuation_permitted
     }
@@ -907,6 +916,10 @@ impl EscalationDecision {
 /// This type contains only configuration. It does not execute anything and
 /// owns no external state.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct EscalationPolicy {
     /// Escalation operating mode.
     pub mode: EscalationMode,
@@ -973,6 +986,10 @@ impl Default for EscalationPolicy {
 
 impl EscalationPolicy {
     /// Validates the complete policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), EscalationError> {
         self.thresholds.validate()?;
 
@@ -989,6 +1006,14 @@ impl EscalationPolicy {
     /// Evaluates the explicit context against this policy.
     ///
     /// Evaluation is deterministic and side-effect free.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] when `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn evaluate(
         &self,
         context: &EscalationContext,
@@ -1253,6 +1278,10 @@ impl EscalationPolicy {
     }
 
     /// Returns whether this policy would escalate the supplied context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] when `evaluate` fails.
     pub fn would_escalate(&self, context: &EscalationContext) -> Result<bool, EscalationError> {
         Ok(self.evaluate(context)?.requires_escalation())
     }

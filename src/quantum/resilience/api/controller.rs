@@ -1170,11 +1170,11 @@ impl ResilienceController {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
-    #[derive(Debug, Default)]
+    #[derive(Debug)]
     struct MockOrchestration {
         cycle: ResilienceCycleId,
         adaptation: bool,

@@ -427,21 +427,18 @@
 ///
 /// This module is the boundary between raw resilience observations and
 /// numerical/model-ready representations.
-#[cfg(feature = "full")]
 pub mod features;
 
 /// Prediction-model identity, metadata, capabilities, compatibility, input
 /// and output contracts, and prediction provenance.
 ///
 /// This module does not implement a particular machine-learning algorithm.
-#[cfg(feature = "full")]
 pub mod model;
 
 /// Prediction orchestration over validated model contracts.
 ///
 /// This module performs preflight checks and invokes models but does not own
 /// training, recovery, planning, QEC, routing, scheduling or hardware access.
-#[cfg(feature = "full")]
 pub mod predictor;
 
 /// Advisory learned strategy selection and deterministic strategy ranking.
@@ -452,7 +449,6 @@ pub mod predictor;
 pub mod strategy;
 
 /// `src/quantum/resilience/learning/feedback.rs`.
-#[cfg(feature = "full")]
 pub mod feedback;
 
 // =============================================================================
@@ -466,13 +462,11 @@ pub mod feedback;
 // can introduce accidental name collisions, and make semver/API review less
 // predictable.
 
-#[cfg(feature = "full")]
 pub use features::{
     FeatureContext, FeatureDefinition, FeatureError, FeatureExtractor, FeatureId, FeatureResult,
     FeatureSchema, FeatureSchemaId, FeatureSchemaVersion, FeatureType, FeatureValue, FeatureVector,
 };
 
-#[cfg(feature = "full")]
 pub use model::{
     ModelCapabilities, ModelCompatibility, ModelError, ModelHandle, ModelId, ModelKind,
     ModelMetadata, ModelRequirements, ModelResult, ModelSchemaId, ModelState, ModelVersion,
@@ -480,7 +474,6 @@ pub use model::{
     PredictionTarget, PredictionTask,
 };
 
-#[cfg(feature = "full")]
 pub use predictor::{
     PredictionBatchResult, PredictionRequest, PredictionResult, Predictor, PredictorError,
     PredictorResult,
@@ -495,7 +488,11 @@ pub use strategy::{
 // Compile-time architectural contract tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

@@ -108,15 +108,8 @@ use serde_json::{json, Value};
 
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::resilience::serialization::{
-    decode_document,
-    decode_document_with_limits,
-    encode_document,
-    CanonicalDocument,
-    DecodeLimits,
-    EncodeLimits,
-    SchemaVersion,
-    CURRENT_SCHEMA_VERSION,
-    FORMAT_VERSION,
+    decode_document, decode_document_with_limits, encode_document, CanonicalDocument, DecodeLimits,
+    EncodeLimits, SchemaVersion, CURRENT_SCHEMA_VERSION, FORMAT_VERSION,
 };
 
 // =============================================================================
@@ -141,36 +134,19 @@ impl TestPayload {
         Self {
             name: String::from("serialization-test"),
             generation: 1,
-            qubits: vec![
-                QubitId::new(0),
-                QubitId::new(1),
-                QubitId::new(2),
-            ],
+            qubits: vec![QubitId::new(0), QubitId::new(1), QubitId::new(2)],
             metadata: vec![
-                (
-                    String::from("purpose"),
-                    String::from("contract-test"),
-                ),
-                (
-                    String::from("scope"),
-                    String::from("backend-independent"),
-                ),
+                (String::from("purpose"), String::from("contract-test")),
+                (String::from("scope"), String::from("backend-independent")),
             ],
         }
     }
 
     fn generated(resource_count: usize) -> Self {
-        let qubits = (0..resource_count)
-            .map(QubitId::new)
-            .collect::<Vec<_>>();
+        let qubits = (0..resource_count).map(QubitId::new).collect::<Vec<_>>();
 
         let metadata = (0..resource_count)
-            .map(|index| {
-                (
-                    format!("key-{index}"),
-                    format!("value-{index}"),
-                )
-            })
+            .map(|index| (format!("key-{index}"), format!("value-{index}")))
             .collect::<Vec<_>>();
 
         Self {
@@ -185,11 +161,7 @@ impl TestPayload {
         Self {
             name: String::from("sparse"),
             generation: 2,
-            qubits: vec![
-                QubitId::new(0),
-                QubitId::new(1),
-                QubitId::new(usize::MAX),
-            ],
+            qubits: vec![QubitId::new(0), QubitId::new(1), QubitId::new(usize::MAX)],
             metadata: Vec::new(),
         }
     }
@@ -202,9 +174,7 @@ struct EmptyPayload {
 
 impl EmptyPayload {
     fn new() -> Self {
-        Self {
-            values: Vec::new(),
-        }
+        Self { values: Vec::new() }
     }
 }
 
@@ -213,10 +183,7 @@ impl EmptyPayload {
 // =============================================================================
 
 fn test_document(payload: Value) -> CanonicalDocument {
-    CanonicalDocument::new(
-        CURRENT_SCHEMA_VERSION,
-        payload,
-    )
+    CanonicalDocument::new(CURRENT_SCHEMA_VERSION, payload)
 }
 
 fn encoded_small_document() -> Vec<u8> {
@@ -226,29 +193,18 @@ fn encoded_small_document() -> Vec<u8> {
         "qubits": [0, 1, 2]
     }));
 
-    encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("small canonical document must encode")
+    encode_document(&document, EncodeLimits::default())
+        .expect("small canonical document must encode")
 }
 
 fn assert_round_trip(document: &CanonicalDocument) {
-    let encoded = encode_document(
-        document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded = encode_document(document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("encoded document must decode");
+    let decoded =
+        decode_document(&encoded, DecodeLimits::default()).expect("encoded document must decode");
 
     assert_eq!(
-        decoded,
-        *document,
+        decoded, *document,
         "canonical serialization must round-trip exactly"
     );
 }
@@ -259,10 +215,12 @@ fn assert_round_trip(document: &CanonicalDocument) {
 
 #[test]
 fn current_format_version_is_stable_and_valid() {
-    assert!(
-        FORMAT_VERSION > 0,
-        "serialization format version must never be zero"
-    );
+    const {
+        assert!(
+            FORMAT_VERSION > 0,
+            "serialization format version must never be zero"
+        );
+    }
 }
 
 #[test]
@@ -277,11 +235,7 @@ fn current_schema_version_is_stable_and_nonzero_major() {
 fn schema_version_ordering_is_deterministic() {
     let current = CURRENT_SCHEMA_VERSION;
 
-    let same = SchemaVersion::new(
-        current.major(),
-        current.minor(),
-        current.patch(),
-    );
+    let same = SchemaVersion::new(current.major(), current.minor(), current.patch());
 
     assert_eq!(current, same);
     assert_eq!(current.cmp(&same), std::cmp::Ordering::Equal);
@@ -381,27 +335,16 @@ fn sparse_canonical_qubit_ids_are_supported() {
 fn canonical_qubit_id_payload_round_trips() {
     let original = TestPayload::sparse();
 
-    let value = serde_json::to_value(&original)
-        .expect("canonical test payload must serialize");
+    let value = serde_json::to_value(&original).expect("canonical test payload must serialize");
 
     let document = test_document(value);
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("payload must encode");
+    let encoded = encode_document(&document, EncodeLimits::default()).expect("payload must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("payload must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("payload must decode");
 
-    let restored: TestPayload = serde_json::from_value(
-        decoded.payload().clone(),
-    )
-    .expect("payload must deserialize into canonical test type");
+    let restored: TestPayload = serde_json::from_value(decoded.payload().clone())
+        .expect("payload must deserialize into canonical test type");
 
     assert_eq!(restored, original);
 }
@@ -417,23 +360,13 @@ fn identical_documents_produce_identical_bytes() {
         "values": [1, 2, 3, 4, 5]
     }));
 
-    let first = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("first encoding must succeed");
+    let first =
+        encode_document(&document, EncodeLimits::default()).expect("first encoding must succeed");
 
-    let second = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("second encoding must succeed");
+    let second =
+        encode_document(&document, EncodeLimits::default()).expect("second encoding must succeed");
 
-    assert_eq!(
-        first,
-        second,
-        "canonical encoding must be deterministic"
-    );
+    assert_eq!(first, second, "canonical encoding must be deterministic");
 }
 
 #[test]
@@ -447,18 +380,12 @@ fn deterministic_encoding_survives_repeated_iterations() {
         }
     }));
 
-    let reference = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("reference encoding must succeed");
+    let reference = encode_document(&document, EncodeLimits::default())
+        .expect("reference encoding must succeed");
 
     for _ in 0..32 {
-        let current = encode_document(
-            &document,
-            EncodeLimits::default(),
-        )
-        .expect("repeated encoding must succeed");
+        let current = encode_document(&document, EncodeLimits::default())
+            .expect("repeated encoding must succeed");
 
         assert_eq!(current, reference);
     }
@@ -468,17 +395,11 @@ fn deterministic_encoding_survives_repeated_iterations() {
 fn deterministic_decode_of_identical_bytes() {
     let encoded = encoded_small_document();
 
-    let first = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("first decode must succeed");
+    let first =
+        decode_document(&encoded, DecodeLimits::default()).expect("first decode must succeed");
 
-    let second = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("second decode must succeed");
+    let second =
+        decode_document(&encoded, DecodeLimits::default()).expect("second decode must succeed");
 
     assert_eq!(first, second);
 }
@@ -494,22 +415,16 @@ fn encoded_document_can_be_read_through_cursor() {
     let mut cursor = Cursor::new(encoded.clone());
     let mut bytes = Vec::new();
 
-    cursor
+    let _ = cursor
         .read_to_end(&mut bytes)
         .expect("cursor must be readable");
 
     assert_eq!(bytes, encoded);
 
-    let decoded = decode_document(
-        &bytes,
-        DecodeLimits::default(),
-    )
-    .expect("streamed bytes must decode");
+    let decoded =
+        decode_document(&bytes, DecodeLimits::default()).expect("streamed bytes must decode");
 
-    assert_eq!(
-        decoded.schema_version(),
-        CURRENT_SCHEMA_VERSION
-    );
+    assert_eq!(decoded.schema_version(), CURRENT_SCHEMA_VERSION);
 }
 
 #[test]
@@ -518,17 +433,11 @@ fn serialization_does_not_require_filesystem_access() {
         "execution": "offline"
     }));
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("in-memory encoding must succeed");
+    let encoded = encode_document(&document, EncodeLimits::default())
+        .expect("in-memory encoding must succeed");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("in-memory decoding must succeed");
+    let decoded = decode_document(&encoded, DecodeLimits::default())
+        .expect("in-memory decoding must succeed");
 
     assert_eq!(decoded, document);
 }
@@ -539,10 +448,7 @@ fn serialization_does_not_require_filesystem_access() {
 
 #[test]
 fn empty_input_is_rejected() {
-    let result = decode_document(
-        &[],
-        DecodeLimits::default(),
-    );
+    let result = decode_document(&[], DecodeLimits::default());
 
     assert!(
         result.is_err(),
@@ -559,10 +465,7 @@ fn truncated_input_is_rejected() {
     for length in 0..encoded.len() {
         let truncated = &encoded[..length];
 
-        let result = decode_document(
-            truncated,
-            DecodeLimits::default(),
-        );
+        let result = decode_document(truncated, DecodeLimits::default());
 
         assert!(
             result.is_err(),
@@ -575,19 +478,9 @@ fn truncated_input_is_rejected() {
 fn trailing_data_is_rejected() {
     let mut encoded = encoded_small_document();
 
-    encoded.extend_from_slice(&[
-        0x5a,
-        0x61,
-        0x6d,
-        0x61,
-        0x6e,
-        0x69,
-    ]);
+    encoded.extend_from_slice(&[0x5a, 0x61, 0x6d, 0x61, 0x6e, 0x69]);
 
-    let result = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    );
+    let result = decode_document(&encoded, DecodeLimits::default());
 
     assert!(
         result.is_err(),
@@ -608,15 +501,9 @@ fn arbitrary_garbage_is_rejected() {
     ];
 
     for garbage in garbage_sets {
-        let result = decode_document(
-            garbage,
-            DecodeLimits::default(),
-        );
+        let result = decode_document(garbage, DecodeLimits::default());
 
-        assert!(
-            result.is_err(),
-            "malformed input must be rejected"
-        );
+        assert!(result.is_err(), "malformed input must be rejected");
     }
 }
 
@@ -658,13 +545,9 @@ fn default_encode_limits_are_valid() {
 fn tiny_decode_limit_rejects_oversized_document() {
     let encoded = encoded_small_document();
 
-    let limits = DecodeLimits::default()
-        .with_max_payload_bytes(1);
+    let limits = DecodeLimits::default().with_max_payload_bytes(1);
 
-    let result = decode_document_with_limits(
-        &encoded,
-        limits,
-    );
+    let result = decode_document_with_limits(&encoded, limits);
 
     assert!(
         result.is_err(),
@@ -678,13 +561,9 @@ fn tiny_encode_limit_rejects_oversized_document() {
         "message": "this payload is intentionally larger than one byte"
     }));
 
-    let limits = EncodeLimits::default()
-        .with_max_payload_bytes(1);
+    let limits = EncodeLimits::default().with_max_payload_bytes(1);
 
-    let result = encode_document(
-        &document,
-        limits,
-    );
+    let result = encode_document(&document, limits);
 
     assert!(
         result.is_err(),
@@ -703,27 +582,18 @@ fn tiny_encode_limit_rejects_oversized_document() {
 fn generated_small_resource_population_round_trips() {
     let payload = TestPayload::generated(8);
 
-    let value = serde_json::to_value(&payload)
-        .expect("generated payload must serialize");
+    let value = serde_json::to_value(&payload).expect("generated payload must serialize");
 
     let document = test_document(value);
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("generated document must encode");
+    let encoded = encode_document(&document, EncodeLimits::default())
+        .expect("generated document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("generated document must decode");
+    let decoded =
+        decode_document(&encoded, DecodeLimits::default()).expect("generated document must decode");
 
-    let restored: TestPayload = serde_json::from_value(
-        decoded.payload().clone(),
-    )
-    .expect("generated payload must deserialize");
+    let restored: TestPayload = serde_json::from_value(decoded.payload().clone())
+        .expect("generated payload must deserialize");
 
     assert_eq!(restored, payload);
 }
@@ -732,27 +602,18 @@ fn generated_small_resource_population_round_trips() {
 fn generated_medium_resource_population_round_trips() {
     let payload = TestPayload::generated(256);
 
-    let value = serde_json::to_value(&payload)
-        .expect("generated payload must serialize");
+    let value = serde_json::to_value(&payload).expect("generated payload must serialize");
 
     let document = test_document(value);
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("generated document must encode");
+    let encoded = encode_document(&document, EncodeLimits::default())
+        .expect("generated document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("generated document must decode");
+    let decoded =
+        decode_document(&encoded, DecodeLimits::default()).expect("generated document must decode");
 
-    let restored: TestPayload = serde_json::from_value(
-        decoded.payload().clone(),
-    )
-    .expect("generated payload must deserialize");
+    let restored: TestPayload = serde_json::from_value(decoded.payload().clone())
+        .expect("generated payload must deserialize");
 
     assert_eq!(restored, payload);
 }
@@ -763,27 +624,17 @@ fn generated_population_is_not_truncated() {
 
     let payload = TestPayload::generated(population);
 
-    let value = serde_json::to_value(&payload)
-        .expect("payload must serialize");
+    let value = serde_json::to_value(&payload).expect("payload must serialize");
 
     let document = test_document(value);
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("document must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("document must decode");
 
-    let restored: TestPayload = serde_json::from_value(
-        decoded.payload().clone(),
-    )
-    .expect("payload must deserialize");
+    let restored: TestPayload =
+        serde_json::from_value(decoded.payload().clone()).expect("payload must deserialize");
 
     assert_eq!(restored.qubits.len(), population);
     assert_eq!(restored.metadata.len(), population);
@@ -799,22 +650,12 @@ fn schema_version_is_preserved() {
         "value": "schema"
     }));
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("document must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("document must decode");
 
-    assert_eq!(
-        decoded.schema_version(),
-        document.schema_version()
-    );
+    assert_eq!(decoded.schema_version(), document.schema_version());
 }
 
 #[test]
@@ -833,17 +674,10 @@ fn document_payload_is_preserved_exactly() {
 
     let document = test_document(payload.clone());
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("document must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("document must decode");
 
     assert_eq!(
         decoded.payload(),
@@ -860,27 +694,18 @@ fn document_payload_is_preserved_exactly() {
 fn structured_test_payload_round_trips() {
     let original = TestPayload::small();
 
-    let value = serde_json::to_value(&original)
-        .expect("structured payload must serialize");
+    let value = serde_json::to_value(&original).expect("structured payload must serialize");
 
     let document = test_document(value);
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("structured payload must encode");
+    let encoded = encode_document(&document, EncodeLimits::default())
+        .expect("structured payload must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("structured payload must decode");
+    let decoded =
+        decode_document(&encoded, DecodeLimits::default()).expect("structured payload must decode");
 
-    let restored: TestPayload = serde_json::from_value(
-        decoded.payload().clone(),
-    )
-    .expect("structured payload must deserialize");
+    let restored: TestPayload = serde_json::from_value(decoded.payload().clone())
+        .expect("structured payload must deserialize");
 
     assert_eq!(restored, original);
 }
@@ -889,27 +714,18 @@ fn structured_test_payload_round_trips() {
 fn empty_structured_payload_round_trips() {
     let original = EmptyPayload::new();
 
-    let value = serde_json::to_value(&original)
-        .expect("empty payload must serialize");
+    let value = serde_json::to_value(&original).expect("empty payload must serialize");
 
     let document = test_document(value);
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("empty payload must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("empty payload must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("empty payload must decode");
+    let decoded =
+        decode_document(&encoded, DecodeLimits::default()).expect("empty payload must decode");
 
-    let restored: EmptyPayload = serde_json::from_value(
-        decoded.payload().clone(),
-    )
-    .expect("empty payload must deserialize");
+    let restored: EmptyPayload =
+        serde_json::from_value(decoded.payload().clone()).expect("empty payload must deserialize");
 
     assert_eq!(restored, original);
 }
@@ -975,29 +791,17 @@ fn decode_encode_decode_preserves_document() {
         }
     }));
 
-    let first_bytes = encode_document(
-        &original,
-        EncodeLimits::default(),
-    )
-    .expect("first encoding must succeed");
+    let first_bytes =
+        encode_document(&original, EncodeLimits::default()).expect("first encoding must succeed");
 
-    let decoded = decode_document(
-        &first_bytes,
-        DecodeLimits::default(),
-    )
-    .expect("first decode must succeed");
+    let decoded =
+        decode_document(&first_bytes, DecodeLimits::default()).expect("first decode must succeed");
 
-    let second_bytes = encode_document(
-        &decoded,
-        EncodeLimits::default(),
-    )
-    .expect("second encoding must succeed");
+    let second_bytes =
+        encode_document(&decoded, EncodeLimits::default()).expect("second encoding must succeed");
 
-    let decoded_again = decode_document(
-        &second_bytes,
-        DecodeLimits::default(),
-    )
-    .expect("second decode must succeed");
+    let decoded_again = decode_document(&second_bytes, DecodeLimits::default())
+        .expect("second decode must succeed");
 
     assert_eq!(decoded, decoded_again);
 }
@@ -1019,22 +823,12 @@ fn decoder_never_executes_payload() {
         "command": "do_not_run"
     }));
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("document must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("document must decode");
 
-    assert_eq!(
-        decoded.payload()["operation"],
-        "do_not_execute"
-    );
+    assert_eq!(decoded.payload()["operation"], "do_not_execute");
 }
 
 #[test]
@@ -1046,17 +840,10 @@ fn serialization_does_not_introduce_backend_specific_fields() {
         }
     }));
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("document must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("document must decode");
 
     let payload = decoded
         .payload()
@@ -1092,11 +879,7 @@ fn max_usize_qubit_identifier_is_not_replaced_by_fixed_width_test_assumption() {
 
 #[test]
 fn schema_version_components_are_preserved() {
-    let version = SchemaVersion::new(
-        u16::MAX,
-        u16::MAX,
-        u16::MAX,
-    );
+    let version = SchemaVersion::new(u16::MAX, u16::MAX, u16::MAX);
 
     assert_eq!(version.major(), u16::MAX);
     assert_eq!(version.minor(), u16::MAX);
@@ -1116,37 +899,18 @@ fn empty_collections_remain_empty() {
         "recovery_actions": []
     }));
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("document must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("document must decode");
 
-    assert_eq!(
-        decoded.payload()["qubits"],
-        json!([])
-    );
+    assert_eq!(decoded.payload()["qubits"], json!([]));
 
-    assert_eq!(
-        decoded.payload()["operations"],
-        json!([])
-    );
+    assert_eq!(decoded.payload()["operations"], json!([]));
 
-    assert_eq!(
-        decoded.payload()["incidents"],
-        json!([])
-    );
+    assert_eq!(decoded.payload()["incidents"], json!([]));
 
-    assert_eq!(
-        decoded.payload()["recovery_actions"],
-        json!([])
-    );
+    assert_eq!(decoded.payload()["recovery_actions"], json!([]));
 }
 
 // =============================================================================
@@ -1157,21 +921,14 @@ fn empty_collections_remain_empty() {
 fn malformed_input_failure_is_deterministic() {
     let input = vec![0xde, 0xad, 0xbe, 0xef];
 
-    let first = decode_document(
-        &input,
-        DecodeLimits::default(),
-    )
-    .expect_err("malformed input must fail");
+    let first =
+        decode_document(&input, DecodeLimits::default()).expect_err("malformed input must fail");
 
-    let second = decode_document(
-        &input,
-        DecodeLimits::default(),
-    )
-    .expect_err("malformed input must fail");
+    let second =
+        decode_document(&input, DecodeLimits::default()).expect_err("malformed input must fail");
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "identical malformed input must produce deterministic errors"
     );
 }
@@ -1199,27 +956,17 @@ fn serialization_contract_has_no_machine_size_assumption() {
 
     let payload = TestPayload::generated(population);
 
-    let value = serde_json::to_value(&payload)
-        .expect("payload must serialize");
+    let value = serde_json::to_value(&payload).expect("payload must serialize");
 
     let document = test_document(value);
 
-    let encoded = encode_document(
-        &document,
-        EncodeLimits::default(),
-    )
-    .expect("document must encode");
+    let encoded =
+        encode_document(&document, EncodeLimits::default()).expect("document must encode");
 
-    let decoded = decode_document(
-        &encoded,
-        DecodeLimits::default(),
-    )
-    .expect("document must decode");
+    let decoded = decode_document(&encoded, DecodeLimits::default()).expect("document must decode");
 
-    let restored: TestPayload = serde_json::from_value(
-        decoded.payload().clone(),
-    )
-    .expect("payload must deserialize");
+    let restored: TestPayload =
+        serde_json::from_value(decoded.payload().clone()).expect("payload must deserialize");
 
     assert_eq!(restored.qubits.len(), population);
     assert_eq!(restored.metadata.len(), population);

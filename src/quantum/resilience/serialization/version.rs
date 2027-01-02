@@ -203,10 +203,11 @@ pub const READER_SCHEMA_VERSION: SchemaVersion = CURRENT_SCHEMA_VERSION;
 /// This policy does not change the schema itself. It controls whether the
 /// caller is willing to consume a representation containing newer compatible
 /// metadata.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum CompatibilityPolicy {
     /// Accept only schemas that this implementation can consume without
     /// migration or degradation.
+    #[default]
     Strict,
 
     /// Permit compatible minor-version additions when the schema explicitly
@@ -222,12 +223,6 @@ pub enum CompatibilityPolicy {
     /// Require an explicit migration whenever the writer version differs from
     /// the reader version.
     MigrationRequired,
-}
-
-impl Default for CompatibilityPolicy {
-    fn default() -> Self {
-        Self::Strict
-    }
 }
 
 // =============================================================================
@@ -437,17 +432,15 @@ impl VersionRelation {
 /// - `Older` means writer < reader;
 /// - `Newer` means writer > reader.
 #[must_use]
-pub const fn compare_versions(writer: SchemaVersion, reader: SchemaVersion) -> VersionRelation {
+pub fn compare_versions(writer: SchemaVersion, reader: SchemaVersion) -> VersionRelation {
     if writer.major() != reader.major() {
         return VersionRelation::DifferentMajor;
     }
 
-    if writer == reader {
-        VersionRelation::Equal
-    } else if writer < reader {
-        VersionRelation::Older
-    } else {
-        VersionRelation::Newer
+    match writer.cmp(&reader) {
+        core::cmp::Ordering::Equal => VersionRelation::Equal,
+        core::cmp::Ordering::Less => VersionRelation::Older,
+        core::cmp::Ordering::Greater => VersionRelation::Newer,
     }
 }
 
@@ -459,7 +452,7 @@ pub const fn compare_versions(writer: SchemaVersion, reader: SchemaVersion) -> V
 ///
 /// This is the safest entry point for persisted or security-sensitive data.
 #[must_use]
-pub const fn evaluate(writer: SchemaVersion) -> CompatibilityDecision {
+pub fn evaluate(writer: SchemaVersion) -> CompatibilityDecision {
     evaluate_with_policy(
         writer,
         READER_SCHEMA_VERSION,
@@ -477,7 +470,7 @@ pub const fn evaluate(writer: SchemaVersion) -> CompatibilityDecision {
 /// `forward_extensible` must be obtained from the serialized schema metadata,
 /// not guessed from the version number.
 #[must_use]
-pub const fn evaluate_with_policy(
+pub fn evaluate_with_policy(
     writer: SchemaVersion,
     reader: SchemaVersion,
     policy: CompatibilityPolicy,
@@ -674,7 +667,7 @@ const fn evaluate_newer(
 /// This is the preferred API for `decode.rs` because it evaluates both the
 /// version and the schema's forward-extensibility declaration.
 #[must_use]
-pub const fn evaluate_envelope(
+pub fn evaluate_envelope(
     envelope: SchemaEnvelope,
     reader: SchemaVersion,
     policy: CompatibilityPolicy,
@@ -691,14 +684,14 @@ pub const fn evaluate_envelope(
 
 /// Evaluates an envelope against the current reader schema using strict mode.
 #[must_use]
-pub const fn evaluate_current(envelope: SchemaEnvelope) -> CompatibilityDecision {
+pub fn evaluate_current(envelope: SchemaEnvelope) -> CompatibilityDecision {
     evaluate_envelope(envelope, READER_SCHEMA_VERSION, CompatibilityPolicy::Strict)
 }
 
 /// Returns whether the supplied envelope can be directly decoded under the
 /// strict production policy.
 #[must_use]
-pub const fn is_directly_compatible(envelope: SchemaEnvelope) -> bool {
+pub fn is_directly_compatible(envelope: SchemaEnvelope) -> bool {
     evaluate_current(envelope).allows_direct_decode()
 }
 
@@ -780,14 +773,14 @@ pub const fn current_migration_target() -> SchemaVersion {
 /// Returns true if `candidate` is no newer than `reader` within the same major
 /// schema family.
 #[must_use]
-pub const fn is_at_most(candidate: SchemaVersion, reader: SchemaVersion) -> bool {
+pub fn is_at_most(candidate: SchemaVersion, reader: SchemaVersion) -> bool {
     candidate.major() == reader.major() && candidate <= reader
 }
 
 /// Returns true if `candidate` is no older than `reader` within the same major
 /// schema family.
 #[must_use]
-pub const fn is_at_least(candidate: SchemaVersion, reader: SchemaVersion) -> bool {
+pub fn is_at_least(candidate: SchemaVersion, reader: SchemaVersion) -> bool {
     candidate.major() == reader.major() && candidate >= reader
 }
 
@@ -885,6 +878,10 @@ impl std::error::Error for VersionError {}
 /// schema cannot be safely consumed directly.
 ///
 /// This is intended for `decode.rs`.
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] in these cases: the supplied writer major version is unsupported; the supplied reader version is outside the supported range; compatibility is conditional and cannot be safely resolved by this version layer alone.
 pub fn require_direct_compatibility(
     envelope: SchemaEnvelope,
 ) -> Result<CompatibilityDecision, VersionError> {
@@ -923,7 +920,11 @@ pub fn require_direct_compatibility(
 /// Validates a migration target before a migration implementation is invoked.
 ///
 /// This function deliberately does not perform migration itself.
-pub fn require_supported_migration_target(
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] in these cases: the requested migration target is not supported.
+pub const fn require_supported_migration_target(
     target: SchemaVersion,
 ) -> Result<SchemaVersion, VersionError> {
     if !validate_migration_target(target) {
@@ -1073,7 +1074,7 @@ mod tests {
             decision.compatibility(),
             SchemaCompatibility::CompatibleWithDegradation
         );
-        assert!(decision.requires_additional_validation() == false);
+        assert!(!decision.requires_additional_validation());
     }
 
     #[test]

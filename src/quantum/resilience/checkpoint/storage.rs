@@ -141,9 +141,7 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-use super::checkpoint::{
-    Checkpoint, CheckpointError, CheckpointId, CheckpointReference, CheckpointStore,
-};
+use super::checkpoint::{Checkpoint, CheckpointError, CheckpointReference, CheckpointStore};
 
 // ============================================================================
 // Schema identity
@@ -180,6 +178,10 @@ pub struct StorageNamespace(String);
 
 impl StorageNamespace {
     /// Creates a validated namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: namespace is invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, StorageError> {
         let value = value.into();
 
@@ -238,6 +240,10 @@ pub struct StorageObjectId(String);
 
 impl StorageObjectId {
     /// Creates a validated storage-object identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: object identifier is invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, StorageError> {
         let value = value.into();
 
@@ -284,6 +290,10 @@ pub struct StorageVersion(String);
 
 impl StorageVersion {
     /// Creates a validated storage version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: storage version is invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, StorageError> {
         let value = value.into();
 
@@ -298,6 +308,12 @@ impl StorageVersion {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// Consumes the version and returns its text.
+    #[must_use]
+    pub fn into_string(self) -> String {
+        self.0
     }
 }
 
@@ -326,7 +342,8 @@ pub struct StorageObjectReference {
 
 impl StorageObjectReference {
     /// Creates an object reference.
-    pub fn new(namespace: StorageNamespace, object_id: StorageObjectId) -> Self {
+    #[must_use]
+    pub const fn new(namespace: StorageNamespace, object_id: StorageObjectId) -> Self {
         Self {
             namespace,
             object_id,
@@ -395,6 +412,10 @@ pub enum StorageDurability {
 ///
 /// No implementation should infer a capability from provider name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct StorageCapabilities {
     /// Whether objects can be created.
     pub create: bool,
@@ -510,6 +531,10 @@ pub struct StorageBackendIdentity {
 
 impl StorageBackendIdentity {
     /// Creates backend identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: backend identity is invalid; storage version is invalid.
     pub fn new(
         implementation: impl Into<String>,
         contract_version: u16,
@@ -606,7 +631,7 @@ pub struct StorageReadRequest {
 impl StorageReadRequest {
     /// Creates a complete-object read request.
     #[must_use]
-    pub fn whole(reference: StorageObjectReference) -> Self {
+    pub const fn whole(reference: StorageObjectReference) -> Self {
         Self {
             reference,
             start: None,
@@ -615,6 +640,10 @@ impl StorageReadRequest {
     }
 
     /// Creates a range read request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: byte range is invalid.
     pub fn range(
         reference: StorageObjectReference,
         start: u64,
@@ -661,7 +690,7 @@ pub struct StorageWriteRequest<R> {
 impl<R> StorageWriteRequest<R> {
     /// Creates an unconditional write.
     #[must_use]
-    pub fn new(reference: StorageObjectReference, reader: R) -> Self {
+    pub const fn new(reference: StorageObjectReference, reader: R) -> Self {
         Self {
             reference,
             reader,
@@ -673,7 +702,7 @@ impl<R> StorageWriteRequest<R> {
 
     /// Declares the expected byte length.
     #[must_use]
-    pub fn with_byte_length(mut self, byte_length: u64) -> Self {
+    pub const fn with_byte_length(mut self, byte_length: u64) -> Self {
         self.byte_length = Some(byte_length);
         self
     }
@@ -714,7 +743,7 @@ pub struct StorageObjectPage {
 impl StorageObjectPage {
     /// Returns whether another page exists.
     #[must_use]
-    pub fn has_more(&self) -> bool {
+    pub const fn has_more(&self) -> bool {
         self.continuation_token.is_some()
     }
 }
@@ -733,6 +762,10 @@ pub struct StorageTransactionId(String);
 
 impl StorageTransactionId {
     /// Creates a transaction identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: transaction identity is invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, StorageError> {
         let value = value.into();
 
@@ -799,6 +832,10 @@ pub trait CheckpointStorageBackend: Send + Sync {
     /// Stores an object.
     ///
     /// Implementations MUST honor `WriteCondition`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn write<R>(
         &self,
         request: StorageWriteRequest<R>,
@@ -807,20 +844,36 @@ pub trait CheckpointStorageBackend: Send + Sync {
         R: Read + Send;
 
     /// Opens an object for streaming reads.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn read(&self, request: StorageReadRequest) -> Result<Box<dyn StorageReader>, StorageError>;
 
     /// Returns metadata without reading the object body.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn metadata(
         &self,
         reference: &StorageObjectReference,
     ) -> Result<StorageObjectMetadata, StorageError>;
 
     /// Deletes an object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn delete(&self, reference: &StorageObjectReference) -> Result<(), StorageError>;
 
     /// Lists objects in a namespace.
     ///
     /// Listing MUST be paginated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn list(
         &self,
         namespace: &StorageNamespace,
@@ -831,6 +884,10 @@ pub trait CheckpointStorageBackend: Send + Sync {
     ///
     /// Implementations that do not support transactions must return
     /// `StorageError::UnsupportedOperation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn begin_transaction(&self) -> Result<StorageTransactionId, StorageError> {
         Err(StorageError::UnsupportedOperation {
             operation: "begin_transaction",
@@ -838,6 +895,10 @@ pub trait CheckpointStorageBackend: Send + Sync {
     }
 
     /// Commits a transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn commit_transaction(&self, _transaction: StorageTransactionId) -> Result<(), StorageError> {
         Err(StorageError::UnsupportedOperation {
             operation: "commit_transaction",
@@ -845,6 +906,10 @@ pub trait CheckpointStorageBackend: Send + Sync {
     }
 
     /// Aborts a transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: operation is unsupported.
     fn abort_transaction(&self, _transaction: StorageTransactionId) -> Result<(), StorageError> {
         Err(StorageError::UnsupportedOperation {
             operation: "abort_transaction",
@@ -861,11 +926,15 @@ pub trait CheckpointStorageBackend: Send + Sync {
 /// `serialization/*` owns the actual serialization format.
 ///
 /// This trait exists here only as the integration seam so that storage never
-/// becomes coupled to JSON, bincode, CBOR, MessagePack, or another format.
+/// becomes coupled to JSON, bincode, CBOR, `MessagePack`, or another format.
 ///
 /// The serializer implementation should live outside `storage.rs`.
 pub trait CheckpointCodec: Send + Sync {
     /// Encodes a checkpoint into a stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when encoding fails.
     fn encode(
         &self,
         checkpoint: &Checkpoint,
@@ -873,6 +942,10 @@ pub trait CheckpointCodec: Send + Sync {
     ) -> Result<(), CheckpointError>;
 
     /// Decodes a checkpoint from a stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input cannot be decoded.
     fn decode(&self, reader: &mut dyn Read) -> Result<Checkpoint, CheckpointError>;
 }
 
@@ -884,6 +957,10 @@ pub trait CheckpointCodec: Send + Sync {
 ///
 /// No retry count, timeout, object size, or retention period is hard-coded.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct StoragePolicy {
     /// Whether overwriting an existing checkpoint object is permitted.
     pub allow_overwrite: bool,
@@ -906,6 +983,10 @@ pub struct StoragePolicy {
 
 impl StoragePolicy {
     /// Validates policy against backend capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: requested storage capability is unavailable.
     pub fn validate_against(&self, capabilities: &StorageCapabilities) -> Result<(), StorageError> {
         if !capabilities.read || !capabilities.create {
             return Err(StorageError::CapabilityUnavailable {
@@ -968,9 +1049,17 @@ impl StoragePolicy {
 /// dimensions into object identities.
 pub trait CheckpointObjectAddressing: Send + Sync {
     /// Returns the namespace for a checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] when the input violates this function's preconditions.
     fn namespace(&self, checkpoint: &Checkpoint) -> Result<StorageNamespace, StorageError>;
 
     /// Returns the metadata object reference for a checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] when the input violates this function's preconditions.
     fn checkpoint_object(
         &self,
         checkpoint: &Checkpoint,
@@ -1036,6 +1125,10 @@ where
     A: CheckpointObjectAddressing,
 {
     /// Creates a storage service after validating policy against capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] when `validate_against` fails.
     pub fn new(
         storage: Arc<S>,
         codec: Arc<C>,
@@ -1072,6 +1165,10 @@ where
 
     /// Stores a checkpoint atomically according to backend capabilities and
     /// policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: checkpoint-level validation/serialization failure; or when `validate`, `namespace`, `checkpoint_object` or `encode` fails.
     pub fn put_checkpoint(
         &self,
         checkpoint: &Checkpoint,
@@ -1094,7 +1191,7 @@ where
             WriteCondition::IfAbsent
         };
 
-        let request = StorageWriteRequest::new(object.clone(), io::Cursor::new(encoded))
+        let request = StorageWriteRequest::new(object, io::Cursor::new(encoded))
             .with_media_type("application/x-zamani-checkpoint")
             .with_condition(condition);
 
@@ -1103,14 +1200,15 @@ where
         Ok(CheckpointReference {
             checkpoint_id: checkpoint.checkpoint_id.clone(),
             namespace: namespace.into_string(),
-            version: metadata
-                .reference
-                .version
-                .map(|version| version.into_string()),
+            version: metadata.reference.version.map(StorageVersion::into_string),
         })
     }
 
     /// Loads a checkpoint through the configured codec.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: checkpoint-level validation/serialization failure; or when `read`, `decode` or `validate` fails.
     pub fn get_checkpoint(
         &self,
         reference: &CheckpointReference,
@@ -1138,6 +1236,10 @@ where
     /// Payload artifacts are deliberately not implicitly deleted here.
     /// Artifact lifecycle belongs to `manifest.rs` and the recovery/storage
     /// orchestration layer because one artifact may be shared or replicated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StorageError`] in these cases: storage policy rejected an operation.
     pub fn remove_checkpoint(&self, reference: &CheckpointReference) -> Result<(), StorageError> {
         if !self.policy.allow_delete {
             return Err(StorageError::PolicyRejected {
@@ -1279,6 +1381,7 @@ impl StorageError {
     ///
     /// Provider details are deliberately not leaked into the checkpoint
     /// contract.
+    #[must_use]
     pub fn into_checkpoint_error(self) -> CheckpointError {
         match self {
             Self::Checkpoint(error) => error,
@@ -1480,7 +1583,7 @@ pub fn health_from_capabilities(capabilities: &StorageCapabilities) -> StorageHe
 /// This function is intentionally never executed. Its purpose is type-level
 /// integration checking.
 #[allow(dead_code)]
-fn assert_checkpoint_store<S, C, A>()
+const fn assert_checkpoint_store<S, C, A>()
 where
     S: CheckpointStorageBackend,
     C: CheckpointCodec,

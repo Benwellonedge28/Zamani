@@ -385,11 +385,17 @@ impl QecAdaptationCandidateId {
     ///
     /// Empty identities are forbidden because they cannot safely participate
     /// in transactional commit or provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self(value))
@@ -474,11 +480,19 @@ impl fmt::Display for QecAdaptationCandidateId {
 /// capability subsystem and the surrounding resilience security policy.
 pub trait QecAdaptationService: Send + Sync + fmt::Debug {
     /// Validate the QEC adaptation request without changing committed state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()>;
 
     /// Prepare an immutable QEC adaptation candidate.
     ///
     /// Preparation MUST NOT commit the candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(&self, request: &AdaptationRequest) -> ResilienceResult<QecAdaptationCandidateId>;
 
     /// Commit a previously prepared QEC candidate.
@@ -486,6 +500,10 @@ pub trait QecAdaptationService: Send + Sync + fmt::Debug {
     /// Returns `true` only when the candidate was actually committed.
     ///
     /// Implementations MUST reject stale or incompatible candidates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &AdaptationRequest,
@@ -495,6 +513,10 @@ pub trait QecAdaptationService: Send + Sync + fmt::Debug {
     /// Verify QEC-local invariants after commit.
     ///
     /// This does not replace final resilience semantic verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         request: &AdaptationRequest,
@@ -547,7 +569,7 @@ where
             .debug_struct("QecAdaptationAdapter")
             .field("id", &self.id)
             .field("capabilities", &self.capabilities)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -559,6 +581,10 @@ where
     ///
     /// The QEC service is shared through `Arc` so the adapter remains cheap to
     /// clone and safe to register in concurrent adapter registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(qec: Arc<Q>) -> ResilienceResult<Self> {
         let id = AdapterId::new(QEC_ADAPTATION_ADAPTER_ID)?;
 
@@ -581,28 +607,36 @@ where
 
     /// Returns the injected QEC service.
     #[must_use]
-    pub fn qec_service(&self) -> &Arc<Q> {
+    pub const fn qec_service(&self) -> &Arc<Q> {
         &self.qec
     }
 
     /// Returns the adapter identity.
     #[must_use]
-    pub fn adapter_id(&self) -> &AdapterId {
+    pub const fn adapter_id(&self) -> &AdapterId {
         &self.id
     }
 
     /// Validates that a request targets QEC adaptation.
     fn validate_request(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         if request.action_kind() != ActionKind::AdaptQec {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
-        if request.generation().is_empty() || request.semantic_revision().is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+        if request.generation().as_str().is_empty()
+            || request.semantic_revision().as_str().is_empty()
+        {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
-        if !self.capabilities.deterministic() && request.requires_determinism() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+        if !self.capabilities.deterministic() && request.deterministic_required() {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         Ok(())
@@ -615,25 +649,31 @@ where
         candidate: &AdaptationCandidate,
     ) -> ResilienceResult<()> {
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
-        if candidate.action_kind() != ActionKind::AdaptQec {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+        if candidate.action() != ActionKind::AdaptQec {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(ResilienceErrorCode::StaleExecution));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::StaleSemanticRevision,
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
 
         if candidate.identity().is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidIdentifier));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(())
@@ -700,7 +740,9 @@ where
                 let committed = self.qec.commit(request, &candidate_id)?;
 
                 if !committed {
-                    return Err(ResilienceError::new(ResilienceErrorCode::CommitFailed));
+                    return Err(ResilienceError::from_code(
+                        ResilienceErrorCode::QecAdaptationFailed,
+                    ));
                 }
 
                 Ok(AdaptationResult::new(
@@ -720,7 +762,7 @@ where
                 let verified = self.qec.verify(request, &candidate_id)?;
 
                 if !verified {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::VerificationFailed,
                     ));
                 }
@@ -728,7 +770,7 @@ where
                 Ok(AdaptationResult::new(
                     self.id.clone(),
                     ActionKind::AdaptQec,
-                    AdaptationStatus::Verified,
+                    AdaptationStatus::Committed,
                     request.generation().clone(),
                     request.semantic_revision().clone(),
                 ))
@@ -776,7 +818,7 @@ where
     }
 
     /// Canonical action set supported by this adapter.
-    fn supported(&self) -> &[ActionKind] {
+    fn supported_actions(&self) -> &[ActionKind] {
         &SUPPORTED_ACTIONS
     }
 
@@ -802,6 +844,10 @@ where
 /// Creates a thread-safe QEC adaptation adapter handle.
 ///
 /// The returned handle can be registered with the adaptation registry.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn qec_adaptation_adapter<Q>(qec: Arc<Q>) -> ResilienceResult<Arc<dyn AdaptationAdapter>>
 where
     Q: QecAdaptationService + 'static,
@@ -823,7 +869,9 @@ mod tests {
     impl QecAdaptationService for TestQecService {
         fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
             if request.action_kind() != ActionKind::AdaptQec {
-                return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+                return Err(ResilienceError::from_code(
+                    ResilienceErrorCode::InvalidArgument,
+                ));
             }
 
             Ok(())
@@ -880,7 +928,7 @@ mod tests {
 
         assert_eq!(adapter.id().as_str(), QEC_ADAPTATION_ADAPTER_ID);
 
-        assert_eq!(adapter.supported(), &[ActionKind::AdaptQec]);
+        assert_eq!(adapter.supported_actions(), &[ActionKind::AdaptQec]);
 
         assert!(adapter.capabilities().supports_prepare());
         assert!(adapter.capabilities().supports_commit());

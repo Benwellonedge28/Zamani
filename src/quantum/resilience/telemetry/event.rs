@@ -1686,6 +1686,39 @@ impl EventPayload {
     }
 }
 
+/// A broken structural invariant of a [`TelemetryEvent`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventValidationError {
+    /// The schema identifier is not the telemetry event schema.
+    UnknownSchema,
+
+    /// The schema version is not the one this build reads.
+    UnsupportedSchemaVersion {
+        /// The version carried by the event.
+        version: u32,
+    },
+
+    /// The event names itself as its causal parent.
+    SelfParent,
+}
+
+impl fmt::Display for EventValidationError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownSchema => formatter.write_str("telemetry event has an unknown schema"),
+            Self::UnsupportedSchemaVersion { version } => {
+                write!(
+                    formatter,
+                    "telemetry event schema version {version} is not supported"
+                )
+            }
+            Self::SelfParent => formatter.write_str("telemetry event names itself as its parent"),
+        }
+    }
+}
+
+impl std::error::Error for EventValidationError {}
+
 /// Immutable resilience telemetry event.
 ///
 /// The event contains all information required to transport an observation
@@ -1810,6 +1843,33 @@ impl TelemetryEvent {
     pub fn with_parent_event_id(mut self, parent_event_id: EventId) -> Self {
         self.parent_event_id = Some(parent_event_id);
         self
+    }
+
+    /// Checks the event's structural invariants.
+    ///
+    /// Constructors already validate each identifier; this re-checks what a
+    /// future deserializer or alternate construction path could break: the
+    /// schema identity and the causal link.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventValidationError`] naming the broken invariant.
+    pub fn validate(&self) -> Result<(), EventValidationError> {
+        if self.schema_id.as_ref() != TELEMETRY_EVENT_SCHEMA_ID {
+            return Err(EventValidationError::UnknownSchema);
+        }
+
+        if self.schema_version != TELEMETRY_EVENT_SCHEMA_VERSION {
+            return Err(EventValidationError::UnsupportedSchemaVersion {
+                version: self.schema_version,
+            });
+        }
+
+        if self.parent_event_id.as_ref() == Some(&self.id) {
+            return Err(EventValidationError::SelfParent);
+        }
+
+        Ok(())
     }
 
     /// Returns the schema identifier.

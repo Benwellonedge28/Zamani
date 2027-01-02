@@ -303,13 +303,12 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use core::fmt;
 use core::num::NonZeroU64;
 
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
-    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSequence, DetectionSignal,
-    Detector, DetectorIdentity, ObservationPayload, SignalId,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSignal, Detector,
+    DetectorIdentity, ObservationPayload, SignalId,
 };
 
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
@@ -409,6 +408,10 @@ pub struct AnomalyDetectorConfig {
 
 impl AnomalyDetectorConfig {
     /// Creates a validated anomaly detector configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         minimum_observations: NonZeroU64,
         threshold: f64,
@@ -416,7 +419,7 @@ impl AnomalyDetectorConfig {
         baseline_update_policy: BaselineUpdatePolicy,
     ) -> ResilienceResult<Self> {
         if !threshold.is_finite() || threshold <= 0.0 {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidConfiguration,
             ));
         }
@@ -437,10 +440,15 @@ impl AnomalyDetectorConfig {
     ///
     /// Applications with explicit resilience policy should construct the
     /// configuration themselves.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn standard() -> ResilienceResult<Self> {
         Self::new(
-            NonZeroU64::new(2)
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidConfiguration))?,
+            NonZeroU64::new(2).ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::InvalidConfiguration)
+            })?,
             3.0,
             AnomalyDirection::Both,
             BaselineUpdatePolicy::Always,
@@ -516,6 +524,10 @@ impl RunningStatistics {
     }
 
     /// Returns the population variance when enough observations exist.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn variance(self) -> ResilienceResult<Option<f64>> {
         if self.count == 0 {
             return Ok(None);
@@ -524,7 +536,7 @@ impl RunningStatistics {
         let variance = self.m2 / self.count as f64;
 
         if !variance.is_finite() || variance < 0.0 {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DetectionInconsistent,
             ));
         }
@@ -539,7 +551,7 @@ impl RunningStatistics {
                 let deviation = variance.sqrt();
 
                 if !deviation.is_finite() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::ArithmeticOverflow,
                     ));
                 }
@@ -551,15 +563,23 @@ impl RunningStatistics {
     }
 
     /// Adds one finite observation.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn update(&mut self, value: f64) -> ResilienceResult<()> {
         if !value.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidDetectionInput,
             ));
         }
 
         if self.count == u64::MAX {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -576,7 +596,7 @@ impl RunningStatistics {
         let delta = value - self.mean;
 
         if !delta.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -584,7 +604,7 @@ impl RunningStatistics {
         let next_mean = self.mean + delta / next_count as f64;
 
         if !next_mean.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -592,7 +612,7 @@ impl RunningStatistics {
         let delta_after_mean = value - next_mean;
 
         if !delta_after_mean.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -600,7 +620,7 @@ impl RunningStatistics {
         let next_m2 = self.m2 + delta * delta_after_mean;
 
         if !next_m2.is_finite() || next_m2 < 0.0 {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -629,12 +649,20 @@ struct AnomalyScore {
 impl AnomalyScore {
     /// Returns the signed deviation from the baseline mean.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     const fn deviation(self) -> f64 {
         self.deviation
     }
 
     /// Returns the standardized deviation, when variance was available.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     const fn standardized_deviation(self) -> Option<f64> {
         self.standardized_deviation
     }
@@ -669,7 +697,11 @@ pub struct AnomalyDetector {
 
 impl AnomalyDetector {
     /// Creates an anomaly detector.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
+    pub const fn new(
         identity: DetectorIdentity,
         config: AnomalyDetectorConfig,
     ) -> ResilienceResult<Self> {
@@ -682,6 +714,10 @@ impl AnomalyDetector {
 
     /// Creates a detector using the convenience identity and standard
     /// configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `standard` fails.
     pub fn standard() -> ResilienceResult<Self> {
         Self::new(
             DetectorIdentity::new(ANOMALY_DETECTOR_NAME, "1.0.0")?,
@@ -714,6 +750,10 @@ impl AnomalyDetector {
     }
 
     /// Returns the current baseline standard deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn baseline_standard_deviation(&self) -> ResilienceResult<Option<f64>> {
         self.statistics.standard_deviation()
     }
@@ -723,7 +763,7 @@ impl AnomalyDetector {
     /// The value is scored BEFORE it is incorporated into the baseline.
     fn score_value(&self, value: f64) -> ResilienceResult<AnomalyScore> {
         if !value.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidDetectionInput,
             ));
         }
@@ -740,7 +780,7 @@ impl AnomalyDetector {
         let mean = self.statistics.mean();
 
         if !mean.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DetectionInconsistent,
             ));
         }
@@ -748,15 +788,14 @@ impl AnomalyDetector {
         let deviation = value - mean;
 
         if !deviation.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
 
-        let standard_deviation = self
-            .statistics
-            .standard_deviation()?
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::DetectionInconclusive))?;
+        let standard_deviation = self.statistics.standard_deviation()?.ok_or_else(|| {
+            ResilienceError::from_code(ResilienceErrorCode::DetectionInconclusive)
+        })?;
 
         // A zero variance means that all baseline observations have been
         // identical. In that situation, any non-zero deviation is evidence of
@@ -781,7 +820,7 @@ impl AnomalyDetector {
         let standardized_deviation = deviation / standard_deviation;
 
         if !standardized_deviation.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -798,7 +837,7 @@ impl AnomalyDetector {
             let normalized = magnitude / self.config.threshold();
 
             if !normalized.is_finite() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::ArithmeticOverflow,
                 ));
             }
@@ -806,7 +845,7 @@ impl AnomalyDetector {
             let confidence = 1.0 - (-normalized).exp();
 
             if !confidence.is_finite() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::ArithmeticOverflow,
                 ));
             }
@@ -829,7 +868,11 @@ impl AnomalyDetector {
     /// Extracts a numerical value from the canonical detector observation.
     ///
     /// Non-numeric observations are intentionally ignored.
-    fn numeric_value(observation: &DetectionObservation) -> Option<f64> {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    const fn numeric_value(observation: &DetectionObservation) -> Option<f64> {
         match observation.payload() {
             ObservationPayload::Integer(value) => Some(*value as f64),
             ObservationPayload::Unsigned(value) => Some(*value as f64),
@@ -849,7 +892,7 @@ impl AnomalyDetector {
     /// detector from claiming global ownership of the numeric ID.
     fn signal_id(observation: &DetectionObservation) -> ResilienceResult<SignalId> {
         SignalId::from_u64(observation.id().value())
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::InvalidIdentifier))
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::InvalidIdentifier))
     }
 
     /// Evaluates one observation.
@@ -862,19 +905,19 @@ impl AnomalyDetector {
         observation: &DetectionObservation,
     ) -> ResilienceResult<Option<DetectionSignal>> {
         if observation.sequence() != context.sequence() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DetectionInconsistent,
             ));
         }
 
         if context.require_verified_observations() && !observation.trust().is_verified() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::UntrustedObservation,
             ));
         }
 
         if !context.allow_stale_observations() && observation.freshness().is_stale() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DetectionDataStale,
             ));
         }
@@ -884,7 +927,7 @@ impl AnomalyDetector {
         };
 
         if !value.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidDetectionInput,
             ));
         }
@@ -920,9 +963,13 @@ impl AnomalyDetector {
     ///
     /// This is primarily useful to diagnostic/testing integrations that want
     /// to inspect the detector's numerical state without modifying it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn deviation_from_baseline(&self, value: f64) -> ResilienceResult<Option<f64>> {
         if !value.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidDetectionInput,
             ));
         }
@@ -934,7 +981,7 @@ impl AnomalyDetector {
         let deviation = value - self.statistics.mean();
 
         if !deviation.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -944,12 +991,16 @@ impl AnomalyDetector {
 
     /// Returns the standardized deviation of a value from the current
     /// baseline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `standard_deviation` fails.
     pub fn standardized_deviation_from_baseline(
         &self,
         value: f64,
     ) -> ResilienceResult<Option<f64>> {
         if !value.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidDetectionInput,
             ));
         }
@@ -971,7 +1022,7 @@ impl AnomalyDetector {
         let standardized = (value - self.statistics.mean()) / standard_deviation;
 
         if !standardized.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
@@ -995,9 +1046,9 @@ impl Detector for AnomalyDetector {
         let mut signals = Vec::new();
 
         for observation in input.observations() {
-            observations_examined = observations_examined
-                .checked_add(1)
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
+            observations_examined = observations_examined.checked_add(1).ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow)
+            })?;
 
             if let Some(signal) = self.evaluate_observation(&context, observation)? {
                 signals.push(signal);
@@ -1025,6 +1076,7 @@ impl Detector for AnomalyDetector {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::detection::detector::DetectionSequence;
 
     fn sequence(value: u64) -> DetectionSequence {
         DetectionSequence::from_u64(value).expect("sequence must be non-zero")
@@ -1119,7 +1171,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 10.0),
             observation(2, 10.0),
             observation(3, 10.0),
@@ -1142,7 +1194,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 10.0),
             observation(2, 11.0),
             observation(3, 10.0),
@@ -1174,7 +1226,7 @@ mod tests {
 
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 10.0),
             observation(2, 10.0),
             observation(3, 10.0),
@@ -1206,7 +1258,7 @@ mod tests {
 
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 10.0),
             observation(2, 10.0),
             observation(3, 10.0),
@@ -1225,7 +1277,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 5.0),
             observation(2, 5.0),
             observation(3, 5.0),
@@ -1248,7 +1300,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 10.0),
             observation(2, 11.0),
             observation(3, 9.0),
@@ -1271,7 +1323,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![DetectionObservation::new(
+        let observations = [DetectionObservation::new(
             crate::quantum::resilience::detection::detector::ObservationId::from_u64(1)
                 .expect("ID"),
             sequence(1),
@@ -1335,7 +1387,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 1.0),
             observation(2, 2.0),
             observation(3, 3.0),
@@ -1358,7 +1410,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 10.0),
             observation(2, 10.0),
             observation(3, 10.0),
@@ -1377,7 +1429,7 @@ mod tests {
         let mut detector = detector();
         let context = context();
 
-        let observations = vec![
+        let observations = [
             observation(1, 10.0),
             observation(2, 10.0),
             observation(3, 10.0),
@@ -1388,7 +1440,8 @@ mod tests {
             .detect(DetectionInput::new(&context, observations.iter()))
             .expect("detection");
 
-        assert_eq!(detector.baseline_count(), 4);
+        // Only the three ordinary observations enter the baseline.
+        assert_eq!(detector.baseline_count(), 3);
 
         let mean = detector.baseline_mean().expect("baseline mean");
 

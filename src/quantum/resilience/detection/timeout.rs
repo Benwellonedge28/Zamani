@@ -385,14 +385,13 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::cmp::Ordering;
 use std::fmt;
 use std::time::Duration;
 
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
     DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSequence, DetectionSignal,
-    Detector, DetectorIdentity, ObservationFreshness, ObservationId, ObservationPayload, SignalId,
+    Detector, DetectorIdentity, ObservationId, ObservationPayload, SignalId,
 };
 
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
@@ -425,6 +424,10 @@ impl TimeoutScope {
     ///
     /// Empty or whitespace-only scopes are rejected because a timeout without
     /// a semantic scope is difficult to diagnose and audit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
@@ -484,7 +487,7 @@ impl TimeoutPredicate {
 
     /// Evaluates the predicate.
     #[must_use]
-    pub const fn matches(self, elapsed: Duration, limit: Duration) -> bool {
+    pub fn matches(self, elapsed: Duration, limit: Duration) -> bool {
         match self {
             Self::ElapsedAtLeast => elapsed >= limit,
             Self::ElapsedGreaterThan => elapsed > limit,
@@ -512,7 +515,11 @@ pub struct TimeoutConfig {
 
 impl TimeoutConfig {
     /// Creates a timeout configuration.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
+    pub const fn new(
         scope: TimeoutScope,
         limit: Duration,
         predicate: TimeoutPredicate,
@@ -575,6 +582,10 @@ impl TimeoutMeasurement {
     ///
     /// Other payload kinds are rejected because implicit conversions would make
     /// timeout semantics ambiguous.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     fn from_observation(observation: &DetectionObservation) -> ResilienceResult<Self> {
         let nanoseconds = match observation.payload() {
             ObservationPayload::Unsigned(value) => *value,
@@ -643,7 +654,7 @@ impl TimeoutDetectorState {
     }
 
     /// Clears detector-local state.
-    fn reset(&mut self) {
+    const fn reset(&mut self) {
         self.last_sequence = None;
     }
 }
@@ -671,6 +682,10 @@ impl TimeoutDetector {
     ///
     /// The detector identity is explicit so it remains stable across
     /// serialization, telemetry, testing, and registry use.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         name: impl Into<String>,
         version: impl Into<String>,
@@ -686,6 +701,7 @@ impl TimeoutDetector {
     }
 
     /// Creates a detector directly from an existing detector identity.
+    #[must_use]
     pub fn with_identity(identity: DetectorIdentity, config: TimeoutConfig) -> Self {
         Self {
             identity,
@@ -722,6 +738,10 @@ impl TimeoutDetector {
     ///
     /// This helper is useful for execution engines that receive one timeout
     /// observation at a time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn detect_one(
         &mut self,
         context: &DetectionContext,
@@ -737,6 +757,10 @@ impl TimeoutDetector {
     ///
     /// This helper is useful to callers that already own their normalized
     /// observation and do not need the complete output object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_and_decode` fails.
     pub fn evaluate_one(
         &mut self,
         context: &DetectionContext,
@@ -787,6 +811,10 @@ impl TimeoutDetector {
     }
 
     /// Creates a deterministic signal for a timeout observation.
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn signal_for(&self, observation: &DetectionObservation) -> ResilienceResult<DetectionSignal> {
         let signal_id = signal_id_from_observation(observation.id());
 
@@ -900,7 +928,7 @@ impl Detector for TimeoutDetector {
 ///
 /// The final value is guaranteed non-zero because `SignalId` requires a
 /// non-zero representation.
-fn signal_id_from_observation(observation_id: ObservationId) -> SignalId {
+const fn signal_id_from_observation(observation_id: ObservationId) -> SignalId {
     let mut value = observation_id.value();
 
     /*
@@ -967,6 +995,7 @@ fn duration_from_nanoseconds(nanoseconds: u128) -> ResilienceResult<Duration> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::detection::detector::ObservationFreshness;
 
     use std::num::NonZeroU64;
 
@@ -1111,7 +1140,8 @@ mod tests {
     fn empty_stream_is_valid() {
         let mut detector = detector();
 
-        let input = DetectionInput::new(&context(1), std::iter::empty());
+        let ctx = context(1);
+        let input = DetectionInput::new(&ctx, std::iter::empty());
 
         let output = detector.detect(input).expect("empty stream is valid");
 
@@ -1242,7 +1272,7 @@ mod tests {
 
     #[test]
     fn huge_representable_nanosecond_duration_is_supported() {
-        let duration = duration_from_nanoseconds(u64::MAX as u128 * 1_000_000_000u128)
+        let duration = duration_from_nanoseconds(u128::from(u64::MAX) * 1_000_000_000u128)
             .expect("duration should be representable");
 
         assert_eq!(duration.as_secs(), u64::MAX);
@@ -1251,7 +1281,7 @@ mod tests {
 
     #[test]
     fn overflowing_duration_is_rejected() {
-        let value = (u64::MAX as u128 + 1u128) * 1_000_000_000u128;
+        let value = (u128::from(u64::MAX) + 1u128) * 1_000_000_000u128;
 
         let result = duration_from_nanoseconds(value);
 

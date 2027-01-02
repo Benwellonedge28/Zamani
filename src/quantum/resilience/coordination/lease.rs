@@ -285,6 +285,10 @@ impl LeaseId {
     /// Creates a lease identifier.
     ///
     /// Empty and whitespace-only identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -330,6 +334,10 @@ pub struct LeaseOwnerId(Arc<str>);
 
 impl LeaseOwnerId {
     /// Creates an owner identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -382,6 +390,7 @@ pub struct LeaseEpoch(NonZeroU64);
 
 impl LeaseEpoch {
     /// Creates an epoch from a positive integer.
+    #[must_use]
     pub const fn new(value: NonZeroU64) -> Self {
         Self(value)
     }
@@ -390,10 +399,14 @@ impl LeaseEpoch {
     ///
     /// Zero is rejected because epoch zero represents "no established
     /// coordination generation".
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the conversion fails.
     pub fn try_from_u64(value: u64) -> Result<Self, ResilienceError> {
         NonZeroU64::new(value)
             .map(Self)
-            .ok_or_else(|| invalid_argument())
+            .ok_or_else(invalid_argument)
     }
 
     /// Returns the numeric epoch.
@@ -403,11 +416,12 @@ impl LeaseEpoch {
     }
 
     /// Returns the next epoch, if representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn next(self) -> Result<Self, ResilienceError> {
-        let next = self
-            .get()
-            .checked_add(1)
-            .ok_or_else(|| arithmetic_overflow())?;
+        let next = self.get().checked_add(1).ok_or_else(arithmetic_overflow)?;
 
         Self::try_from_u64(next)
     }
@@ -458,15 +472,20 @@ pub struct FencingToken(NonZeroU64);
 
 impl FencingToken {
     /// Creates a fencing token from a known positive value.
+    #[must_use]
     pub const fn new(value: NonZeroU64) -> Self {
         Self(value)
     }
 
     /// Creates a fencing token from a raw value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the conversion fails.
     pub fn try_from_u64(value: u64) -> Result<Self, ResilienceError> {
         NonZeroU64::new(value)
             .map(Self)
-            .ok_or_else(|| invalid_argument())
+            .ok_or_else(invalid_argument)
     }
 
     /// Returns the numeric token.
@@ -476,11 +495,12 @@ impl FencingToken {
     }
 
     /// Returns the next fencing token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn next(self) -> Result<Self, ResilienceError> {
-        let next = self
-            .get()
-            .checked_add(1)
-            .ok_or_else(|| arithmetic_overflow())?;
+        let next = self.get().checked_add(1).ok_or_else(arithmetic_overflow)?;
 
         Self::try_from_u64(next)
     }
@@ -514,15 +534,20 @@ pub struct LeaseSequence(NonZeroU64);
 
 impl LeaseSequence {
     /// Creates the initial sequence.
+    #[must_use]
     pub const fn initial() -> Self {
         Self(NonZeroU64::MIN)
     }
 
     /// Creates a sequence from a positive integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the conversion fails.
     pub fn try_from_u64(value: u64) -> Result<Self, ResilienceError> {
         NonZeroU64::new(value)
             .map(Self)
-            .ok_or_else(|| invalid_argument())
+            .ok_or_else(invalid_argument)
     }
 
     /// Returns the numeric sequence.
@@ -532,11 +557,12 @@ impl LeaseSequence {
     }
 
     /// Returns the next sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn next(self) -> Result<Self, ResilienceError> {
-        let next = self
-            .get()
-            .checked_add(1)
-            .ok_or_else(|| arithmetic_overflow())?;
+        let next = self.get().checked_add(1).ok_or_else(arithmetic_overflow)?;
 
         Self::try_from_u64(next)
     }
@@ -584,6 +610,10 @@ pub enum LeaseScope {
 
 impl LeaseScope {
     /// Creates a logical-domain scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn logical_domain(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -595,6 +625,10 @@ impl LeaseScope {
     }
 
     /// Creates a physical-domain scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn physical_domain(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -606,6 +640,10 @@ impl LeaseScope {
     }
 
     /// Creates a distributed-domain scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn distributed_domain(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -661,6 +699,10 @@ pub struct LeaseDuration(Duration);
 
 impl LeaseDuration {
     /// Creates a lease duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(duration: Duration) -> Result<Self, ResilienceError> {
         if duration.is_zero() {
             return Err(invalid_argument());
@@ -680,7 +722,7 @@ impl LeaseDuration {
     /// This method is provided for serialization/adapters and does not imply
     /// that a distributed implementation must use nanoseconds internally.
     #[must_use]
-    pub fn as_nanos(self) -> u128 {
+    pub const fn as_nanos(self) -> u128 {
         self.0.as_nanos()
     }
 }
@@ -787,6 +829,14 @@ impl LeaseGrant {
     ///
     /// This constructor is public so an external lease implementation can
     /// construct the canonical result after authoritative acquisition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         lease_id: LeaseId,
         scope: LeaseScope,
@@ -815,19 +865,19 @@ impl LeaseGrant {
 
     /// Returns the lease identity.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
     /// Returns the scope.
     #[must_use]
-    pub fn scope(&self) -> &LeaseScope {
+    pub const fn scope(&self) -> &LeaseScope {
         &self.scope
     }
 
     /// Returns the owner.
     #[must_use]
-    pub fn owner(&self) -> &LeaseOwnerId {
+    pub const fn owner(&self) -> &LeaseOwnerId {
         &self.owner
     }
 
@@ -906,7 +956,8 @@ pub struct LeaseProof {
 
 impl LeaseProof {
     /// Creates a proof.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         lease_id: LeaseId,
         owner: LeaseOwnerId,
         epoch: LeaseEpoch,
@@ -924,13 +975,13 @@ impl LeaseProof {
 
     /// Returns the lease identity.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
     /// Returns the owner.
     #[must_use]
-    pub fn owner(&self) -> &LeaseOwnerId {
+    pub const fn owner(&self) -> &LeaseOwnerId {
         &self.owner
     }
 
@@ -981,7 +1032,11 @@ pub struct LeaseAcquireRequest {
 
 impl LeaseAcquireRequest {
     /// Creates an acquisition request.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
+    pub const fn new(
         lease_id: LeaseId,
         scope: LeaseScope,
         owner: LeaseOwnerId,
@@ -1001,19 +1056,19 @@ impl LeaseAcquireRequest {
 
     /// Returns the lease identity.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
     /// Returns the requested scope.
     #[must_use]
-    pub fn scope(&self) -> &LeaseScope {
+    pub const fn scope(&self) -> &LeaseScope {
         &self.scope
     }
 
     /// Returns the owner.
     #[must_use]
-    pub fn owner(&self) -> &LeaseOwnerId {
+    pub const fn owner(&self) -> &LeaseOwnerId {
         &self.owner
     }
 
@@ -1057,6 +1112,10 @@ pub struct LeaseRenewRequest {
 
 impl LeaseRenewRequest {
     /// Creates a renewal request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         lease_id: LeaseId,
         proof: LeaseProof,
@@ -1075,13 +1134,13 @@ impl LeaseRenewRequest {
 
     /// Returns the lease identity.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
     /// Returns the authorization proof.
     #[must_use]
-    pub fn proof(&self) -> &LeaseProof {
+    pub const fn proof(&self) -> &LeaseProof {
         &self.proof
     }
 
@@ -1108,6 +1167,10 @@ pub struct LeaseReleaseRequest {
 
 impl LeaseReleaseRequest {
     /// Creates a release request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(lease_id: LeaseId, proof: LeaseProof) -> Result<Self, ResilienceError> {
         if lease_id != *proof.lease_id() {
             return Err(invalid_argument());
@@ -1118,13 +1181,13 @@ impl LeaseReleaseRequest {
 
     /// Returns the lease identity.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
     /// Returns the authorization proof.
     #[must_use]
-    pub fn proof(&self) -> &LeaseProof {
+    pub const fn proof(&self) -> &LeaseProof {
         &self.proof
     }
 }
@@ -1151,6 +1214,10 @@ pub struct LeaseValidationRequest {
 
 impl LeaseValidationRequest {
     /// Creates a validation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         lease_id: LeaseId,
         proof: LeaseProof,
@@ -1175,19 +1242,19 @@ impl LeaseValidationRequest {
 
     /// Returns the lease ID.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
     /// Returns the proof.
     #[must_use]
-    pub fn proof(&self) -> &LeaseProof {
+    pub const fn proof(&self) -> &LeaseProof {
         &self.proof
     }
 
     /// Returns the expected scope.
     #[must_use]
-    pub fn scope(&self) -> &LeaseScope {
+    pub const fn scope(&self) -> &LeaseScope {
         &self.scope
     }
 
@@ -1221,7 +1288,7 @@ pub struct LeaseValidation {
 impl LeaseValidation {
     /// Creates a successful validation result.
     #[must_use]
-    pub fn valid(fencing_token: FencingToken, epoch: LeaseEpoch, state: LeaseState) -> Self {
+    pub const fn valid(fencing_token: FencingToken, epoch: LeaseEpoch, state: LeaseState) -> Self {
         Self {
             valid: true,
             current_fencing_token: Some(fencing_token),
@@ -1298,11 +1365,19 @@ pub trait LeaseService: Send + Sync {
     ///
     /// A successful result MUST contain a fencing token that is newer than
     /// any token previously accepted for the same coordination authority.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire(&self, request: &LeaseAcquireRequest) -> Result<LeaseGrant, ResilienceError>;
 
     /// Renews a lease.
     ///
     /// Renewal MUST reject stale owner/epoch/token combinations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn renew(&self, request: &LeaseRenewRequest) -> Result<LeaseGrant, ResilienceError>;
 
     /// Releases a lease.
@@ -1310,18 +1385,30 @@ pub trait LeaseService: Send + Sync {
     /// Release must be idempotent when the request refers to the same
     /// already-released lease and valid proof, unless policy explicitly
     /// requires another behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn release(&self, request: &LeaseReleaseRequest) -> Result<(), ResilienceError>;
 
     /// Validates a proof before a mutating operation.
     ///
     /// This operation is advisory unless the actual mutation is atomically
     /// coupled to the validation by the underlying resource service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate(
         &self,
         request: &LeaseValidationRequest,
     ) -> Result<LeaseValidation, ResilienceError>;
 
     /// Returns the current lease state when known.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn state(&self, lease_id: &LeaseId) -> Result<Option<LeaseState>, ResilienceError>;
 }
 
@@ -1343,6 +1430,10 @@ pub trait FencedOperation {
     fn lease_proof(&self) -> &LeaseProof;
 
     /// Executes the mutation under the fencing proof.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn execute(self) -> Result<(), Self::Error>;
 }
 
@@ -1365,15 +1456,31 @@ pub trait FencedOperation {
 /// - workload requirements.
 pub trait LeasePolicy: Send + Sync {
     /// Returns the requested lease duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn duration(&self, scope: &LeaseScope) -> Result<LeaseDuration, ResilienceError>;
 
     /// Returns whether a lease may be transferred.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn allow_transfer(&self, scope: &LeaseScope) -> Result<bool, ResilienceError>;
 
     /// Returns whether an expired lease may be reacquired.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn allow_reacquisition(&self, scope: &LeaseScope) -> Result<bool, ResilienceError>;
 
     /// Returns whether a renewal should be attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn should_renew(&self, lease: &LeaseGrant) -> Result<bool, ResilienceError>;
 }
 
@@ -1394,12 +1501,20 @@ pub trait LeasePolicy: Send + Sync {
 /// - ensuring stale tokens cannot mutate protected state.
 pub trait LeaseAuthority: Send + Sync {
     /// Returns the current epoch for the coordination domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn current_epoch(&self) -> Result<LeaseEpoch, ResilienceError>;
 
     /// Allocates a new fencing token for a scope.
     ///
     /// The allocation MUST be monotonically increasing with respect to the
     /// authority governing that scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn allocate_fencing_token(
         &self,
         scope: &LeaseScope,
@@ -1407,9 +1522,17 @@ pub trait LeaseAuthority: Send + Sync {
     ) -> Result<FencingToken, ResilienceError>;
 
     /// Validates that an epoch remains authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate_epoch(&self, epoch: LeaseEpoch) -> Result<(), ResilienceError>;
 
     /// Validates a fencing token against the current authority.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate_fencing_token(
         &self,
         scope: &LeaseScope,
@@ -1470,38 +1593,50 @@ impl LeaseTransition {
             Self::Release => {
                 matches!(
                     (from, to),
-                    (LeaseState::Active, LeaseState::Released)
-                        | (LeaseState::Renewing, LeaseState::Released)
+                    (
+                        LeaseState::Active | LeaseState::Renewing,
+                        LeaseState::Released
+                    )
                 )
             }
 
             Self::Expire => {
                 matches!(
                     (from, to),
-                    (LeaseState::Active, LeaseState::Expired)
-                        | (LeaseState::Renewing, LeaseState::Expired)
+                    (
+                        LeaseState::Active | LeaseState::Renewing,
+                        LeaseState::Expired
+                    )
                 )
             }
 
             Self::Revoke => {
                 matches!(
                     (from, to),
-                    (LeaseState::Active, LeaseState::Revoked)
-                        | (LeaseState::Renewing, LeaseState::Revoked)
+                    (
+                        LeaseState::Active | LeaseState::Renewing,
+                        LeaseState::Revoked
+                    )
                 )
             }
 
             Self::Supersede => {
                 matches!(
                     (from, to),
-                    (LeaseState::Active, LeaseState::Superseded)
-                        | (LeaseState::Renewing, LeaseState::Superseded)
+                    (
+                        LeaseState::Active | LeaseState::Renewing,
+                        LeaseState::Superseded
+                    )
                 )
             }
         }
     }
 
     /// Validates a transition and returns a resilience error when invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(self, from: LeaseState, to: LeaseState) -> Result<(), ResilienceError> {
         if Self::is_valid(self, from, to) {
             Ok(())
@@ -1574,6 +1709,10 @@ pub struct LeaseInspection {
 impl LeaseInspection {
     /// Creates an inspection result.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub const fn new(
         lease_id: LeaseId,
         scope: LeaseScope,
@@ -1598,19 +1737,19 @@ impl LeaseInspection {
 
     /// Returns the lease identity.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
     /// Returns the scope.
     #[must_use]
-    pub fn scope(&self) -> &LeaseScope {
+    pub const fn scope(&self) -> &LeaseScope {
         &self.scope
     }
 
     /// Returns the owner.
     #[must_use]
-    pub fn owner(&self) -> &LeaseOwnerId {
+    pub const fn owner(&self) -> &LeaseOwnerId {
         &self.owner
     }
 
@@ -1640,7 +1779,7 @@ impl LeaseInspection {
 
     /// Returns the duration.
     #[must_use]
-    pub fn duration(&self) -> LeaseDuration {
+    pub const fn duration(&self) -> LeaseDuration {
         self.duration
     }
 
@@ -1673,17 +1812,21 @@ where
 {
     /// Creates a lease manager around an authoritative service.
     #[must_use]
-    pub fn new(service: Arc<S>) -> Self {
+    pub const fn new(service: Arc<S>) -> Self {
         Self { service }
     }
 
     /// Returns the underlying lease service.
     #[must_use]
-    pub fn service(&self) -> &Arc<S> {
+    pub const fn service(&self) -> &Arc<S> {
         &self.service
     }
 
     /// Acquires a lease through the authoritative service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_acquire_request` fails.
     pub fn acquire(&self, request: &LeaseAcquireRequest) -> Result<LeaseGrant, ResilienceError> {
         validate_acquire_request(request)?;
 
@@ -1691,6 +1834,10 @@ where
     }
 
     /// Renews a lease.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_renew_request` fails.
     pub fn renew(&self, request: &LeaseRenewRequest) -> Result<LeaseGrant, ResilienceError> {
         validate_renew_request(request)?;
 
@@ -1698,6 +1845,10 @@ where
     }
 
     /// Releases a lease.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_release_request` fails.
     pub fn release(&self, request: &LeaseReleaseRequest) -> Result<(), ResilienceError> {
         validate_release_request(request)?;
 
@@ -1705,6 +1856,10 @@ where
     }
 
     /// Validates a lease proof.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_validation_request` fails.
     pub fn validate(
         &self,
         request: &LeaseValidationRequest,
@@ -1717,6 +1872,10 @@ where
     /// Validates a proof and returns an error if it is not currently usable.
     ///
     /// This helper is useful immediately before a mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn require_valid(
         &self,
         request: &LeaseValidationRequest,
@@ -1724,13 +1883,19 @@ where
         let validation = self.validate(request)?;
 
         if !validation.is_valid() {
-            return Err(ResilienceError::new(ResilienceErrorCode::LeaseExpired));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::LeaseExpired,
+            ));
         }
 
         Ok(validation)
     }
 
     /// Reads current lease state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn state(&self, lease_id: &LeaseId) -> Result<Option<LeaseState>, ResilienceError> {
         self.service.state(lease_id)
     }
@@ -1741,6 +1906,10 @@ where
 // =============================================================================
 
 /// Validates a lease acquisition request.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_acquire_request(request: &LeaseAcquireRequest) -> Result<(), ResilienceError> {
     if request.lease_id().as_str().trim().is_empty() {
         return Err(invalid_identifier());
@@ -1762,6 +1931,10 @@ pub fn validate_acquire_request(request: &LeaseAcquireRequest) -> Result<(), Res
 }
 
 /// Validates a renewal request.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_renew_request(request: &LeaseRenewRequest) -> Result<(), ResilienceError> {
     if request.lease_id().as_str().trim().is_empty() {
         return Err(invalid_identifier());
@@ -1779,6 +1952,10 @@ pub fn validate_renew_request(request: &LeaseRenewRequest) -> Result<(), Resilie
 }
 
 /// Validates a release request.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_release_request(request: &LeaseReleaseRequest) -> Result<(), ResilienceError> {
     if request.lease_id().as_str().trim().is_empty() {
         return Err(invalid_identifier());
@@ -1792,6 +1969,10 @@ pub fn validate_release_request(request: &LeaseReleaseRequest) -> Result<(), Res
 }
 
 /// Validates a proof validation request.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_validation_request(
     request: &LeaseValidationRequest,
 ) -> Result<(), ResilienceError> {
@@ -1815,23 +1996,23 @@ pub fn validate_validation_request(
 // =============================================================================
 
 fn invalid_argument() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::InvalidArgument)
+    ResilienceError::from_code(ResilienceErrorCode::InvalidArgument)
 }
 
 fn invalid_identifier() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::InvalidIdentifier)
+    ResilienceError::from_code(ResilienceErrorCode::InvalidIdentifier)
 }
 
 fn invalid_state() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::InvalidState)
+    ResilienceError::from_code(ResilienceErrorCode::InvalidState)
 }
 
 fn arithmetic_overflow() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow)
+    ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow)
 }
 
 fn stale_epoch() -> ResilienceError {
-    ResilienceError::new(ResilienceErrorCode::ConcurrencyConflict)
+    ResilienceError::from_code(ResilienceErrorCode::ConcurrencyConflict)
 }
 
 // =============================================================================

@@ -533,6 +533,10 @@ impl ExportOutcome {
     }
 
     /// Validates that the outcome cannot claim more records than were supplied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate_against(self, batch: TelemetryBatch<'_>) -> Result<(), ResilienceError> {
         let event_count = batch.event_count();
         let metric_count = batch.metric_count();
@@ -626,6 +630,10 @@ impl ExporterConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ResilienceError> {
         if let Some(identity) = &self.identity {
             if identity.trim().is_empty() {
@@ -726,11 +734,19 @@ pub trait TelemetryExporter: Send + Sync + fmt::Debug {
     /// The operation must eventually return either an outcome or an error.
     /// Concrete exporters must enforce their own configured deadline or
     /// cancellation mechanism.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn export(&self, batch: TelemetryBatch<'_>) -> Result<ExportOutcome, ResilienceError>;
 
     /// Flushes accepted/buffered telemetry.
     ///
     /// A stateless exporter may simply return `Ok(())`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn force_flush(&self) -> Result<(), ResilienceError> {
         Ok(())
     }
@@ -738,6 +754,10 @@ pub trait TelemetryExporter: Send + Sync + fmt::Debug {
     /// Performs exporter shutdown.
     ///
     /// Shutdown should be idempotent for concrete implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn shutdown(&self) -> Result<(), ResilienceError> {
         Ok(())
     }
@@ -768,6 +788,10 @@ where
     /// Creates a managed exporter in the `Created` state.
     ///
     /// The exporter is not usable until [`Self::start`] is called.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_identity` fails.
     pub fn new(exporter: E) -> Result<Self, ResilienceError> {
         if let Some(identity) = exporter.identity() {
             validate_identity(identity)?;
@@ -782,6 +806,10 @@ where
     /// Starts the exporter.
     ///
     /// Starting is idempotent if the exporter is already running.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn start(&self) -> Result<(), ResilienceError> {
         let current = ExporterState::from_u8(self.state.load(Ordering::Acquire));
 
@@ -826,6 +854,10 @@ where
     /// The telemetry is validated before being handed to the concrete
     /// exporter. This prevents malformed canonical telemetry from crossing
     /// the external-observability boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_running`, `validate_batch`, `export` or `validate_against` fails.
     pub fn export(&self, batch: TelemetryBatch<'_>) -> Result<ExportOutcome, ResilienceError> {
         self.ensure_running()?;
 
@@ -839,6 +871,10 @@ where
     }
 
     /// Flushes the concrete exporter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_running` fails.
     pub fn force_flush(&self) -> Result<(), ResilienceError> {
         self.ensure_running()?;
         self.exporter.force_flush()
@@ -847,48 +883,56 @@ where
     /// Shuts down the exporter.
     ///
     /// Shutdown is idempotent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn shutdown(&self) -> Result<(), ResilienceError> {
         loop {
             let current = ExporterState::from_u8(self.state.load(Ordering::Acquire));
 
             match current {
                 ExporterState::Created => {
-                    match self.state.compare_exchange(
-                        ExporterState::Created as u8,
-                        ExporterState::ShuttingDown as u8,
-                        Ordering::AcqRel,
-                        Ordering::Acquire,
-                    ) {
-                        Ok(_) => {
-                            let result = self.exporter.shutdown();
+                    if self
+                        .state
+                        .compare_exchange(
+                            ExporterState::Created as u8,
+                            ExporterState::ShuttingDown as u8,
+                            Ordering::AcqRel,
+                            Ordering::Acquire,
+                        )
+                        .is_ok()
+                    {
+                        let result = self.exporter.shutdown();
 
-                            self.state
-                                .store(ExporterState::ShutDown as u8, Ordering::Release);
+                        self.state
+                            .store(ExporterState::ShutDown as u8, Ordering::Release);
 
-                            return result;
-                        }
-
-                        Err(_) => continue,
+                        return result;
                     }
                 }
 
                 ExporterState::Running => {
-                    match self.state.compare_exchange(
-                        ExporterState::Running as u8,
-                        ExporterState::ShuttingDown as u8,
-                        Ordering::AcqRel,
-                        Ordering::Acquire,
-                    ) {
-                        Ok(_) => {
-                            let result = self.exporter.shutdown();
+                    if self
+                        .state
+                        .compare_exchange(
+                            ExporterState::Running as u8,
+                            ExporterState::ShuttingDown as u8,
+                            Ordering::AcqRel,
+                            Ordering::Acquire,
+                        )
+                        .is_ok()
+                    {
+                        let result = self.exporter.shutdown();
 
-                            self.state
-                                .store(ExporterState::ShutDown as u8, Ordering::Release);
+                        self.state
+                            .store(ExporterState::ShutDown as u8, Ordering::Release);
 
-                            return result;
-                        }
-
-                        Err(_) => continue,
+                        return result;
                     }
                 }
 
@@ -1031,7 +1075,8 @@ mod tests {
     use super::*;
 
     use crate::quantum::resilience::telemetry::event::{
-        EventId, EventSeverity, EventSourceKind, EventTimestamp, SourceId, TelemetryEvent,
+        EventId, EventPayload, EventSeverity, EventSourceKind, EventTimestamp, HealthEvent,
+        SourceId, TelemetryEvent, TelemetryEventBuilder,
     };
 
     use crate::quantum::resilience::telemetry::metric::{
@@ -1040,6 +1085,10 @@ mod tests {
     };
 
     #[derive(Debug, Default)]
+    #[allow(
+        clippy::struct_field_names,
+        reason = "field names follow the domain vocabulary"
+    )]
     struct RecordingExporter {
         export_calls: std::sync::Mutex<usize>,
         flush_calls: std::sync::Mutex<usize>,
@@ -1047,6 +1096,10 @@ mod tests {
     }
 
     impl TelemetryExporter for RecordingExporter {
+        #[allow(
+            clippy::significant_drop_tightening,
+            reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+        )]
         fn export(&self, batch: TelemetryBatch<'_>) -> Result<ExportOutcome, ResilienceError> {
             let mut calls = self
                 .export_calls
@@ -1058,6 +1111,10 @@ mod tests {
             Ok(ExportOutcome::accepted(batch))
         }
 
+        #[allow(
+            clippy::significant_drop_tightening,
+            reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+        )]
         fn force_flush(&self) -> Result<(), ResilienceError> {
             let mut calls = self
                 .flush_calls
@@ -1069,6 +1126,10 @@ mod tests {
             Ok(())
         }
 
+        #[allow(
+            clippy::significant_drop_tightening,
+            reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+        )]
         fn shutdown(&self) -> Result<(), ResilienceError> {
             let mut calls = self
                 .shutdown_calls
@@ -1082,19 +1143,16 @@ mod tests {
     }
 
     fn sample_event() -> TelemetryEvent {
-        /*
-         * The event model is intentionally constructed through its public
-         * builder/constructor contract. This test section should be adjusted
-         * only if event.rs changes its public construction API.
-         */
-        TelemetryEvent::builder()
-            .id(EventId::new("event-1").expect("valid event id"))
-            .severity(EventSeverity::Informational)
-            .source_kind(EventSourceKind::Application)
-            .source(SourceId::new("test").expect("valid source"))
-            .timestamp(EventTimestamp::from_unix_seconds(1_700_000_000))
-            .build()
-            .expect("valid telemetry event")
+        // Built through the public builder contract of event.rs.
+        TelemetryEventBuilder::new(
+            EventId::new("event-1").expect("valid event id"),
+            EventTimestamp::from_unix_seconds(1_700_000_000),
+            EventSourceKind::Application,
+            SourceId::new("test").expect("valid source"),
+            EventPayload::Health(HealthEvent::Degraded),
+        )
+        .severity(EventSeverity::Informational)
+        .build()
     }
 
     fn sample_metric() -> Metric {

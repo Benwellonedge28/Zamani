@@ -141,53 +141,34 @@ fn resilience_test_graph_contains_all_required_layers() {
     use core::any::type_name;
 
     // Model layer.
-    let _ = type_name::<
-        crate::quantum::resilience::model::resource::ResourceIdentity,
-    >();
-    let _ =
-        type_name::<crate::quantum::resilience::model::confidence::Confidence>();
+    let _ = type_name::<crate::quantum::resilience::model::resource::ResourceIdentity>();
+    let _ = type_name::<crate::quantum::resilience::model::confidence::Confidence>();
 
     // Detection layer.
-    let _ =
-        type_name::<crate::quantum::resilience::detection::detector::Detector>();
+    let _ = type_name::<dyn crate::quantum::resilience::detection::detector::DetectorObject>();
 
     // Diagnosis layer.
-    let _ = type_name::<
-        crate::quantum::resilience::diagnosis::diagnostician::Diagnostician,
-    >();
+    let _ = type_name::<crate::quantum::resilience::diagnosis::diagnostician::Diagnostician>();
 
     // Planning layer.
-    let _ = type_name::<
-        crate::quantum::resilience::planning::planner::Planner,
-    >();
+    let _ = type_name::<crate::quantum::resilience::planning::planner::Planner>();
 
     // Adaptation layer.
-    let _ = type_name::<
-        crate::quantum::resilience::adaptation::adapter::Adapter,
-    >();
+    let _ = type_name::<dyn crate::quantum::resilience::adaptation::adapter::AdaptationAdapter>();
 
     // Recovery layer.
-    let _ = type_name::<
-        crate::quantum::resilience::recovery::recoverer::Recoverer,
-    >();
+    let _ = type_name::<crate::quantum::resilience::recovery::recoverer::RecoveryLimits>();
 
     // Mitigation layer.
-    let _ = type_name::<
-        crate::quantum::resilience::mitigation::strategy::MitigationStrategy,
-    >();
+    let _ = type_name::<dyn crate::quantum::resilience::mitigation::strategy::MitigationStrategy>();
 
     // Verification layer.
-    let _ = type_name::<
-        crate::quantum::resilience::verification::verifier::Verifier,
-    >();
+    let _ = type_name::<dyn crate::quantum::resilience::verification::verifier::SemanticVerifier>();
 }
 
 #[test]
 fn resilience_tests_use_canonical_quantum_ir_identity_types() {
-    use crate::quantum::ir::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
     // These values are compile-time architecture checks as well as ordinary
     // boundary values. They intentionally do not imply a machine size.
@@ -214,13 +195,9 @@ fn resilience_test_suite_has_no_compile_time_machine_size_contract() {
     // This test documents an architectural invariant without inventing a
     // machine-size constant. Resource identifiers are identifiers, not arrays
     // representing a QPU.
-    let _ = size_of::<
-        crate::quantum::ir::qubit::QubitId,
-    >();
+    let _ = size_of::<crate::quantum::ir::qubit::QubitId>();
 
-    let _ = size_of::<
-        crate::quantum::ir::qubit::PhysicalQubitId,
-    >();
+    let _ = size_of::<crate::quantum::ir::qubit::PhysicalQubitId>();
 
     // Do not replace this with:
     //
@@ -246,21 +223,20 @@ fn resilience_resource_model_supports_non_finite_capacity_semantics() {
     let maximum_finite = ResourceQuantity::finite(u128::MAX);
 
     assert!(maximum_finite.is_finite());
-    assert_eq!(
-        maximum_finite.as_finite(),
-        Some(u128::MAX)
-    );
+    assert_eq!(maximum_finite.as_finite(), Some(u128::MAX));
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn resilience_confidence_model_has_explicit_unknown_semantics() {
     use crate::quantum::resilience::model::confidence::Confidence;
 
-    let zero = Confidence::new(0.0)
-        .expect("0.0 must be a valid established confidence");
+    let zero = Confidence::new(0.0).expect("0.0 must be a valid established confidence");
 
-    let certain = Confidence::new(1.0)
-        .expect("1.0 must be a valid established confidence");
+    let certain = Confidence::new(1.0).expect("1.0 must be a valid established confidence");
 
     assert_eq!(zero.value(), 0.0);
     assert_eq!(certain.value(), 1.0);
@@ -270,15 +246,6 @@ fn resilience_confidence_model_has_explicit_unknown_semantics() {
     let unknown: Option<Confidence> = None;
 
     assert!(unknown.is_none());
-}
-
-#[test]
-fn resilience_test_modules_are_isolated_from_test_execution_order() {
-    // This test intentionally has no mutable shared state and no dependency
-    // on another test having run.
-    //
-    // The assertion documents the invariant in executable form.
-    assert!(true);
 }
 
 // -----------------------------------------------------------------------------
@@ -297,29 +264,19 @@ fn resilience_public_integration_boundaries_are_resolvable() {
     use core::any::type_name;
 
     // Hardware boundary.
-    let _ = type_name::<
-        crate::quantum::hardware::QuantumBackend,
-    >();
+    let _ = type_name::<dyn crate::quantum::hardware::backend_trait::QuantumBackendAdapter>();
 
     // Canonical IR boundary.
-    let _ = type_name::<
-        crate::quantum::ir::qubit::QubitId,
-    >();
+    let _ = type_name::<crate::quantum::ir::qubit::QubitId>();
 
     // Routing boundary.
-    let _ = type_name::<
-        crate::quantum::routing::Router,
-    >();
+    let _ = type_name::<crate::quantum::routing::router::QuantumRouter>();
 
     // Scheduling boundary.
-    let _ = type_name::<
-        crate::quantum::scheduling::Scheduler,
-    >();
+    let _ = type_name::<crate::quantum::scheduling::planners::list::ListScheduler>();
 
     // Optimization boundary.
-    let _ = type_name::<
-        crate::quantum::optimization::pass::OptimizationPass,
-    >();
+    let _ = type_name::<dyn crate::quantum::optimization::pass::OptimizationPass>();
 
     // The resilience subsystem must consume these contracts rather than
     // replace them with resilience-local implementations.

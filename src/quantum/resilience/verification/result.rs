@@ -208,6 +208,10 @@ const CODE_DUPLICATE_PHYSICAL_RESOURCE: &str = "QR-VER-RESULT-007";
 const CODE_EMPTY_DIGEST: &str = "QR-VER-RESULT-008";
 const CODE_INVALID_CLASSICAL_WIDTH: &str = "QR-VER-RESULT-009";
 const CODE_RESULT_NOT_TERMINAL: &str = "QR-VER-RESULT-010";
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const CODE_INCONSISTENT_RESOURCE_SCOPE: &str = "QR-VER-RESULT-011";
 
 // =============================================================================
@@ -279,9 +283,10 @@ impl fmt::Display for ResultKind {
 // =============================================================================
 
 /// Lifecycle state of the result artifact.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResultLifecycle {
     /// Result has not yet been produced.
+    #[default]
     NotAvailable,
 
     /// Result is being produced.
@@ -337,12 +342,6 @@ impl ResultLifecycle {
     }
 }
 
-impl Default for ResultLifecycle {
-    fn default() -> Self {
-        Self::NotAvailable
-    }
-}
-
 impl fmt::Display for ResultLifecycle {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -358,12 +357,13 @@ impl fmt::Display for ResultLifecycle {
 /// The verifier does not require every result to have a cardinality. For
 /// example, a metadata-only execution can legitimately have no result
 /// observations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResultCardinality {
     /// Cardinality is not applicable or not supplied.
     NotApplicable,
 
     /// Cardinality is not known by the producer.
+    #[default]
     Unknown,
 
     /// Exactly zero logical observations were produced.
@@ -414,12 +414,6 @@ impl ResultCardinality {
             Self::Zero => "zero",
             Self::NonZero(_) => "non_zero",
         }
-    }
-}
-
-impl Default for ResultCardinality {
-    fn default() -> Self {
-        Self::Unknown
     }
 }
 
@@ -524,6 +518,10 @@ impl ResultArtifactId {
     /// Creates an artifact identifier.
     ///
     /// Empty or whitespace-only identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultArtifactIdError`] in these cases: the supplied identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResultArtifactIdError> {
         let value = value.into();
 
@@ -578,6 +576,10 @@ pub struct ResultDigest(Arc<str>);
 
 impl ResultDigest {
     /// Creates a result digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultDigestError`] in these cases: the supplied digest was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResultDigestError> {
         let value = value.into();
 
@@ -693,7 +695,7 @@ impl ResultObservation {
 
     /// Returns the artifact identity.
     #[must_use]
-    pub fn artifact_id(&self) -> &ResultArtifactId {
+    pub const fn artifact_id(&self) -> &ResultArtifactId {
         &self.artifact_id
     }
 
@@ -717,7 +719,7 @@ impl ResultObservation {
 
     /// Returns resource scope.
     #[must_use]
-    pub fn resource_scope(&self) -> &ResultResourceScope {
+    pub const fn resource_scope(&self) -> &ResultResourceScope {
         &self.resource_scope
     }
 
@@ -729,7 +731,7 @@ impl ResultObservation {
 
     /// Returns optional digest.
     #[must_use]
-    pub fn digest(&self) -> Option<&ResultDigest> {
+    pub const fn digest(&self) -> Option<&ResultDigest> {
         self.digest.as_ref()
     }
 }
@@ -742,6 +744,10 @@ impl ResultObservation {
 ///
 /// This policy does not decide final resilience acceptance.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ResultVerificationPolicy {
     require_observation: bool,
     require_successful_execution: bool,
@@ -944,7 +950,7 @@ impl ProductionResultVerifier {
     /// In production mode, verification will return `Indeterminate` because
     /// result evidence is required.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             policy: ResultVerificationPolicy::production(),
             observation: None,
@@ -964,7 +970,7 @@ impl ProductionResultVerifier {
 
     /// Creates a verifier using an explicit result policy.
     #[must_use]
-    pub fn with_policy(policy: ResultVerificationPolicy) -> Self {
+    pub const fn with_policy(policy: ResultVerificationPolicy) -> Self {
         Self {
             policy,
             observation: None,
@@ -1005,6 +1011,15 @@ impl ProductionResultVerifier {
     ///
     /// This method is useful for callers that already have a
     /// `ResultObservation` and do not need the trait-object boundary.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn verify_observation(&self, request: &VerificationRequest) -> VerificationEvidence {
         let Some(observation) = self.observation.as_deref() else {
             if self.policy.requires_observation() {
@@ -1061,7 +1076,7 @@ impl ProductionResultVerifier {
             ));
         }
 
-        if self.policy.requires_known_kind && !is_known_result_kind(observation.kind()) {
+        if self.policy.requires_known_kind() && !is_known_result_kind(observation.kind()) {
             violations.push(VerificationViolation::new(
                 VerificationStage::Result,
                 VerificationViolationKind::ResultInvalid,
@@ -1192,7 +1207,7 @@ impl Default for ProductionResultVerifier {
 }
 
 impl ResultVerifier for ProductionResultVerifier {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "zamani.resilience.verification.result.production"
     }
 
@@ -1243,7 +1258,7 @@ impl ResultVerifierContext {
 // Validation helpers
 // =============================================================================
 
-fn is_known_result_kind(kind: ResultKind) -> bool {
+const fn is_known_result_kind(kind: ResultKind) -> bool {
     matches!(
         kind,
         ResultKind::Samples
@@ -1264,6 +1279,7 @@ fn is_known_result_kind(kind: ResultKind) -> bool {
 ///
 /// This is useful for execution subsystems that want result-level validation
 /// before constructing the full resilience verification lifecycle.
+#[must_use]
 pub fn validate_result(
     request: &VerificationRequest,
     observation: &ResultObservation,

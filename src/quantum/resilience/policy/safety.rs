@@ -288,6 +288,7 @@ pub enum EvidenceTrust {
 
 impl EvidenceTrust {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -297,6 +298,7 @@ impl EvidenceTrust {
     }
 
     /// Returns whether the evidence is trusted.
+    #[must_use]
     pub const fn is_trusted(self) -> bool {
         matches!(self, Self::Trusted)
     }
@@ -331,6 +333,7 @@ pub enum SafetyState {
 
 impl SafetyState {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Safe => "safe",
@@ -340,16 +343,19 @@ impl SafetyState {
     }
 
     /// Returns whether the state is explicitly safe.
+    #[must_use]
     pub const fn is_safe(self) -> bool {
         matches!(self, Self::Safe)
     }
 
     /// Returns whether the state is explicitly unsafe.
+    #[must_use]
     pub const fn is_unsafe(self) -> bool {
         matches!(self, Self::Unsafe)
     }
 
     /// Returns whether the state is unknown.
+    #[must_use]
     pub const fn is_unknown(self) -> bool {
         matches!(self, Self::Unknown)
     }
@@ -382,6 +388,7 @@ pub enum AuthorizationState {
 
 impl AuthorizationState {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -391,11 +398,13 @@ impl AuthorizationState {
     }
 
     /// Returns whether authorization is explicitly granted.
+    #[must_use]
     pub const fn is_granted(self) -> bool {
         matches!(self, Self::Granted)
     }
 
     /// Returns whether authorization is explicitly denied.
+    #[must_use]
     pub const fn is_denied(self) -> bool {
         matches!(self, Self::Denied)
     }
@@ -432,6 +441,7 @@ pub enum SemanticState {
 
 impl SemanticState {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Preserved => "preserved",
@@ -441,6 +451,7 @@ impl SemanticState {
     }
 
     /// Returns whether semantics are explicitly preserved.
+    #[must_use]
     pub const fn is_preserved(self) -> bool {
         matches!(self, Self::Preserved)
     }
@@ -474,6 +485,7 @@ pub enum CapabilityState {
 
 impl CapabilityState {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Available => "available",
@@ -483,6 +495,7 @@ impl CapabilityState {
     }
 
     /// Returns whether required capabilities are available.
+    #[must_use]
     pub const fn is_available(self) -> bool {
         matches!(self, Self::Available)
     }
@@ -513,6 +526,7 @@ pub enum ResourceState {
 
 impl ResourceState {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Available => "available",
@@ -522,6 +536,7 @@ impl ResourceState {
     }
 
     /// Returns whether sufficient resources are established.
+    #[must_use]
     pub const fn is_available(self) -> bool {
         matches!(self, Self::Available)
     }
@@ -552,6 +567,7 @@ pub enum BudgetState {
 
 impl BudgetState {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Available => "available",
@@ -561,6 +577,7 @@ impl BudgetState {
     }
 
     /// Returns whether the action remains within budget.
+    #[must_use]
     pub const fn is_available(self) -> bool {
         matches!(self, Self::Available)
     }
@@ -594,6 +611,7 @@ pub enum ProvenanceState {
 
 impl ProvenanceState {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Complete => "complete",
@@ -604,6 +622,7 @@ impl ProvenanceState {
     }
 
     /// Returns whether provenance is complete.
+    #[must_use]
     pub const fn is_complete(self) -> bool {
         matches!(self, Self::Complete)
     }
@@ -636,6 +655,7 @@ pub enum VerificationRequirement {
 
 impl VerificationRequirement {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -645,11 +665,13 @@ impl VerificationRequirement {
     }
 
     /// Returns whether verification is required.
+    #[must_use]
     pub const fn is_required(self) -> bool {
         !matches!(self, Self::None)
     }
 
     /// Returns whether verification must happen before execution.
+    #[must_use]
     pub const fn is_required_before_execution(self) -> bool {
         matches!(self, Self::RequiredBeforeExecution)
     }
@@ -669,6 +691,10 @@ impl fmt::Display for VerificationRequirement {
 ///
 /// These are requirements, not execution algorithms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SafetyRequirement {
     /// Whether trusted evidence is mandatory.
     require_trusted_evidence: bool,
@@ -716,6 +742,7 @@ impl Default for SafetyRequirement {
 
 impl SafetyRequirement {
     /// Returns the production fail-closed default.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             require_trusted_evidence: true,
@@ -736,6 +763,7 @@ impl SafetyRequirement {
     ///
     /// This does NOT disable the hard safety invariant: an explicitly unsafe
     /// condition still denies authorization.
+    #[must_use]
     pub const fn permissive() -> Self {
         Self {
             require_trusted_evidence: false,
@@ -750,42 +778,52 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn requires_trusted_evidence(self) -> bool {
         self.require_trusted_evidence
     }
 
+    #[must_use]
     pub const fn requires_semantic_preservation(self) -> bool {
         self.require_semantic_preservation
     }
 
+    #[must_use]
     pub const fn requires_authorization(self) -> bool {
         self.require_authorization
     }
 
+    #[must_use]
     pub const fn requires_capability(self) -> bool {
         self.require_capability
     }
 
+    #[must_use]
     pub const fn requires_resources(self) -> bool {
         self.require_resources
     }
 
+    #[must_use]
     pub const fn requires_budget(self) -> bool {
         self.require_budget
     }
 
+    #[must_use]
     pub const fn requires_provenance(self) -> bool {
         self.require_provenance
     }
 
+    #[must_use]
     pub const fn requires_verification_for_mutating_actions(self) -> bool {
         self.require_verification_for_mutating_actions
     }
 
+    #[must_use]
     pub const fn forbids_stale_evidence(self) -> bool {
         self.forbid_stale_evidence
     }
 
+    #[must_use]
     pub const fn with_trusted_evidence(self, value: bool) -> Self {
         Self {
             require_trusted_evidence: value,
@@ -793,6 +831,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_semantic_preservation(self, value: bool) -> Self {
         Self {
             require_semantic_preservation: value,
@@ -800,6 +839,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_authorization(self, value: bool) -> Self {
         Self {
             require_authorization: value,
@@ -807,6 +847,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_capability(self, value: bool) -> Self {
         Self {
             require_capability: value,
@@ -814,6 +855,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_resources(self, value: bool) -> Self {
         Self {
             require_resources: value,
@@ -821,6 +863,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_budget(self, value: bool) -> Self {
         Self {
             require_budget: value,
@@ -828,6 +871,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_provenance(self, value: bool) -> Self {
         Self {
             require_provenance: value,
@@ -835,6 +879,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_verification_for_mutating_actions(self, value: bool) -> Self {
         Self {
             require_verification_for_mutating_actions: value,
@@ -842,6 +887,7 @@ impl SafetyRequirement {
         }
     }
 
+    #[must_use]
     pub const fn with_stale_evidence_forbidden(self, value: bool) -> Self {
         Self {
             forbid_stale_evidence: value,
@@ -907,6 +953,7 @@ pub enum SafetyAction {
 
 impl SafetyAction {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Observe => "observe",
@@ -928,11 +975,13 @@ impl SafetyAction {
     }
 
     /// Returns whether the action can change execution semantics/state.
+    #[must_use]
     pub const fn is_mutating(self) -> bool {
         !matches!(self, Self::Observe)
     }
 
     /// Returns whether the action changes the physical implementation.
+    #[must_use]
     pub const fn changes_implementation(self) -> bool {
         matches!(
             self,
@@ -947,6 +996,7 @@ impl SafetyAction {
     }
 
     /// Returns whether the action is a recovery operation.
+    #[must_use]
     pub const fn is_recovery(self) -> bool {
         matches!(
             self,
@@ -994,6 +1044,7 @@ pub enum SafetyDecision {
 
 impl SafetyDecision {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Allow => "allow",
@@ -1004,21 +1055,25 @@ impl SafetyDecision {
     }
 
     /// Returns whether the action passed this safety layer.
+    #[must_use]
     pub const fn is_allowed(self) -> bool {
         matches!(self, Self::Allow)
     }
 
     /// Returns whether the action is denied.
+    #[must_use]
     pub const fn is_denied(self) -> bool {
         matches!(self, Self::Deny)
     }
 
     /// Returns whether more evidence is required.
+    #[must_use]
     pub const fn requires_evidence(self) -> bool {
         matches!(self, Self::RequireEvidence)
     }
 
     /// Returns whether external authority is required.
+    #[must_use]
     pub const fn requires_escalation(self) -> bool {
         matches!(self, Self::Escalate)
     }
@@ -1113,6 +1168,7 @@ pub enum SafetyReason {
 
 impl SafetyReason {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::AllChecksPassed => "all_checks_passed",
@@ -1175,21 +1231,25 @@ impl SafetyEvaluation {
     }
 
     /// Final safety decision.
+    #[must_use]
     pub const fn decision(self) -> SafetyDecision {
         self.decision
     }
 
     /// Machine-readable reason.
+    #[must_use]
     pub const fn reason(self) -> SafetyReason {
         self.reason
     }
 
     /// Verification requirement attached to the decision.
+    #[must_use]
     pub const fn verification_requirement(self) -> VerificationRequirement {
         self.verification
     }
 
     /// Returns whether the safety layer authorized the action.
+    #[must_use]
     pub const fn is_allowed(self) -> bool {
         self.decision.is_allowed()
     }
@@ -1225,6 +1285,7 @@ impl SafetyContext {
     ///
     /// The default is intentionally NOT safe to execute. The caller must
     /// explicitly provide the evidence required by the configured policy.
+    #[must_use]
     pub const fn new(action: SafetyAction) -> Self {
         Self {
             action,
@@ -1242,54 +1303,67 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn action(self) -> SafetyAction {
         self.action
     }
 
+    #[must_use]
     pub const fn safety(self) -> SafetyState {
         self.safety
     }
 
+    #[must_use]
     pub const fn evidence_trust(self) -> EvidenceTrust {
         self.evidence_trust
     }
 
+    #[must_use]
     pub const fn authorization(self) -> AuthorizationState {
         self.authorization
     }
 
+    #[must_use]
     pub const fn semantic(self) -> SemanticState {
         self.semantic
     }
 
+    #[must_use]
     pub const fn capability(self) -> CapabilityState {
         self.capability
     }
 
+    #[must_use]
     pub const fn resources(self) -> ResourceState {
         self.resources
     }
 
+    #[must_use]
     pub const fn budget(self) -> BudgetState {
         self.budget
     }
 
+    #[must_use]
     pub const fn provenance(self) -> ProvenanceState {
         self.provenance
     }
 
+    #[must_use]
     pub const fn verification(self) -> VerificationRequirement {
         self.verification
     }
 
+    #[must_use]
     pub const fn is_stale(self) -> bool {
         self.stale
     }
 
+    #[must_use]
     pub const fn explicit_escalation(self) -> bool {
         self.explicit_escalation
     }
 
+    #[must_use]
     pub const fn with_safety(self, value: SafetyState) -> Self {
         Self {
             safety: value,
@@ -1297,6 +1371,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_evidence_trust(self, value: EvidenceTrust) -> Self {
         Self {
             evidence_trust: value,
@@ -1304,6 +1379,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_authorization(self, value: AuthorizationState) -> Self {
         Self {
             authorization: value,
@@ -1311,6 +1387,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_semantic(self, value: SemanticState) -> Self {
         Self {
             semantic: value,
@@ -1318,6 +1395,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_capability(self, value: CapabilityState) -> Self {
         Self {
             capability: value,
@@ -1325,6 +1403,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_resources(self, value: ResourceState) -> Self {
         Self {
             resources: value,
@@ -1332,6 +1411,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_budget(self, value: BudgetState) -> Self {
         Self {
             budget: value,
@@ -1339,6 +1419,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_provenance(self, value: ProvenanceState) -> Self {
         Self {
             provenance: value,
@@ -1346,6 +1427,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_verification(self, value: VerificationRequirement) -> Self {
         Self {
             verification: value,
@@ -1353,6 +1435,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_stale(self, value: bool) -> Self {
         Self {
             stale: value,
@@ -1360,6 +1443,7 @@ impl SafetyContext {
         }
     }
 
+    #[must_use]
     pub const fn with_explicit_escalation(self, value: bool) -> Self {
         Self {
             explicit_escalation: value,
@@ -1389,6 +1473,7 @@ impl Default for SafetyPolicy {
 
 impl SafetyPolicy {
     /// Production fail-closed policy.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             requirements: SafetyRequirement::strict(),
@@ -1396,11 +1481,13 @@ impl SafetyPolicy {
     }
 
     /// Creates a policy from explicit requirements.
+    #[must_use]
     pub const fn new(requirements: SafetyRequirement) -> Self {
         Self { requirements }
     }
 
     /// Returns the configured requirements.
+    #[must_use]
     pub const fn requirements(self) -> SafetyRequirement {
         self.requirements
     }
@@ -1421,6 +1508,11 @@ impl SafetyPolicy {
     /// 10. verification.
     ///
     /// This means an availability objective cannot override a safety failure.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn evaluate(self, context: SafetyContext) -> SafetyEvaluation {
         // ---------------------------------------------------------------------
         // Hard safety barrier.
@@ -1641,14 +1733,13 @@ impl SafetyPolicy {
             && self
                 .requirements
                 .requires_verification_for_mutating_actions()
+            && !context.verification.is_required()
         {
-            if !context.verification.is_required() {
-                return SafetyEvaluation::new(
-                    SafetyDecision::RequireEvidence,
-                    SafetyReason::VerificationRequired,
-                    VerificationRequirement::Required,
-                );
-            }
+            return SafetyEvaluation::new(
+                SafetyDecision::RequireEvidence,
+                SafetyReason::VerificationRequired,
+                VerificationRequirement::Required,
+            );
         }
 
         // ---------------------------------------------------------------------

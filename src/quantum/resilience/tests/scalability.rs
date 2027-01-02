@@ -38,7 +38,7 @@
 //!
 //!        crate::quantum::ir::qubit::PhysicalQubitId
 //!
-//! 3. Resilience MUST NOT introduce a competing QubitId.
+//! 3. Resilience MUST NOT introduce a competing `QubitId`.
 //!
 //! 4. Tests MUST NOT require a fixed number of qubits.
 //!
@@ -135,10 +135,7 @@ use std::iter::FusedIterator;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::resilience::model::resource::{
-    ResourceAvailability,
-    ResourceIdentity,
-    ResourceQuantity,
-    ResourceScope,
+    ResourceAvailability, ResourceIdentity, ResourceQuantity, ResourceScope,
 };
 
 // =============================================================================
@@ -233,13 +230,14 @@ impl LogicalQubitGenerator {
 
         let offset = self.count - 1;
 
-        self.start
-            .index()
-            .checked_add(offset)
-            .map(QubitId::new)
+        self.start.index().checked_add(offset).map(QubitId::new)
     }
 }
 
+#[allow(
+    clippy::copy_iterator,
+    reason = "the generator is a small value; tests copy it to restart a walk from the same point"
+)]
 impl Iterator for LogicalQubitGenerator {
     type Item = QubitId;
 
@@ -249,15 +247,34 @@ impl Iterator for LogicalQubitGenerator {
         }
 
         let current = self.start;
-
-        self.start = self.start.checked_next()?;
         self.count -= 1;
+
+        if self.count > 0 {
+            match self.start.checked_next() {
+                Some(next) => self.start = next,
+                None => self.count = 0,
+            }
+        }
 
         Some(current)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
         (self.count, Some(self.count))
+    }
+
+    /// Skips ahead in constant time, so sampling a huge namespace stays lazy.
+    fn nth(&mut self, n: usize) -> Option<Self::Item> {
+        if n >= self.count {
+            self.count = 0;
+            return None;
+        }
+
+        let skipped = self.start.index().checked_add(n)?;
+        self.start = QubitId::new(skipped);
+        self.count -= n;
+
+        self.next()
     }
 }
 
@@ -307,6 +324,10 @@ impl PhysicalQubitGenerator {
     }
 }
 
+#[allow(
+    clippy::copy_iterator,
+    reason = "the generator is a small value; tests copy it to restart a walk from the same point"
+)]
 impl Iterator for PhysicalQubitGenerator {
     type Item = PhysicalQubitId;
 
@@ -316,15 +337,34 @@ impl Iterator for PhysicalQubitGenerator {
         }
 
         let current = self.start;
-
-        self.start = self.start.checked_next()?;
         self.count -= 1;
+
+        if self.count > 0 {
+            match self.start.checked_next() {
+                Some(next) => self.start = next,
+                None => self.count = 0,
+            }
+        }
 
         Some(current)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
         (self.count, Some(self.count))
+    }
+
+    /// Skips ahead in constant time, so sampling a huge namespace stays lazy.
+    fn nth(&mut self, n: usize) -> Option<Self::Item> {
+        if n >= self.count {
+            self.count = 0;
+            return None;
+        }
+
+        let skipped = self.start.index().checked_add(n)?;
+        self.start = PhysicalQubitId::new(skipped);
+        self.count -= n;
+
+        self.next()
     }
 }
 
@@ -374,11 +414,7 @@ impl DistributedDomain {
         self.nodes.checked_mul(self.resources_per_node)
     }
 
-    fn resource_at(
-        self,
-        node: usize,
-        local_index: usize,
-    ) -> Option<(usize, usize)> {
+    fn resource_at(self, node: usize, local_index: usize) -> Option<(usize, usize)> {
         if node >= self.nodes || local_index >= self.resources_per_node {
             return None;
         }
@@ -437,6 +473,10 @@ struct SparseNeighbors {
     yielded: bool,
 }
 
+#[allow(
+    clippy::copy_iterator,
+    reason = "the generator is a small value; tests copy it to restart a walk from the same point"
+)]
 impl Iterator for SparseNeighbors {
     type Item = usize;
 
@@ -502,10 +542,7 @@ impl ScalingObservation {
 ///
 /// is used only after overflow-safe arithmetic has established that the
 /// resulting value is representable.
-fn arithmetic_progression_checksum(
-    start: usize,
-    count: usize,
-) -> Option<u128> {
+fn arithmetic_progression_checksum(start: usize, count: usize) -> Option<u128> {
     if count == 0 {
         return Some(0);
     }
@@ -516,10 +553,10 @@ fn arithmetic_progression_checksum(
     let start_u128 = start as u128;
     let last_u128 = last as u128;
 
-    if count_u128 % 2 == 0 {
+    if count_u128.is_multiple_of(2) {
         Some((count_u128 / 2) * (start_u128 + last_u128))
     } else {
-        Some(count_u128 * ((start_u128 + last_u128) / 2))
+        Some(count_u128 * u128::midpoint(start_u128, last_u128))
     }
 }
 
@@ -531,11 +568,7 @@ fn arithmetic_progression_checksum(
 /// materialization.
 ///
 /// `sample_count` is a caller-supplied observation budget, not a machine limit.
-fn verify_logical_generator(
-    start: usize,
-    count: usize,
-    sample_count: usize,
-) {
+fn verify_logical_generator(start: usize, count: usize, sample_count: usize) {
     let generator = LogicalQubitGenerator::new(QubitId::new(start), count);
 
     assert_eq!(generator.len(), count);
@@ -547,10 +580,7 @@ fn verify_logical_generator(
         start.checked_add(count - 1)
     };
 
-    assert_eq!(
-        generator.last_id().map(QubitId::index),
-        expected_last
-    );
+    assert_eq!(generator.last_id().map(QubitId::index), expected_last);
 
     if count == 0 {
         assert_eq!(generator.clone().next(), None);
@@ -573,13 +603,8 @@ fn verify_logical_generator(
 }
 
 /// Verifies a generated physical namespace.
-fn verify_physical_generator(
-    start: usize,
-    count: usize,
-    sample_count: usize,
-) {
-    let generator =
-        PhysicalQubitGenerator::new(PhysicalQubitId::new(start), count);
+fn verify_physical_generator(start: usize, count: usize, sample_count: usize) {
+    let generator = PhysicalQubitGenerator::new(PhysicalQubitId::new(start), count);
 
     assert_eq!(generator.len(), count);
     assert_eq!(generator.is_empty(), count == 0);
@@ -605,12 +630,9 @@ fn verify_physical_generator(
             .checked_add(index)
             .expect("test-generated physical identifier must remain representable");
 
-        let observed = PhysicalQubitGenerator::new(
-            PhysicalQubitId::new(start),
-            count,
-        )
-        .nth(index)
-        .map(PhysicalQubitId::index);
+        let observed = PhysicalQubitGenerator::new(PhysicalQubitId::new(start), count)
+            .nth(index)
+            .map(PhysicalQubitId::index);
 
         assert_eq!(observed, Some(expected));
     }
@@ -629,8 +651,8 @@ fn sample_indices(count: usize, sample_budget: usize) -> Vec<usize> {
 
     let mut positions = BTreeSet::new();
 
-    positions.insert(0);
-    positions.insert(count - 1);
+    let _ = positions.insert(0);
+    let _ = positions.insert(count - 1);
 
     let requested = sample_budget.min(count);
 
@@ -640,7 +662,7 @@ fn sample_indices(count: usize, sample_budget: usize) -> Vec<usize> {
         for sample in 1..denominator {
             let numerator = sample.saturating_mul(count - 1);
             let position = numerator / denominator;
-            positions.insert(position);
+            let _ = positions.insert(position);
         }
     }
 
@@ -749,18 +771,13 @@ fn one_resource_namespace_is_valid() {
     let logical = LogicalQubitGenerator::new(QubitId::new(0), 1);
     assert_eq!(logical.collect::<Vec<_>>(), vec![QubitId::new(0)]);
 
-    let physical =
-        PhysicalQubitGenerator::new(PhysicalQubitId::new(0), 1);
-    assert_eq!(
-        physical.collect::<Vec<_>>(),
-        vec![PhysicalQubitId::new(0)]
-    );
+    let physical = PhysicalQubitGenerator::new(PhysicalQubitId::new(0), 1);
+    assert_eq!(physical.collect::<Vec<_>>(), vec![PhysicalQubitId::new(0)]);
 }
 
 #[test]
 fn tiny_namespace_preserves_contiguous_identity() {
-    let logical =
-        LogicalQubitGenerator::new(QubitId::new(11), 4).collect::<Vec<_>>();
+    let logical = LogicalQubitGenerator::new(QubitId::new(11), 4).collect::<Vec<_>>();
 
     assert_eq!(
         logical,
@@ -772,11 +789,7 @@ fn tiny_namespace_preserves_contiguous_identity() {
         ]
     );
 
-    let physical = PhysicalQubitGenerator::new(
-        PhysicalQubitId::new(21),
-        4,
-    )
-    .collect::<Vec<_>>();
+    let physical = PhysicalQubitGenerator::new(PhysicalQubitId::new(21), 4).collect::<Vec<_>>();
 
     assert_eq!(
         physical,
@@ -821,9 +834,7 @@ fn near_identifier_boundary_is_supported_without_overflow() {
     verify_logical_generator(start, count, count);
     verify_physical_generator(start, count, count);
 
-    let logical =
-        LogicalQubitGenerator::new(QubitId::new(start), count)
-            .collect::<Vec<_>>();
+    let logical = LogicalQubitGenerator::new(QubitId::new(start), count).collect::<Vec<_>>();
 
     assert_eq!(
         logical,
@@ -835,11 +846,8 @@ fn near_identifier_boundary_is_supported_without_overflow() {
         ]
     );
 
-    let physical = PhysicalQubitGenerator::new(
-        PhysicalQubitId::new(start),
-        count,
-    )
-    .collect::<Vec<_>>();
+    let physical =
+        PhysicalQubitGenerator::new(PhysicalQubitId::new(start), count).collect::<Vec<_>>();
 
     assert_eq!(
         physical,
@@ -896,20 +904,14 @@ fn unknown_quantity_is_semantically_distinct() {
 fn unbounded_quantity_is_not_integer_sentinel() {
     let unbounded = ResourceQuantity::unbounded();
 
-    assert_ne!(
-        unbounded,
-        ResourceQuantity::finite(usize::MAX as u128)
-    );
+    assert_ne!(unbounded, ResourceQuantity::finite(usize::MAX as u128));
 }
 
 #[test]
 fn unknown_quantity_is_not_integer_sentinel() {
     let unknown = ResourceQuantity::unknown();
 
-    assert_ne!(
-        unknown,
-        ResourceQuantity::finite(usize::MAX as u128)
-    );
+    assert_ne!(unknown, ResourceQuantity::finite(usize::MAX as u128));
 }
 
 // =============================================================================
@@ -945,13 +947,9 @@ fn availability_states_are_distinct() {
 #[test]
 fn canonical_identity_implies_correct_resource_scope() {
     let logical = ResourceIdentity::logical_qubit(QubitId::new(3));
-    let physical =
-        ResourceIdentity::physical_qubit(PhysicalQubitId::new(3));
+    let physical = ResourceIdentity::physical_qubit(PhysicalQubitId::new(3));
 
-    assert_eq!(
-        ResourceScope::for_identity(logical),
-        ResourceScope::Logical
-    );
+    assert_eq!(ResourceScope::for_identity(logical), ResourceScope::Logical);
 
     assert_eq!(
         ResourceScope::for_identity(physical),
@@ -965,30 +963,26 @@ fn canonical_identity_implies_correct_resource_scope() {
 
 #[test]
 fn logical_resource_generation_is_deterministic() {
-    let first =
-        LogicalQubitGenerator::new(QubitId::new(100), 10)
-            .map(QubitId::index)
-            .collect::<Vec<_>>();
+    let first = LogicalQubitGenerator::new(QubitId::new(100), 10)
+        .map(QubitId::index)
+        .collect::<Vec<_>>();
 
-    let second =
-        LogicalQubitGenerator::new(QubitId::new(100), 10)
-            .map(QubitId::index)
-            .collect::<Vec<_>>();
+    let second = LogicalQubitGenerator::new(QubitId::new(100), 10)
+        .map(QubitId::index)
+        .collect::<Vec<_>>();
 
     assert_eq!(first, second);
 }
 
 #[test]
 fn physical_resource_generation_is_deterministic() {
-    let first =
-        PhysicalQubitGenerator::new(PhysicalQubitId::new(100), 10)
-            .map(PhysicalQubitId::index)
-            .collect::<Vec<_>>();
+    let first = PhysicalQubitGenerator::new(PhysicalQubitId::new(100), 10)
+        .map(PhysicalQubitId::index)
+        .collect::<Vec<_>>();
 
-    let second =
-        PhysicalQubitGenerator::new(PhysicalQubitId::new(100), 10)
-            .map(PhysicalQubitId::index)
-            .collect::<Vec<_>>();
+    let second = PhysicalQubitGenerator::new(PhysicalQubitId::new(100), 10)
+        .map(PhysicalQubitId::index)
+        .collect::<Vec<_>>();
 
     assert_eq!(first, second);
 }
@@ -996,12 +990,10 @@ fn physical_resource_generation_is_deterministic() {
 #[test]
 fn scaling_observation_is_deterministic() {
     let first =
-        ScalingObservation::from_range(17, 1_000)
-            .expect("test range must be representable");
+        ScalingObservation::from_range(17, 1_000).expect("test range must be representable");
 
     let second =
-        ScalingObservation::from_range(17, 1_000)
-            .expect("test range must be representable");
+        ScalingObservation::from_range(17, 1_000).expect("test range must be representable");
 
     assert_eq!(first, second);
 }
@@ -1012,21 +1004,13 @@ fn scaling_observation_is_deterministic() {
 
 #[test]
 fn generated_namespace_scales_monotonically() {
-    let counts = [
-        0usize,
-        1usize,
-        2usize,
-        4usize,
-        8usize,
-        16usize,
-    ];
+    let counts = [0usize, 1usize, 2usize, 4usize, 8usize, 16usize];
 
     let mut previous_last = None;
 
     for count in counts {
-        let observation =
-            ScalingObservation::from_range(0, count)
-                .expect("generated range must be representable");
+        let observation = ScalingObservation::from_range(0, count)
+            .expect("generated range must be representable");
 
         assert_eq!(observation.resource_count, count);
 
@@ -1050,9 +1034,8 @@ fn generated_namespace_scales_monotonically() {
 fn large_scaling_observation_does_not_require_materialization() {
     let count = usize::MAX / 2;
 
-    let observation =
-        ScalingObservation::from_range(0, count)
-            .expect("large representable range must be observable");
+    let observation = ScalingObservation::from_range(0, count)
+        .expect("large representable range must be observable");
 
     assert_eq!(observation.resource_count, count);
     assert_eq!(observation.first, Some(0));
@@ -1101,21 +1084,13 @@ fn sparse_topology_scales_without_adjacency_matrix() {
     let topology = SparseTopology::new(resource_count);
 
     assert_eq!(topology.resource_count(), resource_count);
-    assert_eq!(
-        topology.edge_count(),
-        resource_count.checked_sub(1)
-    );
+    assert_eq!(topology.edge_count(), resource_count.checked_sub(1));
 
-    let first_neighbors =
-        topology.neighbors(0).collect::<Vec<_>>();
+    let first_neighbors = topology.neighbors(0).collect::<Vec<_>>();
 
     assert_eq!(first_neighbors, vec![1]);
 
-    let last_neighbors =
-        topology.neighbors(resource_count - 1)
-            .collect::<Vec<_>>();
-
-    assert!(last_neighbors.is_empty());
+    assert!(topology.neighbors(resource_count - 1).next().is_none());
 }
 
 // =============================================================================
@@ -1153,27 +1128,15 @@ fn distributed_domain_detects_arithmetic_overflow_without_wrapping() {
 
 #[test]
 fn distributed_domain_can_represent_extremely_large_fabric_lazily() {
-    let domain = DistributedDomain::new(
-        usize::MAX / 2,
-        usize::MAX / 2,
-    );
+    let domain = DistributedDomain::new(usize::MAX / 2, usize::MAX / 2);
 
     assert_eq!(domain.total_resources(), None);
 
-    assert_eq!(
-        domain.resource_at(0, 0),
-        Some((0, 0))
-    );
+    assert_eq!(domain.resource_at(0, 0), Some((0, 0)));
 
     assert_eq!(
-        domain.resource_at(
-            (usize::MAX / 2) - 1,
-            (usize::MAX / 2) - 1
-        ),
-        Some((
-            (usize::MAX / 2) - 1,
-            (usize::MAX / 2) - 1
-        ))
+        domain.resource_at((usize::MAX / 2) - 1, (usize::MAX / 2) - 1),
+        Some(((usize::MAX / 2) - 1, (usize::MAX / 2) - 1))
     );
 }
 
@@ -1186,14 +1149,9 @@ fn logical_and_physical_domains_can_have_different_sizes() {
     let logical_count = 7usize;
     let physical_count = 19usize;
 
-    let logical =
-        LogicalQubitGenerator::new(QubitId::new(0), logical_count);
+    let logical = LogicalQubitGenerator::new(QubitId::new(0), logical_count);
 
-    let physical =
-        PhysicalQubitGenerator::new(
-            PhysicalQubitId::new(0),
-            physical_count,
-        );
+    let physical = PhysicalQubitGenerator::new(PhysicalQubitId::new(0), physical_count);
 
     assert_eq!(logical.len(), logical_count);
     assert_eq!(physical.len(), physical_count);
@@ -1206,23 +1164,15 @@ fn logical_index_does_not_imply_physical_identity() {
     let logical = QubitId::new(3);
     let physical = PhysicalQubitId::new(17);
 
-    let logical_resource =
-        ResourceIdentity::logical_qubit(logical);
+    let logical_resource = ResourceIdentity::logical_qubit(logical);
 
-    let physical_resource =
-        ResourceIdentity::physical_qubit(physical);
+    let physical_resource = ResourceIdentity::physical_qubit(physical);
 
     assert_ne!(logical_resource, physical_resource);
 
-    assert_eq!(
-        logical_resource.logical_qubit_id(),
-        Some(logical)
-    );
+    assert_eq!(logical_resource.logical_qubit_id(), Some(logical));
 
-    assert_eq!(
-        physical_resource.physical_qubit_id(),
-        Some(physical)
-    );
+    assert_eq!(physical_resource.physical_qubit_id(), Some(physical));
 }
 
 // =============================================================================
@@ -1235,28 +1185,20 @@ fn optional_budgeted_materialization_is_resource_driven() {
         return;
     };
 
-    let logical_count = generated_resource_count()
-        .unwrap_or(budget)
-        .min(budget);
+    let logical_count = generated_resource_count().unwrap_or(budget).min(budget);
 
     if logical_count == 0 {
         return;
     }
 
-    let resources = LogicalQubitGenerator::new(
-        QubitId::new(0),
-        logical_count,
-    )
-    .map(ResourceIdentity::logical_qubit)
-    .collect::<Vec<_>>();
+    let resources = LogicalQubitGenerator::new(QubitId::new(0), logical_count)
+        .map(ResourceIdentity::logical_qubit)
+        .collect::<Vec<_>>();
 
     assert_eq!(resources.len(), logical_count);
 
     for (index, resource) in resources.iter().enumerate() {
-        assert_eq!(
-            resource.logical_qubit_id(),
-            Some(QubitId::new(index))
-        );
+        assert_eq!(resource.logical_qubit_id(), Some(QubitId::new(index)));
     }
 }
 
@@ -1266,20 +1208,15 @@ fn optional_budgeted_physical_materialization_is_resource_driven() {
         return;
     };
 
-    let physical_count = generated_resource_count()
-        .unwrap_or(budget)
-        .min(budget);
+    let physical_count = generated_resource_count().unwrap_or(budget).min(budget);
 
     if physical_count == 0 {
         return;
     }
 
-    let resources = PhysicalQubitGenerator::new(
-        PhysicalQubitId::new(0),
-        physical_count,
-    )
-    .map(ResourceIdentity::physical_qubit)
-    .collect::<Vec<_>>();
+    let resources = PhysicalQubitGenerator::new(PhysicalQubitId::new(0), physical_count)
+        .map(ResourceIdentity::physical_qubit)
+        .collect::<Vec<_>>();
 
     assert_eq!(resources.len(), physical_count);
 
@@ -1329,47 +1266,26 @@ fn sparse_sampling_is_deterministic() {
 
 #[test]
 fn scaling_arithmetic_does_not_wrap() {
-    assert_eq!(
-        usize::MAX.checked_add(1),
-        None
-    );
+    assert_eq!(usize::MAX.checked_add(1), None);
+
+    assert_eq!(usize::MAX.checked_mul(2), None);
 
     assert_eq!(
-        usize::MAX.checked_mul(2),
-        None
-    );
-
-    assert_eq!(
-        arithmetic_progression_checksum(
-            usize::MAX - 1,
-            2
-        ),
-        Some(
-            (usize::MAX - 1) as u128
-                + usize::MAX as u128
-        )
+        arithmetic_progression_checksum(usize::MAX - 1, 2),
+        Some((usize::MAX - 1) as u128 + usize::MAX as u128)
     );
 }
 
 #[test]
 fn arithmetic_progression_checksum_handles_empty_domain() {
-    assert_eq!(
-        arithmetic_progression_checksum(0, 0),
-        Some(0)
-    );
+    assert_eq!(arithmetic_progression_checksum(0, 0), Some(0));
 
-    assert_eq!(
-        arithmetic_progression_checksum(usize::MAX, 0),
-        Some(0)
-    );
+    assert_eq!(arithmetic_progression_checksum(usize::MAX, 0), Some(0));
 }
 
 #[test]
 fn arithmetic_progression_checksum_handles_single_resource() {
-    assert_eq!(
-        arithmetic_progression_checksum(37, 1),
-        Some(37)
-    );
+    assert_eq!(arithmetic_progression_checksum(37, 1), Some(37));
 }
 
 // =============================================================================
@@ -1378,16 +1294,12 @@ fn arithmetic_progression_checksum_handles_single_resource() {
 
 #[test]
 fn logical_generator_exact_size_contract_is_correct() {
-    let mut generator =
-        LogicalQubitGenerator::new(QubitId::new(10), 5);
+    let mut generator = LogicalQubitGenerator::new(QubitId::new(10), 5);
 
     assert_eq!(generator.len(), 5);
     assert_eq!(generator.size_hint(), (5, Some(5)));
 
-    assert_eq!(
-        generator.next(),
-        Some(QubitId::new(10))
-    );
+    assert_eq!(generator.next(), Some(QubitId::new(10)));
 
     assert_eq!(generator.len(), 4);
     assert_eq!(generator.size_hint(), (4, Some(4)));
@@ -1395,19 +1307,12 @@ fn logical_generator_exact_size_contract_is_correct() {
 
 #[test]
 fn physical_generator_exact_size_contract_is_correct() {
-    let mut generator =
-        PhysicalQubitGenerator::new(
-            PhysicalQubitId::new(10),
-            5,
-        );
+    let mut generator = PhysicalQubitGenerator::new(PhysicalQubitId::new(10), 5);
 
     assert_eq!(generator.len(), 5);
     assert_eq!(generator.size_hint(), (5, Some(5)));
 
-    assert_eq!(
-        generator.next(),
-        Some(PhysicalQubitId::new(10))
-    );
+    assert_eq!(generator.next(), Some(PhysicalQubitId::new(10)));
 
     assert_eq!(generator.len(), 4);
     assert_eq!(generator.size_hint(), (4, Some(4)));
@@ -1415,13 +1320,9 @@ fn physical_generator_exact_size_contract_is_correct() {
 
 #[test]
 fn logical_generator_is_fused_after_exhaustion() {
-    let mut generator =
-        LogicalQubitGenerator::new(QubitId::new(0), 1);
+    let mut generator = LogicalQubitGenerator::new(QubitId::new(0), 1);
 
-    assert_eq!(
-        generator.next(),
-        Some(QubitId::new(0))
-    );
+    assert_eq!(generator.next(), Some(QubitId::new(0)));
 
     assert_eq!(generator.next(), None);
     assert_eq!(generator.next(), None);
@@ -1429,16 +1330,9 @@ fn logical_generator_is_fused_after_exhaustion() {
 
 #[test]
 fn physical_generator_is_fused_after_exhaustion() {
-    let mut generator =
-        PhysicalQubitGenerator::new(
-            PhysicalQubitId::new(0),
-            1,
-        );
+    let mut generator = PhysicalQubitGenerator::new(PhysicalQubitId::new(0), 1);
 
-    assert_eq!(
-        generator.next(),
-        Some(PhysicalQubitId::new(0))
-    );
+    assert_eq!(generator.next(), Some(PhysicalQubitId::new(0)));
 
     assert_eq!(generator.next(), None);
     assert_eq!(generator.next(), None);
@@ -1492,13 +1386,7 @@ fn representable_identifier_domain_is_not_a_machine_capacity_constant() {
 fn decreasing_available_resources_remains_representable() {
     let original = 10_000usize;
 
-    let degradation_levels = [
-        original,
-        original / 2,
-        original / 4,
-        1,
-        0,
-    ];
+    let degradation_levels = [original, original / 2, original / 4, 1, 0];
 
     let mut previous = original;
 
@@ -1513,11 +1401,9 @@ fn decreasing_available_resources_remains_representable() {
 fn degradation_does_not_change_identity_domain() {
     let logical = QubitId::new(42);
 
-    let before =
-        ResourceIdentity::logical_qubit(logical);
+    let before = ResourceIdentity::logical_qubit(logical);
 
-    let after =
-        ResourceIdentity::logical_qubit(logical);
+    let after = ResourceIdentity::logical_qubit(logical);
 
     assert_eq!(before, after);
 }
@@ -1528,14 +1414,7 @@ fn degradation_does_not_change_identity_domain() {
 
 #[test]
 fn sparse_topology_edge_count_is_bounded_by_resource_count() {
-    let counts = [
-        0usize,
-        1usize,
-        2usize,
-        3usize,
-        8usize,
-        64usize,
-    ];
+    let counts = [0usize, 1usize, 2usize, 3usize, 8usize, 64usize];
 
     for count in counts {
         let topology = SparseTopology::new(count);
@@ -1577,10 +1456,7 @@ fn distributed_domain_decomposition_is_stable() {
 
     for node in 0..4 {
         for local in 0..9 {
-            assert_eq!(
-                domain.resource_at(node, local),
-                Some((node, local))
-            );
+            assert_eq!(domain.resource_at(node, local), Some((node, local)));
 
             count += 1;
         }
@@ -1591,20 +1467,14 @@ fn distributed_domain_decomposition_is_stable() {
 
 #[test]
 fn distributed_domain_does_not_require_global_flattening() {
-    let domain = DistributedDomain::new(
-        usize::MAX / 4,
-        usize::MAX / 4,
-    );
+    let domain = DistributedDomain::new(usize::MAX / 4, usize::MAX / 4);
 
     assert_eq!(domain.total_resources(), None);
 
     let node = usize::MAX / 4 - 1;
     let local = usize::MAX / 4 - 1;
 
-    assert_eq!(
-        domain.resource_at(node, local),
-        Some((node, local))
-    );
+    assert_eq!(domain.resource_at(node, local), Some((node, local)));
 }
 
 // =============================================================================
@@ -1615,23 +1485,11 @@ fn distributed_domain_does_not_require_global_flattening() {
 fn ordered_resource_identity_collection_is_deterministic() {
     let mut resources = BTreeSet::new();
 
-    resources.insert(
-        ResourceIdentity::physical_qubit(
-            PhysicalQubitId::new(7)
-        )
-    );
+    let _ = resources.insert(ResourceIdentity::physical_qubit(PhysicalQubitId::new(7)));
 
-    resources.insert(
-        ResourceIdentity::physical_qubit(
-            PhysicalQubitId::new(2)
-        )
-    );
+    let _ = resources.insert(ResourceIdentity::physical_qubit(PhysicalQubitId::new(2)));
 
-    resources.insert(
-        ResourceIdentity::logical_qubit(
-            QubitId::new(3)
-        )
-    );
+    let _ = resources.insert(ResourceIdentity::logical_qubit(QubitId::new(3)));
 
     let ordered = resources.iter().collect::<Vec<_>>();
 
@@ -1648,25 +1506,12 @@ fn ordered_resource_identity_collection_is_deterministic() {
 
 #[test]
 fn equal_numeric_indices_do_not_create_cross_domain_collisions() {
-    let indices = [
-        0usize,
-        1usize,
-        7usize,
-        127usize,
-        1_000usize,
-        usize::MAX,
-    ];
+    let indices = [0usize, 1usize, 7usize, 127usize, 1_000usize, usize::MAX];
 
     for index in indices {
-        let logical =
-            ResourceIdentity::logical_qubit(
-                QubitId::new(index)
-            );
+        let logical = ResourceIdentity::logical_qubit(QubitId::new(index));
 
-        let physical =
-            ResourceIdentity::physical_qubit(
-                PhysicalQubitId::new(index)
-            );
+        let physical = ResourceIdentity::physical_qubit(PhysicalQubitId::new(index));
 
         assert_ne!(logical, physical);
     }
@@ -1682,8 +1527,7 @@ fn optional_large_materialization_preserves_identity_order() {
         return;
     };
 
-    let requested = generated_resource_count()
-        .unwrap_or(budget);
+    let requested = generated_resource_count().unwrap_or(budget);
 
     let count = requested.min(budget);
 
@@ -1691,12 +1535,9 @@ fn optional_large_materialization_preserves_identity_order() {
         return;
     }
 
-    let logical = LogicalQubitGenerator::new(
-        QubitId::new(0),
-        count,
-    );
+    let logical = LogicalQubitGenerator::new(QubitId::new(0), count);
 
-    let mut previous = None;
+    let mut previous: Option<QubitId> = None;
 
     for id in logical {
         if let Some(previous_id) = previous {
@@ -1719,34 +1560,17 @@ fn logical_and_physical_scaling_observations_are_independent() {
     let logical_count = usize::MAX / 5;
     let physical_count = usize::MAX / 7;
 
-    let logical =
-        ScalingObservation::from_range(
-            0,
-            logical_count,
-        )
+    let logical = ScalingObservation::from_range(0, logical_count)
         .expect("logical domain must be representable");
 
-    let physical =
-        ScalingObservation::from_range(
-            0,
-            physical_count,
-        )
+    let physical = ScalingObservation::from_range(0, physical_count)
         .expect("physical domain must be representable");
 
-    assert_eq!(
-        logical.resource_count,
-        logical_count
-    );
+    assert_eq!(logical.resource_count, logical_count);
 
-    assert_eq!(
-        physical.resource_count,
-        physical_count
-    );
+    assert_eq!(physical.resource_count, physical_count);
 
-    assert_ne!(
-        logical.resource_count,
-        physical.resource_count
-    );
+    assert_ne!(logical.resource_count, physical.resource_count);
 }
 
 // =============================================================================
@@ -1757,39 +1581,28 @@ fn logical_and_physical_scaling_observations_are_independent() {
 fn scalability_contract_has_no_fixed_machine_size_requirement() {
     // These are deliberately observations over the representable identifier
     // domain, not declarations of supported hardware capacity.
-    let tiny = ScalingObservation::from_range(0, 1)
-        .expect("tiny range must be representable");
+    let tiny = ScalingObservation::from_range(0, 1).expect("tiny range must be representable");
 
     let large_count = usize::MAX / 4;
 
-    let large = ScalingObservation::from_range(
-        0,
-        large_count,
-    )
-    .expect("large lazy range must be representable");
+    let large = ScalingObservation::from_range(0, large_count)
+        .expect("large lazy range must be representable");
 
     assert_eq!(tiny.resource_count, 1);
     assert_eq!(tiny.first, Some(0));
     assert_eq!(tiny.last, Some(0));
 
-    assert_eq!(
-        large.resource_count,
-        large_count
-    );
+    assert_eq!(large.resource_count, large_count);
 
     assert_eq!(large.first, Some(0));
-    assert_eq!(
-        large.last,
-        Some(large_count - 1)
-    );
+    assert_eq!(large.last, Some(large_count - 1));
 }
 
 #[test]
 fn scalability_contract_supports_resource_availability_without_identity_rewrite() {
     let logical = QubitId::new(123);
 
-    let identity =
-        ResourceIdentity::logical_qubit(logical);
+    let identity = ResourceIdentity::logical_qubit(logical);
 
     let availability_states = [
         ResourceAvailability::Available,
@@ -1798,18 +1611,12 @@ fn scalability_contract_supports_resource_availability_without_identity_rewrite(
     ];
 
     for availability in availability_states {
-        assert_eq!(
-            identity.logical_qubit_id(),
-            Some(logical)
-        );
+        assert_eq!(identity.logical_qubit_id(), Some(logical));
 
         // Availability is deliberately tested as a separate semantic
         // dimension. Changing availability does not mutate or replace the
         // canonical logical identity.
-        assert_eq!(
-            availability,
-            availability
-        );
+        assert_eq!(availability, availability);
     }
 }
 
@@ -1820,39 +1627,21 @@ fn scalability_contract_preserves_write_once_semantics() {
     // verifies the resilience identity boundary.
     let logical = QubitId::new(9);
 
-    let first_target =
-        PhysicalQubitId::new(3);
+    let first_target = PhysicalQubitId::new(3);
 
-    let second_target =
-        PhysicalQubitId::new(101);
+    let second_target = PhysicalQubitId::new(101);
 
-    let logical_identity =
-        ResourceIdentity::logical_qubit(logical);
+    let logical_identity = ResourceIdentity::logical_qubit(logical);
 
-    let first_physical =
-        ResourceIdentity::physical_qubit(
-            first_target
-        );
+    let first_physical = ResourceIdentity::physical_qubit(first_target);
 
-    let second_physical =
-        ResourceIdentity::physical_qubit(
-            second_target
-        );
+    let second_physical = ResourceIdentity::physical_qubit(second_target);
 
-    assert_eq!(
-        logical_identity.logical_qubit_id(),
-        Some(logical)
-    );
+    assert_eq!(logical_identity.logical_qubit_id(), Some(logical));
 
-    assert_ne!(
-        first_physical,
-        second_physical
-    );
+    assert_ne!(first_physical, second_physical);
 
     // Most importantly, changing physical realization does not alter the
     // logical program identity.
-    assert_eq!(
-        logical_identity.logical_qubit_id(),
-        Some(logical)
-    );
+    assert_eq!(logical_identity.logical_qubit_id(), Some(logical));
 }

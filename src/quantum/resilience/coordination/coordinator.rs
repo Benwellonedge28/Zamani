@@ -296,6 +296,10 @@ pub struct CoordinationOperationId(SharedString);
 
 impl CoordinationOperationId {
     /// Creates a coordination operation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoordinationIdError`] in these cases: the supplied identifier is empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CoordinationIdError> {
         let value = value.into();
 
@@ -346,6 +350,10 @@ pub struct ExecutionId(SharedString);
 
 impl ExecutionId {
     /// Creates an execution identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoordinationIdError`] in these cases: the supplied identifier is empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CoordinationIdError> {
         let value = value.into();
 
@@ -382,6 +390,10 @@ pub struct ParticipantId(SharedString);
 
 impl ParticipantId {
     /// Creates a participant identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoordinationIdError`] in these cases: the supplied identifier is empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CoordinationIdError> {
         let value = value.into();
 
@@ -431,6 +443,10 @@ pub struct CoordinationResourceId(SharedString);
 
 impl CoordinationResourceId {
     /// Creates a resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoordinationIdError`] in these cases: the supplied identifier is empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CoordinationIdError> {
         let value = value.into();
 
@@ -468,11 +484,13 @@ pub struct CoordinationGeneration(u64);
 
 impl CoordinationGeneration {
     /// Creates a generation value.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the generation value.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -492,6 +510,10 @@ impl CoordinationFence {
     /// Creates a fencing token.
     ///
     /// The token is supplied by the authoritative ownership/lease subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoordinationIdError`] in these cases: the supplied identifier is empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CoordinationIdError> {
         let value = value.into();
 
@@ -514,7 +536,7 @@ impl CoordinationFence {
 // =============================================================================
 
 /// Defines how an operation participates in distributed coordination.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum CoordinationMode {
     /// One authoritative participant owns the operation.
     Exclusive,
@@ -527,13 +549,8 @@ pub enum CoordinationMode {
     Shared,
 
     /// The actual mode is selected by the injected coordination policy.
+    #[default]
     Automatic,
-}
-
-impl Default for CoordinationMode {
-    fn default() -> Self {
-        Self::Automatic
-    }
 }
 
 // =============================================================================
@@ -570,6 +587,7 @@ pub enum CoordinationPhase {
 
 impl CoordinationPhase {
     /// Stable machine-readable phase name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Validate => "validate",
@@ -648,6 +666,7 @@ pub enum CoordinationOutcome {
 
 impl CoordinationOutcome {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Committed => "committed",
@@ -659,6 +678,7 @@ impl CoordinationOutcome {
     }
 
     /// Returns whether coordination committed.
+    #[must_use]
     pub const fn is_committed(self) -> bool {
         matches!(self, Self::Committed | Self::Degraded)
     }
@@ -690,6 +710,7 @@ impl CoordinationRequest {
     /// Creates a coordination request.
     ///
     /// No fixed resource cardinality is imposed.
+    #[must_use]
     pub fn new(
         operation_id: CoordinationOperationId,
         execution_id: ExecutionId,
@@ -708,7 +729,7 @@ impl CoordinationRequest {
 
     /// Sets the coordination mode.
     #[must_use]
-    pub fn with_mode(mut self, mode: CoordinationMode) -> Self {
+    pub const fn with_mode(mut self, mode: CoordinationMode) -> Self {
         self.mode = mode;
         self
     }
@@ -722,7 +743,7 @@ impl CoordinationRequest {
 
     /// Supplies an expected ownership/lease generation.
     #[must_use]
-    pub fn with_expected_generation(mut self, generation: CoordinationGeneration) -> Self {
+    pub const fn with_expected_generation(mut self, generation: CoordinationGeneration) -> Self {
         self.expected_generation = Some(generation);
         self
     }
@@ -738,19 +759,19 @@ impl CoordinationRequest {
 
     /// Returns the operation identifier.
     #[must_use]
-    pub fn operation_id(&self) -> &CoordinationOperationId {
+    pub const fn operation_id(&self) -> &CoordinationOperationId {
         &self.operation_id
     }
 
     /// Returns the execution identifier.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
     /// Returns the initiating participant.
     #[must_use]
-    pub fn initiator(&self) -> &ParticipantId {
+    pub const fn initiator(&self) -> &ParticipantId {
         &self.initiator
     }
 
@@ -798,7 +819,8 @@ pub struct OwnershipGrant {
 
 impl OwnershipGrant {
     /// Creates an ownership grant.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         owner: ParticipantId,
         generation: CoordinationGeneration,
         fence: CoordinationFence,
@@ -812,7 +834,7 @@ impl OwnershipGrant {
 
     /// Returns the owner.
     #[must_use]
-    pub fn owner(&self) -> &ParticipantId {
+    pub const fn owner(&self) -> &ParticipantId {
         &self.owner
     }
 
@@ -824,7 +846,7 @@ impl OwnershipGrant {
 
     /// Returns the fencing token.
     #[must_use]
-    pub fn fence(&self) -> &CoordinationFence {
+    pub const fn fence(&self) -> &CoordinationFence {
         &self.fence
     }
 }
@@ -839,6 +861,10 @@ pub struct LeaseId(SharedString);
 
 impl LeaseId {
     /// Creates a lease identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoordinationIdError`] in these cases: the supplied identifier is empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CoordinationIdError> {
         let value = value.into();
 
@@ -877,7 +903,8 @@ pub struct LeaseGrant {
 
 impl LeaseGrant {
     /// Creates a lease grant.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         lease_id: LeaseId,
         generation: CoordinationGeneration,
         fence: CoordinationFence,
@@ -891,7 +918,7 @@ impl LeaseGrant {
 
     /// Returns the lease identifier.
     #[must_use]
-    pub fn lease_id(&self) -> &LeaseId {
+    pub const fn lease_id(&self) -> &LeaseId {
         &self.lease_id
     }
 
@@ -903,7 +930,7 @@ impl LeaseGrant {
 
     /// Returns the fencing token.
     #[must_use]
-    pub fn fence(&self) -> &CoordinationFence {
+    pub const fn fence(&self) -> &CoordinationFence {
         &self.fence
     }
 }
@@ -924,13 +951,14 @@ pub struct Participant {
 
 impl Participant {
     /// Creates a participant descriptor.
+    #[must_use]
     pub const fn new(id: ParticipantId, state: ParticipantState) -> Self {
         Self { id, state }
     }
 
     /// Returns the participant ID.
     #[must_use]
-    pub fn id(&self) -> &ParticipantId {
+    pub const fn id(&self) -> &ParticipantId {
         &self.id
     }
 
@@ -955,6 +983,7 @@ impl PreparedParticipants {
     /// Creates a prepared participant collection.
     ///
     /// The coordinator does not impose a participant limit.
+    #[must_use]
     pub fn new(participants: Vec<Participant>) -> Self {
         Self {
             participants: Arc::from(participants.into_boxed_slice()),
@@ -999,7 +1028,8 @@ pub struct CoordinationDecision {
 
 impl CoordinationDecision {
     /// Creates a coordination decision.
-    pub fn new(outcome: CoordinationOutcome, generation: CoordinationGeneration) -> Self {
+    #[must_use]
+    pub const fn new(outcome: CoordinationOutcome, generation: CoordinationGeneration) -> Self {
         Self {
             outcome,
             generation,
@@ -1050,6 +1080,10 @@ pub struct CoordinationResult {
 
 impl CoordinationResult {
     /// Creates a coordination result.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn new(
         operation_id: CoordinationOperationId,
         execution_id: ExecutionId,
@@ -1070,13 +1104,13 @@ impl CoordinationResult {
 
     /// Returns the operation ID.
     #[must_use]
-    pub fn operation_id(&self) -> &CoordinationOperationId {
+    pub const fn operation_id(&self) -> &CoordinationOperationId {
         &self.operation_id
     }
 
     /// Returns the execution ID.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
@@ -1100,7 +1134,7 @@ impl CoordinationResult {
 
     /// Returns the lease ID, if one was used.
     #[must_use]
-    pub fn lease_id(&self) -> Option<&LeaseId> {
+    pub const fn lease_id(&self) -> Option<&LeaseId> {
         self.lease_id.as_ref()
     }
 }
@@ -1124,12 +1158,20 @@ impl CoordinationResult {
 /// The coordinator never performs network communication itself.
 pub trait CoordinationBackend {
     /// Validates whether the operation may begin.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Acquires authoritative ownership where required.
     ///
     /// The implementation may return `Ok(None)` when the selected policy does
     /// not require ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire_ownership(
         &self,
         request: &CoordinationRequest,
@@ -1138,6 +1180,10 @@ pub trait CoordinationBackend {
     /// Acquires or validates a lease.
     ///
     /// The implementation may return `Ok(None)` when no lease is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire_lease(
         &self,
         request: &CoordinationRequest,
@@ -1145,6 +1191,10 @@ pub trait CoordinationBackend {
     ) -> Result<Option<LeaseGrant>, ResilienceError>;
 
     /// Establishes the participant set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(
         &self,
         request: &CoordinationRequest,
@@ -1156,6 +1206,10 @@ pub trait CoordinationBackend {
     ///
     /// Consensus, quorum, leader election, distributed commit, or another
     /// protocol belongs behind this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn coordinate(
         &self,
         request: &CoordinationRequest,
@@ -1168,6 +1222,10 @@ pub trait CoordinationBackend {
     ///
     /// The implementation MUST validate ownership/lease fencing before
     /// performing externally visible mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &CoordinationRequest,
@@ -1181,6 +1239,10 @@ pub trait CoordinationBackend {
     ///
     /// Release is called after commit or when the coordinator is unwinding a
     /// failed operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn release(
         &self,
         request: &CoordinationRequest,
@@ -1198,12 +1260,24 @@ pub trait CoordinationBackend {
 /// This is intentionally a policy contract rather than a hard-coded rule.
 pub trait CoordinationPolicy {
     /// Whether ownership is required for this request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn requires_ownership(&self, request: &CoordinationRequest) -> Result<bool, ResilienceError>;
 
     /// Whether a lease is required for this request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn requires_lease(&self, request: &CoordinationRequest) -> Result<bool, ResilienceError>;
 
     /// Whether distributed coordination requires an explicit commit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn requires_commit(&self, request: &CoordinationRequest) -> Result<bool, ResilienceError>;
 }
 
@@ -1267,6 +1341,7 @@ pub struct ResilienceCoordinator;
 
 impl ResilienceCoordinator {
     /// Creates a stateless coordinator.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -1276,6 +1351,10 @@ impl ResilienceCoordinator {
     /// This function performs exactly one coordination transaction.
     ///
     /// It deliberately contains no implicit retry loop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate`, `requires_ownership`, `requires_lease` or `requires_commit` fails.
     pub fn coordinate<B, P>(
         &self,
         backend: &B,
@@ -1410,9 +1489,7 @@ impl ResilienceCoordinator {
         // owner could otherwise continue operating on a resource after another
         // execution has taken ownership.
         //
-        if let Err(error) = backend.release(request, ownership.as_ref(), lease.as_ref()) {
-            return Err(error);
-        }
+        backend.release(request, ownership.as_ref(), lease.as_ref())?;
 
         // ---------------------------------------------------------------------
         // FINALIZE
@@ -1508,6 +1585,10 @@ impl ResilienceCoordinator {
 /// resilience-specific error variant for an impossible backend contract.
 pub trait ValidatedCoordinationBackend: CoordinationBackend {
     /// Validates both the request and the selected coordination policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate_policy<P>(
         &self,
         request: &CoordinationRequest,
@@ -1515,6 +1596,18 @@ pub trait ValidatedCoordinationBackend: CoordinationBackend {
     ) -> Result<(), ResilienceError>
     where
         P: CoordinationPolicy;
+
+    /// The error reported when the policy requires a lease and the backend
+    /// granted none.
+    ///
+    /// A backend that honours `validate_policy` never reaches this; the
+    /// default keeps the coordinator total if one does.
+    fn missing_required_lease_error(&self) -> ResilienceError {
+        ResilienceError::new(
+            crate::quantum::resilience::errors::ResilienceErrorCode::CoordinationFailed,
+            "the coordination policy requires a lease, but the backend granted none",
+        )
+    }
 }
 
 // =============================================================================
@@ -1526,6 +1619,10 @@ impl ResilienceCoordinator {
     /// coordination contract.
     ///
     /// This is the preferred production entry point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_policy`, `validate`, `requires_ownership` or `requires_lease` fails.
     pub fn coordinate_validated<B, P>(
         &self,
         backend: &B,
@@ -1552,25 +1649,24 @@ impl ResilienceCoordinator {
         };
 
         let lease = if requires_lease {
-            match backend.acquire_lease(request, ownership.as_ref())? {
-                Some(value) => Some(value),
-                None => {
-                    backend.release(request, ownership.as_ref(), None)?;
+            let Some(value) = backend.acquire_lease(request, ownership.as_ref())? else {
+                backend.release(request, ownership.as_ref(), None)?;
 
-                    // The backend's `validate_policy` contract guarantees that
-                    // this path is invalid. Returning a panic here would violate
-                    // production resilience requirements, so the backend must
-                    // instead encode "not granted" as a ResilienceError from
-                    // `acquire_lease`.
-                    //
-                    // Therefore a production backend MUST NOT return
-                    // `Ok(None)` when the policy requires a lease.
-                    //
-                    // To keep this coordinator free of guessed error
-                    // constructors, the contract is strengthened below.
-                    return Err(backend.missing_required_lease_error());
-                }
-            }
+                // The backend's `validate_policy` contract guarantees that
+                // this path is invalid. Returning a panic here would violate
+                // production resilience requirements, so the backend must
+                // instead encode "not granted" as a ResilienceError from
+                // `acquire_lease`.
+                //
+                // Therefore a production backend MUST NOT return
+                // `Ok(None)` when the policy requires a lease.
+                //
+                // To keep this coordinator free of guessed error
+                // constructors, the contract is strengthened below.
+                return Err(backend.missing_required_lease_error());
+            };
+
+            Some(value)
         } else {
             None
         };
@@ -1718,7 +1814,8 @@ pub struct CoordinationExecutionGuard {
 
 impl CoordinationExecutionGuard {
     /// Creates an execution guard.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         operation_id: CoordinationOperationId,
         execution_id: ExecutionId,
         participant: ParticipantId,
@@ -1736,19 +1833,19 @@ impl CoordinationExecutionGuard {
 
     /// Returns the operation identity.
     #[must_use]
-    pub fn operation_id(&self) -> &CoordinationOperationId {
+    pub const fn operation_id(&self) -> &CoordinationOperationId {
         &self.operation_id
     }
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
     /// Returns the participant identity.
     #[must_use]
-    pub fn participant(&self) -> &ParticipantId {
+    pub const fn participant(&self) -> &ParticipantId {
         &self.participant
     }
 
@@ -1760,7 +1857,7 @@ impl CoordinationExecutionGuard {
 
     /// Returns the fencing token.
     #[must_use]
-    pub fn fence(&self) -> &CoordinationFence {
+    pub const fn fence(&self) -> &CoordinationFence {
         &self.fence
     }
 }
@@ -1780,6 +1877,10 @@ pub struct IdempotencyKey(SharedString);
 
 impl IdempotencyKey {
     /// Creates an idempotency key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoordinationIdError`] in these cases: the supplied identifier is empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CoordinationIdError> {
         let value = value.into();
 
@@ -1810,9 +1911,17 @@ pub trait CoordinationReplay {
     ///
     /// Returning `Some` means the operation has already been committed and the
     /// stored result may be returned without executing it again.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the item is not found.
     fn lookup(&self, key: &IdempotencyKey) -> Result<Option<CoordinationResult>, ResilienceError>;
 
     /// Stores a completed result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the record is rejected.
     fn record(
         &self,
         key: &IdempotencyKey,
@@ -1830,6 +1939,10 @@ impl ResilienceCoordinator {
     ///
     /// The replay store remains external so this coordinator never owns global
     /// mutable state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `lookup`, `coordinate` or `record` fails.
     pub fn coordinate_idempotent<B, P, R>(
         &self,
         backend: &B,

@@ -213,8 +213,8 @@ use std::sync::Arc;
 
 use super::strategy::{
     Applicability, MitigationScope, MitigationStrategy, OverheadDimension, OverheadLevel,
-    StrategyDescriptor, StrategyEvaluation, StrategyFamily, StrategyId, StrategyRequirement,
-    StrategySet, StrategyVersion,
+    StrategyDescriptor, StrategyEvaluation, StrategyFamily, StrategyId, StrategySet,
+    StrategyVersion,
 };
 
 use crate::quantum::resilience::api::request::MitigationPermission;
@@ -234,22 +234,17 @@ pub const MITIGATION_SELECTION_SCHEMA_VERSION: u16 = 1;
 // =============================================================================
 
 /// Determines how strictly the selector handles ties.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SelectionMode {
     /// Select exactly one deterministic winner when at least one applicable
     /// strategy exists.
+    #[default]
     Deterministic,
 
     /// Permit an unresolved tie to be returned to the higher-level planner.
     ///
     /// No strategy is silently chosen in this mode.
     RequireExplicitTieBreak,
-}
-
-impl Default for SelectionMode {
-    fn default() -> Self {
-        Self::Deterministic
-    }
 }
 
 impl SelectionMode {
@@ -278,7 +273,7 @@ impl fmt::Display for SelectionMode {
 /// The selector never uses hardware-specific constants. Concrete overhead is
 /// represented by the strategy descriptor and target-specific planning belongs
 /// to the planner/executor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SelectionObjective {
     /// Prefer the strategy expected to introduce the least overhead.
     ResourceEfficiency,
@@ -296,17 +291,12 @@ pub enum SelectionObjective {
     Determinism,
 
     /// Prefer strategies with the strongest declared applicability.
+    #[default]
     Applicability,
 
     /// Do not impose an objective preference; use explicit priority and stable
     /// identity ordering.
     PolicyDefined,
-}
-
-impl Default for SelectionObjective {
-    fn default() -> Self {
-        Self::Applicability
-    }
 }
 
 impl SelectionObjective {
@@ -346,6 +336,7 @@ pub struct StrategyPriority {
 
 impl StrategyPriority {
     /// Creates an explicit strategy priority.
+    #[must_use]
     pub const fn new(strategy_id: StrategyId, priority: i64) -> Self {
         Self {
             strategy_id,
@@ -373,6 +364,7 @@ pub struct FamilyPriority {
 
 impl FamilyPriority {
     /// Creates a family priority.
+    #[must_use]
     pub const fn new(family: StrategyFamily, priority: i64) -> Self {
         Self { family, priority }
     }
@@ -432,6 +424,7 @@ impl Default for SelectionConfig {
 
 impl SelectionConfig {
     /// Creates a configuration with mitigation disabled.
+    #[must_use]
     pub fn disabled() -> Self {
         Self {
             permission: MitigationPermission::Disabled,
@@ -441,6 +434,7 @@ impl SelectionConfig {
 
     /// Creates a configuration requiring mitigation when a valid strategy
     /// exists.
+    #[must_use]
     pub fn required() -> Self {
         Self {
             permission: MitigationPermission::Required,
@@ -452,6 +446,10 @@ impl SelectionConfig {
     ///
     /// Duplicate IDs are rejected because ambiguous policy configuration is
     /// unsafe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] when `validate_unique_strategy_priorities` fails.
     pub fn with_strategy_priorities(
         mut self,
         priorities: impl IntoIterator<Item = StrategyPriority>,
@@ -468,6 +466,10 @@ impl SelectionConfig {
     ///
     /// Duplicate families are rejected because ambiguous policy configuration
     /// is unsafe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] when `validate_unique_family_priorities` fails.
     pub fn with_family_priorities(
         mut self,
         priorities: impl IntoIterator<Item = FamilyPriority>,
@@ -481,24 +483,28 @@ impl SelectionConfig {
     }
 
     /// Sets the selection objective.
+    #[must_use]
     pub const fn with_objective(mut self, objective: SelectionObjective) -> Self {
         self.objective = objective;
         self
     }
 
     /// Sets the selection mode.
+    #[must_use]
     pub const fn with_mode(mut self, mode: SelectionMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Sets whether explicitly authorized strategies may be considered.
+    #[must_use]
     pub const fn with_explicit_authorization(mut self, allowed: bool) -> Self {
         self.explicit_authorization_allowed = allowed;
         self
     }
 
     /// Sets whether deferred candidates should be retained in the result.
+    #[must_use]
     pub const fn retain_deferred_candidates(mut self, retain: bool) -> Self {
         self.retain_deferred_candidates = retain;
         self
@@ -539,13 +545,14 @@ pub struct SelectionRequest {
 
 impl SelectionRequest {
     /// Creates a selection request.
-    pub fn new(context: super::strategy::StrategyContext, config: SelectionConfig) -> Self {
+    #[must_use]
+    pub const fn new(context: super::strategy::StrategyContext, config: SelectionConfig) -> Self {
         Self { context, config }
     }
 
     /// Returns the requested mitigation scope.
     #[must_use]
-    pub fn scope(&self) -> &MitigationScope {
+    pub const fn scope(&self) -> &MitigationScope {
         &self.context.scope
     }
 }
@@ -646,7 +653,7 @@ impl SelectionResult {
 
     /// Returns the selected strategy ID.
     #[must_use]
-    pub fn strategy_id(&self) -> Option<&StrategyId> {
+    pub const fn strategy_id(&self) -> Option<&StrategyId> {
         match self {
             Self::Selected { strategy_id, .. } => Some(strategy_id),
             _ => None,
@@ -655,7 +662,7 @@ impl SelectionResult {
 
     /// Returns the selected strategy version.
     #[must_use]
-    pub fn strategy_version(&self) -> Option<StrategyVersion> {
+    pub const fn strategy_version(&self) -> Option<StrategyVersion> {
         match self {
             Self::Selected {
                 strategy_version, ..
@@ -693,7 +700,7 @@ pub struct SelectionReport {
 impl SelectionReport {
     /// Returns whether selection produced an executable strategy.
     #[must_use]
-    pub fn is_selected(&self) -> bool {
+    pub const fn is_selected(&self) -> bool {
         self.result.is_selected()
     }
 }
@@ -712,6 +719,7 @@ pub struct MitigationSelector;
 
 impl MitigationSelector {
     /// Creates a selector.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -719,6 +727,10 @@ impl MitigationSelector {
     /// Selects a mitigation strategy from the supplied strategy set.
     ///
     /// This method never executes a strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] in these cases: internal invariant: selection attempted to read an empty candidate set; or when `validate_config` fails.
     pub fn select(
         &self,
         strategies: &StrategySet,
@@ -845,6 +857,10 @@ impl MitigationSelector {
     /// Evaluates strategies without selecting one.
     ///
     /// Useful for diagnostics, planning previews and telemetry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] when `validate_config` fails.
     pub fn evaluate(
         &self,
         strategies: &StrategySet,
@@ -859,8 +875,12 @@ impl MitigationSelector {
         Ok(strategies.evaluate_all(&request.context).into())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_candidate(
-        &self,
+        self,
         strategy: &Arc<dyn MitigationStrategy>,
         evaluation: StrategyEvaluation,
         request: &SelectionRequest,
@@ -979,13 +999,7 @@ fn objective_score(descriptor: &StrategyDescriptor, objective: SelectionObjectiv
             -dimension_score(descriptor, OverheadDimension::Variants)
         }
 
-        SelectionObjective::Determinism => {
-            if descriptor.deterministic {
-                1
-            } else {
-                0
-            }
-        }
+        SelectionObjective::Determinism => i64::from(descriptor.deterministic),
 
         SelectionObjective::Applicability | SelectionObjective::PolicyDefined => 0,
     }
@@ -1019,10 +1033,10 @@ fn overhead_score(descriptor: &StrategyDescriptor) -> i64 {
 /// Calculates the qualitative score for one overhead dimension.
 #[must_use]
 fn dimension_score(descriptor: &StrategyDescriptor, dimension: OverheadDimension) -> i64 {
-    descriptor
-        .overhead_for(dimension)
-        .map(overhead_level_score)
-        .unwrap_or(overhead_level_score(OverheadLevel::Unknown))
+    descriptor.overhead_for(dimension).map_or(
+        overhead_level_score(OverheadLevel::Unknown),
+        overhead_level_score,
+    )
 }
 
 // =============================================================================
@@ -1133,6 +1147,7 @@ impl std::error::Error for SelectionError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::mitigation::strategy::StrategyRequirement;
     use crate::quantum::resilience::mitigation::strategy::{
         ExpectedOverhead, StrategyContext, StrategyPhase,
     };

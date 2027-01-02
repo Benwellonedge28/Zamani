@@ -425,7 +425,7 @@ impl RequirementState {
 // =============================================================================
 
 /// Result of evaluating one declarative action precondition.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RequirementResult {
     requirement: ActionPrecondition,
     state: RequirementState,
@@ -440,19 +440,19 @@ impl RequirementResult {
 
     /// Returns the evaluated requirement.
     #[must_use]
-    pub const fn requirement(self) -> ActionPrecondition {
-        self.requirement
+    pub const fn requirement(&self) -> &ActionPrecondition {
+        &self.requirement
     }
 
     /// Returns the evaluation state.
     #[must_use]
-    pub const fn state(self) -> RequirementState {
+    pub const fn state(&self) -> RequirementState {
         self.state
     }
 
     /// Returns whether this requirement is satisfied.
     #[must_use]
-    pub const fn is_satisfied(self) -> bool {
+    pub const fn is_satisfied(&self) -> bool {
         self.state.is_satisfied()
     }
 }
@@ -603,22 +603,17 @@ impl fmt::Display for FeasibilityReason {
 ///
 /// `Strict` is intended for deterministic production gates where unknown
 /// information must produce an error instead of an ordinary result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FeasibilityMode {
     /// Unknown requirements produce `Unknown`.
     Advisory,
 
     /// Unknown requirements are treated as not feasible for planning.
+    #[default]
     Conservative,
 
     /// Unknown requirements produce a structured error.
     Strict,
-}
-
-impl Default for FeasibilityMode {
-    fn default() -> Self {
-        Self::Conservative
-    }
 }
 
 // =============================================================================
@@ -1332,7 +1327,7 @@ pub struct FeasibilityResult {
 impl FeasibilityResult {
     /// Creates a result.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         state: FeasibilityState,
         reason: FeasibilityReason,
         requirements: Vec<RequirementResult>,
@@ -1382,7 +1377,7 @@ impl FeasibilityResult {
 
     /// Returns the number of evaluated requirements.
     #[must_use]
-    pub fn requirement_count(&self) -> usize {
+    pub const fn requirement_count(&self) -> usize {
         self.requirements.len()
     }
 
@@ -1466,6 +1461,10 @@ impl FeasibilityEvaluator {
     /// 6. verification requirements;
     ///
     /// It does not execute anything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityError`] in these cases: the supplied action was structurally invalid; strict mode encountered unknown information.
     pub fn evaluate(
         &self,
         action: &RecoveryAction,
@@ -1483,14 +1482,14 @@ impl FeasibilityEvaluator {
         let mut has_unknown = false;
         let mut first_unknown = None;
 
-        for &requirement in action.preconditions() {
-            let state = self.evaluate_requirement(requirement, action, context);
+        for requirement in action.preconditions().iter().cloned() {
+            let state = self.evaluate_requirement(requirement.clone(), action, context);
 
             if state == RequirementState::Unsatisfied {
                 has_unsatisfied = true;
 
                 if first_unsatisfied.is_none() {
-                    first_unsatisfied = Some(requirement);
+                    first_unsatisfied = Some(requirement.clone());
                 }
             }
 
@@ -1498,7 +1497,7 @@ impl FeasibilityEvaluator {
                 has_unknown = true;
 
                 if first_unknown.is_none() {
-                    first_unknown = Some(requirement);
+                    first_unknown = Some(requirement.clone());
                 }
             }
 
@@ -1520,7 +1519,7 @@ impl FeasibilityEvaluator {
                 has_unsatisfied = true;
 
                 if first_unsatisfied.is_none() {
-                    first_unsatisfied = Some(requirement);
+                    first_unsatisfied = Some(requirement.clone());
                 }
             }
 
@@ -1528,7 +1527,7 @@ impl FeasibilityEvaluator {
                 has_unknown = true;
 
                 if first_unknown.is_none() {
-                    first_unknown = Some(requirement);
+                    first_unknown = Some(requirement.clone());
                 }
             }
 
@@ -1556,9 +1555,10 @@ impl FeasibilityEvaluator {
                 return Err(FeasibilityError::UnknownRequirement(requirement));
             }
 
-            let reason = first_unknown
-                .map(Self::reason_for_requirement)
-                .unwrap_or(FeasibilityReason::CapabilityUnknown);
+            let reason = first_unknown.map_or(
+                FeasibilityReason::CapabilityUnknown,
+                Self::reason_for_requirement,
+            );
 
             return Ok(FeasibilityResult::new(
                 FeasibilityState::Unknown,
@@ -1581,6 +1581,10 @@ impl FeasibilityEvaluator {
     ///
     /// Returns `true` only when every required condition is established.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn is_feasible(&self, action: &RecoveryAction, context: &FeasibilityContext) -> bool {
         match self.evaluate(action, context, FeasibilityMode::Conservative) {
             Ok(result) => result.is_feasible(),
@@ -1621,8 +1625,16 @@ impl FeasibilityEvaluator {
     // Requirement evaluation
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn evaluate_requirement(
-        &self,
+        self,
         requirement: ActionPrecondition,
         action: &RecoveryAction,
         context: &FeasibilityContext,
@@ -1714,7 +1726,7 @@ impl FeasibilityEvaluator {
         })
     }
 
-    fn execution_state(value: ExecutionKnowledge) -> RequirementState {
+    const fn execution_state(value: ExecutionKnowledge) -> RequirementState {
         match value {
             ExecutionKnowledge::Valid => RequirementState::Satisfied,
             ExecutionKnowledge::Invalid => RequirementState::Unsatisfied,
@@ -1722,7 +1734,7 @@ impl FeasibilityEvaluator {
         }
     }
 
-    fn semantic_state(value: SemanticKnowledge) -> RequirementState {
+    const fn semantic_state(value: SemanticKnowledge) -> RequirementState {
         match value {
             SemanticKnowledge::Preserved => RequirementState::Satisfied,
             SemanticKnowledge::Violated => RequirementState::Unsatisfied,
@@ -1730,7 +1742,7 @@ impl FeasibilityEvaluator {
         }
     }
 
-    fn resource_state(value: ResourceKnowledge) -> RequirementState {
+    const fn resource_state(value: ResourceKnowledge) -> RequirementState {
         match value {
             ResourceKnowledge::Available => RequirementState::Satisfied,
             ResourceKnowledge::Unavailable => RequirementState::Unsatisfied,
@@ -1738,7 +1750,7 @@ impl FeasibilityEvaluator {
         }
     }
 
-    fn capability_state(value: CapabilityKnowledge) -> RequirementState {
+    const fn capability_state(value: CapabilityKnowledge) -> RequirementState {
         match value {
             CapabilityKnowledge::Available => RequirementState::Satisfied,
             CapabilityKnowledge::Unavailable => RequirementState::Unsatisfied,
@@ -1746,6 +1758,10 @@ impl FeasibilityEvaluator {
         }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn reason_for_requirement(requirement: ActionPrecondition) -> FeasibilityReason {
         match requirement {
             ActionPrecondition::ExecutionIdentityValid => FeasibilityReason::InvalidExecutionState,
@@ -1922,16 +1938,30 @@ mod tests {
         let evaluator = FeasibilityEvaluator::new();
         let context = FeasibilityContext::unknown();
 
-        //
-        // This test intentionally depends only on the action contract's
-        // existing constructor API through an externally supplied action.
-        //
-        // The evaluator itself must never convert unknown evidence into
-        // feasible.
-        //
         assert_eq!(context.capabilities(), CapabilityKnowledge::Unknown);
 
-        let _ = evaluator;
+        // The evaluator must never turn unknown evidence into feasible.
+        let action = reschedule_action();
+        assert!(!evaluator.is_feasible(&action, &context));
+
+        let result = evaluator
+            .evaluate(&action, &context, FeasibilityMode::Conservative)
+            .expect("conservative evaluation reports unknown evidence as a state");
+        assert!(result.state().is_unknown());
+
+        // With every requirement established, the same action is feasible.
+        assert!(evaluator.is_feasible(&action, &context_all_available()));
+    }
+
+    fn reschedule_action() -> RecoveryAction {
+        use crate::quantum::resilience::planning::action::{ActionId, ActionReason, ActionScope};
+
+        RecoveryAction::reschedule(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::SchedulingInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid reschedule action")
     }
 
     #[test]
@@ -1993,11 +2023,16 @@ mod tests {
 
         assert_eq!(context.authorization(), AuthorizationKnowledge::Unknown);
 
-        //
-        // The actual action evaluation is intentionally exercised by the
-        // integration tests once the complete action-construction contract is
-        // compiled together with the planner module.
-        //
-        let _mode = FeasibilityMode::Strict;
+        // Strict mode refuses to decide on unknown information.
+        let result = FeasibilityEvaluator::new().evaluate(
+            &reschedule_action(),
+            &context,
+            FeasibilityMode::Strict,
+        );
+
+        assert!(matches!(
+            result,
+            Err(FeasibilityError::UnknownRequirement(_))
+        ));
     }
 }

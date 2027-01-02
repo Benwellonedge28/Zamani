@@ -435,7 +435,10 @@
 ///
 /// It does not know anything about a particular QPU, provider or recovery
 /// algorithm.
-#[cfg(feature = "full")]
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod limits;
 
 /// Provider-independent resource demand and availability semantics.
@@ -450,7 +453,6 @@ pub mod limits;
 ///
 /// It consumes canonical quantum identities from `quantum::ir::qubit` when a
 /// quantum resource must be identified.
-#[cfg(feature = "full")]
 pub mod resource;
 
 /// Deterministic resource validation.
@@ -463,7 +465,6 @@ pub mod resource;
 ///
 /// It does not perform hardware discovery, routing, scheduling, optimization,
 /// QEC, recovery or I/O.
-#[cfg(feature = "full")]
 pub mod validation;
 
 // ============================================================================
@@ -478,7 +479,6 @@ pub mod validation;
 // Avoiding `pub use limits::*` is deliberate: future additions to child
 // modules must not accidentally become part of the root resilience-limits API.
 
-#[cfg(feature = "full")]
 pub use limits::{Limit, LimitSet, LimitViolation, ResourceKind};
 
 // ============================================================================
@@ -499,7 +499,6 @@ pub use limits::{Limit, LimitSet, LimitViolation, ResourceKind};
 
 /// Minimal stable import surface for common resilience-limit operations.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{Limit, LimitSet, LimitViolation, ResourceKind};
 }
 

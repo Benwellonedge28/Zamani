@@ -456,7 +456,11 @@ impl ResilienceFault {
     /// This method intentionally exists now as a stable integration boundary
     /// for future resilience-owned invariants without forcing callers to
     /// redesign their APIs later.
-    pub fn validate(&self) -> crate::quantum::zqn::core::errors::ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> crate::quantum::zqn::core::errors::ZqnResult<()> {
         Ok(())
     }
 
@@ -485,7 +489,7 @@ impl ResilienceFault {
     /// Identity comparison is deliberately based on `FaultId`; semantic
     /// equivalence must be decided using the canonical ZQN fault itself.
     #[must_use]
-    pub const fn has_fault_id(&self, id: FaultId) -> bool {
+    pub fn has_fault_id(&self, id: FaultId) -> bool {
         self.fault_id() == id
     }
 }
@@ -529,19 +533,14 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::qubit::QubitId;
-    use crate::quantum::zqn::fault::fault::{
-        FaultClassification, FaultEffect, FaultLocation, FaultTiming,
-    };
+    use crate::quantum::zqn::fault::fault::{FaultClassification, FaultEffect};
 
     fn test_fault(id: u64) -> ZqnFault {
         ZqnFault::new(
             FaultId::new(id),
-            FaultLocation::logical_qubit(QubitId::new(0)),
-            FaultClassification::Preparation,
-            FaultEffect::None,
-            FaultTiming::default(),
-            None,
-            None,
+            FaultClassification::Erasure,
+            crate::quantum::zqn::fault::fault::FaultLocation::logical_qubit(QubitId::new(0)),
+            FaultEffect::Erasure,
         )
         .expect("test fault construction must succeed")
     }

@@ -572,19 +572,16 @@ pub mod checkpoint;
 ///
 /// This module determines whether a checkpoint can be interpreted/restored
 /// against a requested schema, runtime, QEC configuration, or target.
-#[cfg(feature = "full")]
 pub mod compatibility;
 
 /// Checkpoint integrity and authenticity contracts.
 ///
 /// Cryptographic implementation remains behind the integrity abstraction.
-#[cfg(feature = "full")]
 pub mod integrity;
 
 /// Canonical checkpoint manifest and artifact enumeration.
 ///
 /// A manifest describes artifacts; it does not contain their payload bytes.
-#[cfg(feature = "full")]
 pub mod manifest;
 
 /// Provider/runtime snapshot semantics.
@@ -597,7 +594,6 @@ pub mod snapshot;
 ///
 /// This module abstracts object storage, streaming, conditional operations,
 /// versions, namespaces and storage capabilities.
-#[cfg(feature = "full")]
 pub mod storage;
 
 // ============================================================================
@@ -624,7 +620,6 @@ pub use self::checkpoint::{
 // manifest.rs
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use self::manifest::{
     CheckpointManifest, ManifestArtifact, ManifestArtifactRole, ManifestError, ManifestId,
     ManifestLineage, ManifestMetadata, ManifestSchemaVersion, ManifestState,
@@ -642,7 +637,6 @@ pub use self::snapshot::SnapshotError;
 // storage.rs
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use self::storage::{
     StorageBackendIdentity, StorageCapabilities, StorageConsistency, StorageDurability,
     StorageError, StorageLimits, StorageNamespace, StorageObjectId, StorageObjectMetadata,
@@ -702,12 +696,11 @@ mod tests {
         assert!(!CHECKPOINT_SCHEMA_ID.is_empty());
         assert!(!schema_id().is_empty());
         assert_eq!(schema_id(), CHECKPOINT_SCHEMA_ID);
-        assert!(CHECKPOINT_SCHEMA_VERSION > 0);
+        const { assert!(CHECKPOINT_SCHEMA_VERSION > 0) };
         assert_eq!(schema_version(), CHECKPOINT_SCHEMA_VERSION);
     }
 
     #[test]
-    #[cfg(feature = "full")]
     fn checkpoint_modules_are_reachable() {
         let _ = checkpoint::CHECKPOINT_SCHEMA_ID;
         let _ = manifest::CHECKPOINT_MANIFEST_SCHEMA_ID;
@@ -738,7 +731,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "full")]
     fn storage_limits_can_be_unbounded() {
         let limits = StorageLimits::unbounded();
 

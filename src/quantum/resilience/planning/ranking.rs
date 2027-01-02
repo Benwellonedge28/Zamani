@@ -573,6 +573,10 @@ pub struct CandidateId(String);
 
 impl CandidateId {
     /// Creates a candidate identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: candidate identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, RankingError> {
         let value = value.into();
 
@@ -724,7 +728,8 @@ pub struct RankingCandidate {
 
 impl RankingCandidate {
     /// Creates a candidate.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: CandidateId,
         feasibility: FeasibilityClass,
         metrics: RankingMetrics,
@@ -744,7 +749,7 @@ impl RankingCandidate {
 
     /// Returns the stable candidate identifier.
     #[must_use]
-    pub fn id(&self) -> &CandidateId {
+    pub const fn id(&self) -> &CandidateId {
         &self.id
     }
 
@@ -901,7 +906,7 @@ impl RankingLimits {
         }
     }
 
-    fn validate(self) -> Result<Self, RankingError> {
+    const fn validate(self) -> Result<Self, RankingError> {
         if let Some(limit) = self.max_candidates {
             if limit.get() == 0 {
                 return Err(RankingError::InvalidLimit);
@@ -949,6 +954,10 @@ pub struct RankingPolicy {
 
 impl RankingPolicy {
     /// Creates a policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: no objectives were supplied; or when `validate_objectives` fails.
     pub fn new(
         mode: RankingMode,
         feasibility: FeasibilityPolicy,
@@ -973,6 +982,10 @@ impl RankingPolicy {
     /// Returns a strict safety-oriented weighted policy.
     ///
     /// This is a policy constructor, not a hardware-specific default.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] when the input violates this function's preconditions.
     pub fn strict_safety() -> Result<Self, RankingError> {
         Self::new(
             RankingMode::FeasibilityFirst,
@@ -1014,6 +1027,10 @@ impl RankingPolicy {
     }
 
     /// Validates the entire policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: no objectives were supplied; or when `validate_objectives` or `validate` fails.
     pub fn validate(&self) -> Result<(), RankingError> {
         if self.objectives.is_empty() {
             return Err(RankingError::NoObjectives);
@@ -1073,7 +1090,7 @@ pub struct CandidateScore {
 }
 
 impl CandidateScore {
-    fn invalid_metric(&self) -> bool {
+    const fn invalid_metric(&self) -> bool {
         self.has_unknown_metric
     }
 }
@@ -1121,13 +1138,13 @@ impl RankingResult {
 
     /// Returns whether no candidate survived ranking.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty()
     }
 
     /// Returns the number of retained candidates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.candidates.len()
     }
 }
@@ -1237,6 +1254,10 @@ pub struct RankingEngine {
 
 impl RankingEngine {
     /// Creates a ranking engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] when `validate` fails.
     pub fn new(policy: RankingPolicy) -> Result<Self, RankingError> {
         policy.validate()?;
 
@@ -1245,7 +1266,7 @@ impl RankingEngine {
 
     /// Returns the ranking policy.
     #[must_use]
-    pub fn policy(&self) -> &RankingPolicy {
+    pub const fn policy(&self) -> &RankingPolicy {
         &self.policy
     }
 
@@ -1260,6 +1281,10 @@ impl RankingEngine {
     /// where `n` is the number of supplied candidates.
     ///
     /// The complexity depends on candidate count, NOT qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: candidate count exceeded the caller-supplied limit; score arithmetic overflowed; no rankable candidates remained; or when `score_candidate` fails.
     pub fn rank<I>(&self, candidates: I) -> Result<RankingResult, RankingError>
     where
         I: IntoIterator<Item = RankingCandidate>,
@@ -1322,8 +1347,7 @@ impl RankingEngine {
             .policy
             .limits
             .max_results
-            .map(NonZeroUsize::get)
-            .unwrap_or(scored.len());
+            .map_or(scored.len(), NonZeroUsize::get);
 
         let retained = scored.len().min(max_results);
 
@@ -1349,7 +1373,11 @@ impl RankingEngine {
     // Feasibility
     // -------------------------------------------------------------------------
 
-    fn include_by_feasibility(&self, feasibility: FeasibilityClass) -> bool {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    const fn include_by_feasibility(&self, feasibility: FeasibilityClass) -> bool {
         match self.policy.feasibility {
             FeasibilityPolicy::FeasibleOnly => feasibility.is_feasible(),
 
@@ -1361,7 +1389,11 @@ impl RankingEngine {
         }
     }
 
-    fn feasibility_order(&self, feasibility: FeasibilityClass) -> u8 {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    const fn feasibility_order(&self, feasibility: FeasibilityClass) -> u8 {
         match self.policy.feasibility {
             FeasibilityPolicy::FeasibleOnly => match feasibility {
                 FeasibilityClass::Feasible => 0,
@@ -1389,6 +1421,14 @@ impl RankingEngine {
     // Scoring
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    #[allow(
+        clippy::single_match_else,
+        reason = "the two arms carry different amounts of logic and read best as a match"
+    )]
     fn score_candidate(
         &self,
         candidate: &RankingCandidate,
@@ -1599,6 +1639,10 @@ impl RankingEngine {
         left.0.id().cmp(right.0.id())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn compare_total_score(
         &self,
         left: &(RankingCandidate, CandidateScore),
@@ -1655,6 +1699,10 @@ impl RankingEngine {
 // =============================================================================
 
 /// Rank candidates with a supplied policy.
+///
+/// # Errors
+///
+/// Returns a [`RankingError`] when the input violates this function's preconditions.
 pub fn rank<I>(candidates: I, policy: RankingPolicy) -> Result<RankingResult, RankingError>
 where
     I: IntoIterator<Item = RankingCandidate>,

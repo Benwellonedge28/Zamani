@@ -441,6 +441,10 @@ impl HistoryId {
     /// Creates a non-empty history identity.
     ///
     /// No normalization or hidden generation occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] in these cases: an identity field was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, RecoveryHistoryError> {
         let value = value.into();
 
@@ -823,7 +827,11 @@ pub struct RecoveryActionRecord {
 
 impl RecoveryActionRecord {
     /// Creates an action history record.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] when the arguments are invalid.
+    pub const fn new(
         sequence: u64,
         action_id: HistoryId,
         action_kind: HistoryId,
@@ -867,6 +875,10 @@ impl RecoveryActionRecord {
     /// Adds caller-supplied diagnostic detail.
     ///
     /// Detail is descriptive data and must never contain secrets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] in these cases: descriptive detail was empty.
     pub fn with_detail(
         mut self,
         detail: impl Into<Arc<str>>,
@@ -889,13 +901,13 @@ impl RecoveryActionRecord {
 
     /// Returns the action identity.
     #[must_use]
-    pub fn action_id(&self) -> &HistoryId {
+    pub const fn action_id(&self) -> &HistoryId {
         &self.action_id
     }
 
     /// Returns the action kind.
     #[must_use]
-    pub fn action_kind(&self) -> &HistoryId {
+    pub const fn action_kind(&self) -> &HistoryId {
         &self.action_kind
     }
 
@@ -938,6 +950,10 @@ impl RecoveryActionRecord {
     /// Validates action-level structural invariants.
     ///
     /// This performs no hardware, policy or semantic verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] in these cases: an identity field was empty; start timestamp occurs after completion timestamp.
     pub fn validate(&self) -> Result<(), RecoveryHistoryError> {
         if self.action_id.as_str().is_empty() {
             return Err(RecoveryHistoryError::EmptyIdentity);
@@ -1000,6 +1016,10 @@ impl RecoveryVerificationRecord {
     }
 
     /// Adds descriptive verification detail.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] in these cases: descriptive detail was empty.
     pub fn with_detail(
         mut self,
         detail: impl Into<Arc<str>>,
@@ -1022,13 +1042,13 @@ impl RecoveryVerificationRecord {
 
     /// Returns the optional verifier identity.
     #[must_use]
-    pub fn verifier_id(&self) -> Option<&HistoryId> {
+    pub const fn verifier_id(&self) -> Option<&HistoryId> {
         self.verifier_id.as_ref()
     }
 
     /// Returns the optional verification-record identity.
     #[must_use]
-    pub fn verification_reference(&self) -> Option<&HistoryId> {
+    pub const fn verification_reference(&self) -> Option<&HistoryId> {
         self.verification_reference.as_ref()
     }
 
@@ -1125,43 +1145,43 @@ impl RecoveryProvenance {
 
     /// Returns the program provenance.
     #[must_use]
-    pub fn program(&self) -> Option<&HistoryId> {
+    pub const fn program(&self) -> Option<&HistoryId> {
         self.program.as_ref()
     }
 
     /// Returns the canonical IR provenance.
     #[must_use]
-    pub fn canonical_ir(&self) -> Option<&HistoryId> {
+    pub const fn canonical_ir(&self) -> Option<&HistoryId> {
         self.canonical_ir.as_ref()
     }
 
     /// Returns the target snapshot provenance.
     #[must_use]
-    pub fn target_snapshot(&self) -> Option<&HistoryId> {
+    pub const fn target_snapshot(&self) -> Option<&HistoryId> {
         self.target_snapshot.as_ref()
     }
 
     /// Returns the capability snapshot provenance.
     #[must_use]
-    pub fn capability_snapshot(&self) -> Option<&HistoryId> {
+    pub const fn capability_snapshot(&self) -> Option<&HistoryId> {
         self.capability_snapshot.as_ref()
     }
 
     /// Returns the policy snapshot provenance.
     #[must_use]
-    pub fn policy_snapshot(&self) -> Option<&HistoryId> {
+    pub const fn policy_snapshot(&self) -> Option<&HistoryId> {
         self.policy_snapshot.as_ref()
     }
 
     /// Returns the calibration snapshot provenance.
     #[must_use]
-    pub fn calibration_snapshot(&self) -> Option<&HistoryId> {
+    pub const fn calibration_snapshot(&self) -> Option<&HistoryId> {
         self.calibration_snapshot.as_ref()
     }
 
     /// Returns the strategy-set provenance.
     #[must_use]
-    pub fn strategy_set(&self) -> Option<&HistoryId> {
+    pub const fn strategy_set(&self) -> Option<&HistoryId> {
         self.strategy_set.as_ref()
     }
 
@@ -1227,6 +1247,14 @@ impl RecoveryHistoryEntry {
     /// The action collection is consumed and canonicalized by action sequence.
     ///
     /// The history entry itself imposes no action-count limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] when `validate` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new<I>(
         sequence: RecoveryHistorySequence,
         operation_id: HistoryId,
@@ -1309,6 +1337,10 @@ impl RecoveryHistoryEntry {
     /// Associates descriptive detail.
     ///
     /// Detail must not contain credentials, secrets or executable data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] in these cases: descriptive detail was empty.
     pub fn with_detail(
         mut self,
         detail: impl Into<Arc<str>>,
@@ -1337,13 +1369,13 @@ impl RecoveryHistoryEntry {
 
     /// Returns the recovery operation identity.
     #[must_use]
-    pub fn operation_id(&self) -> &HistoryId {
+    pub const fn operation_id(&self) -> &HistoryId {
         &self.operation_id
     }
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &HistoryId {
+    pub const fn execution_id(&self) -> &HistoryId {
         &self.execution_id
     }
 
@@ -1355,7 +1387,7 @@ impl RecoveryHistoryEntry {
 
     /// Returns the recovery-plan identity.
     #[must_use]
-    pub fn plan_id(&self) -> &HistoryId {
+    pub const fn plan_id(&self) -> &HistoryId {
         &self.plan_id
     }
 
@@ -1391,7 +1423,7 @@ impl RecoveryHistoryEntry {
 
     /// Returns the verification record.
     #[must_use]
-    pub fn verification(&self) -> &RecoveryVerificationRecord {
+    pub const fn verification(&self) -> &RecoveryVerificationRecord {
         &self.verification
     }
 
@@ -1403,7 +1435,7 @@ impl RecoveryHistoryEntry {
 
     /// Returns the number of action records.
     #[must_use]
-    pub fn action_count(&self) -> usize {
+    pub const fn action_count(&self) -> usize {
         self.actions.len()
     }
 
@@ -1415,7 +1447,7 @@ impl RecoveryHistoryEntry {
 
     /// Returns the provenance record.
     #[must_use]
-    pub fn provenance(&self) -> &RecoveryProvenance {
+    pub const fn provenance(&self) -> &RecoveryProvenance {
         &self.provenance
     }
 
@@ -1503,6 +1535,10 @@ impl RecoveryHistoryEntry {
     /// - access the backend.
     ///
     /// Those belong elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryHistoryError`] in these cases: the schema version is invalid; an identity field was empty; start timestamp occurs after completion timestamp; action records were not in canonical sequence order; or when `validate` fails.
     pub fn validate(&self) -> Result<(), RecoveryHistoryError> {
         if self.schema_version == 0 {
             return Err(RecoveryHistoryError::InvalidSchemaVersion);

@@ -344,6 +344,16 @@ use core::str::FromStr;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Confidence(f64);
 
+// Confidence values are finite and normalized on construction, so hashing
+// the bits is consistent with equality once the two zeros are folded into one.
+impl std::hash::Hash for Confidence {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        let value = if self.0 == 0.0 { 0.0_f64 } else { self.0 };
+
+        value.to_bits().hash(state);
+    }
+}
+
 impl Confidence {
     /// The mathematically lowest representable confidence.
     pub const MIN: Self = Self(0.0);
@@ -544,12 +554,12 @@ impl PartialOrd for Confidence {
 
 impl Ord for Confidence {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        // Both values are guaranteed finite by construction.
-        //
-        // `partial_cmp` therefore cannot return `None`. The explicit fallback
-        // makes the invariant local and keeps this implementation robust
-        // against future representation changes.
-        self.partial_cmp(other)
+        // Both values are finite by construction, so comparing the numbers
+        // never yields `None`, and it treats -0.0 and 0.0 as equal, matching
+        // `PartialEq` and `Hash`. (Calling `Self::partial_cmp` here would
+        // recurse forever, because it delegates to `cmp`.)
+        self.value()
+            .partial_cmp(&other.value())
             .unwrap_or(core::cmp::Ordering::Equal)
     }
 }
@@ -692,7 +702,11 @@ impl ConfidenceRequirement {
 // Tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -736,7 +750,7 @@ mod tests {
 
     #[test]
     fn distinguishes_zero_from_unknown() {
-        let zero = Some(Confidence::zero());
+        let zero = Some(Confidence::minimum());
         let unknown: Option<Confidence> = None;
 
         assert_eq!(zero, Some(Confidence::MIN));
@@ -847,10 +861,8 @@ mod tests {
         let requirement = ConfidenceRequirement::new(observed, required);
 
         assert!(!requirement.is_satisfied());
-        assert_eq!(
-            requirement.deficit().expect("deficit should exist").value(),
-            0.2
-        );
+        let deficit = requirement.deficit().expect("deficit should exist").value();
+        assert!((deficit - 0.2).abs() < 1e-12, "deficit was {deficit}");
     }
 
     #[test]

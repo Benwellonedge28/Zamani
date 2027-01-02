@@ -184,10 +184,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::schema::{
-    current_schema_header, current_schema_id, DocumentKind, EncodingKind, SchemaCompatibility,
-    SchemaEnvelope, SchemaFeatures, SchemaFlags, SchemaHeader, SchemaId, SchemaNamespace,
-    SchemaValidation, SchemaVersion, UnknownFieldPolicy, CURRENT_SCHEMA_MAJOR,
-    CURRENT_SCHEMA_VERSION, RESILIENCE_SCHEMA_NAMESPACE,
+    DocumentKind, EncodingKind, SchemaCompatibility, SchemaEnvelope, SchemaFeatures, SchemaFlags,
+    SchemaHeader, SchemaId, SchemaValidation, SchemaVersion, UnknownFieldPolicy,
+    CURRENT_SCHEMA_MAJOR, CURRENT_SCHEMA_VERSION, RESILIENCE_SCHEMA_NAMESPACE,
 };
 
 // =============================================================================
@@ -211,6 +210,10 @@ pub const DECODER_IMPLEMENTATION_REVISION: u32 = 1;
 
 /// Controls how strictly a serialized resilience document is decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DecoderConfig {
     /// How unknown schema fields are handled.
     pub unknown_field_policy: UnknownFieldPolicy,
@@ -444,6 +447,10 @@ pub enum DecodeError {
 }
 
 impl fmt::Display for DecodeError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => {
@@ -776,6 +783,10 @@ struct RawSchema {
 /// defaults.
 ///
 /// For large documents prefer [`decode_from_reader`].
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode<T>(bytes: &[u8]) -> Result<DecodedDocument<T>, DecodeError>
 where
     T: DeserializeOwned,
@@ -784,6 +795,10 @@ where
 }
 
 /// Decodes a complete JSON resilience document using explicit configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_with_config<T>(
     bytes: &[u8],
     config: DecoderConfig,
@@ -801,6 +816,10 @@ where
 /// This is the preferred API for large serialized artifacts because the input
 /// source is controlled by the caller and no fixed document-size constant is
 /// imposed by the resilience subsystem.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_from_reader<R, T>(reader: &mut R) -> Result<DecodedDocument<T>, DecodeError>
 where
     R: Read,
@@ -811,6 +830,10 @@ where
 
 /// Decodes one resilience document from an arbitrary reader using explicit
 /// configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] in these cases: JSON syntax or deserialization failed; or when `deserialize` or `ensure_no_trailing_json` fails.
 pub fn decode_from_reader_with_config<R, T>(
     reader: &mut R,
     config: DecoderConfig,
@@ -834,6 +857,10 @@ where
 /// document.
 ///
 /// This is useful when an outer transport has already parsed JSON.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_value<T>(value: Value) -> Result<DecodedDocument<T>, DecodeError>
 where
     T: DeserializeOwned,
@@ -842,6 +869,14 @@ where
 }
 
 /// Decodes a JSON value using explicit decoder configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] in these cases: the top-level document is not an object; the schema envelope is absent; the payload is absent; JSON syntax or deserialization failed; or when `as_object` or `from_value` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 pub fn decode_value_with_config<T>(
     value: Value,
     config: DecoderConfig,
@@ -989,7 +1024,7 @@ fn document_kind_from_name(name: &str) -> Result<DocumentKind, DecodeError> {
     }
 }
 
-fn document_kind_from_code(code: u16) -> Result<DocumentKind, DecodeError> {
+const fn document_kind_from_code(code: u16) -> Result<DocumentKind, DecodeError> {
     match code {
         1 => Ok(DocumentKind::ExecutionState),
         2 => Ok(DocumentKind::Incident),
@@ -1252,6 +1287,10 @@ fn parse_encoding(value: Value) -> Result<EncodingKind, DecodeError> {
 // Extension handling
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_schema_extensions(
     extensions: &Map<String, Value>,
     config: DecoderConfig,
@@ -1285,7 +1324,7 @@ fn validate_schema_extensions(
 // Compatibility
 // =============================================================================
 
-fn evaluate_compatibility(
+const fn evaluate_compatibility(
     version: SchemaVersion,
     flags: SchemaFlags,
     config: DecoderConfig,
@@ -1347,18 +1386,14 @@ fn evaluate_compatibility(
 // Trailing input validation
 // =============================================================================
 
-fn ensure_no_trailing_json<R>(
+fn ensure_no_trailing_json<'de, R>(
     deserializer: &mut serde_json::Deserializer<R>,
 ) -> Result<(), DecodeError>
 where
-    R: Read,
+    R: serde_json::de::Read<'de>,
 {
-    let trailing =
-        Option::<Value>::deserialize(deserializer).map_err(DecodeError::Deserialization)?;
-
-    if trailing.is_some() {
-        return Err(DecodeError::TrailingData);
-    }
+    // `end` succeeds only when nothing but whitespace follows the document.
+    deserializer.end().map_err(|_| DecodeError::TrailingData)?;
 
     Ok(())
 }
@@ -1383,6 +1418,9 @@ fn parse_u16_value(value: &Value, field: &'static str) -> Result<u16, DecodeErro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::serialization::schema::{
+        current_schema_header, current_schema_id, SchemaNamespace,
+    };
     use serde::{Deserialize, Serialize};
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1606,8 +1644,8 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(DecodeError::UnsupportedSchemaVersion { .. })
-                | Err(DecodeError::IncompatibleSchema { .. })
+            Err(DecodeError::UnsupportedSchemaVersion { .. }
+                | DecodeError::IncompatibleSchema { .. })
         ));
     }
 
@@ -1704,7 +1742,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(DecodeError::TrailingData) | Err(DecodeError::Deserialization(_))
+            Err(DecodeError::TrailingData | DecodeError::Deserialization(_))
         ));
     }
 
@@ -1715,8 +1753,9 @@ mod tests {
         let decoded: DecodedDocument<TestPayload> =
             decode_value(document).expect("valid document must decode");
 
-        // The decoder does not infer or impose any quantum-machine size.
-        assert!(decoded.flags().bits() >= 0);
+        // The decoder does not infer or impose any quantum-machine size:
+        // the flags round-trip exactly as the document carried them.
+        assert_eq!(decoded.flags().bits(), 5);
     }
 
     #[test]

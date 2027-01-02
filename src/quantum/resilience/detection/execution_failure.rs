@@ -264,7 +264,7 @@ use core::fmt;
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
     DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSignal, Detector,
-    DetectorIdentity, ObservationFreshness, ObservationPayload, ObservationTrust, SignalId,
+    DetectorIdentity, ObservationPayload, SignalId,
 };
 
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
@@ -369,6 +369,10 @@ impl ExecutionFailureKind {
     /// - severity;
     /// - recovery success probability.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn confidence(self) -> f64 {
         match self {
             Self::Timeout => 0.99,
@@ -405,6 +409,10 @@ impl fmt::Display for ExecutionFailureKind {
 /// - fixed retry counts;
 /// - fixed machine sizes.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ExecutionFailureDetectorConfig {
     /// Whether cancellation observations should produce signals.
     detect_cancellation: bool,
@@ -611,11 +619,19 @@ pub struct ExecutionFailureDetector {
 
 impl ExecutionFailureDetector {
     /// Creates a production execution-failure detector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new() -> ResilienceResult<Self> {
         Self::with_config(ExecutionFailureDetectorConfig::new())
     }
 
     /// Creates a detector from explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_config(config: ExecutionFailureDetectorConfig) -> ResilienceResult<Self> {
         let identity = DetectorIdentity::new(
             EXECUTION_FAILURE_DETECTOR_NAME,
@@ -682,6 +698,10 @@ impl ExecutionFailureDetector {
     ///
     /// More specific conditions therefore win over the generic execution
     /// failure category.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn classify_text(&self, normalized: &str) -> Option<ExecutionFailureKind> {
         if self.config.detect_cancellation
             && contains_any(
@@ -856,7 +876,7 @@ impl ExecutionFailureDetector {
         let value = if hash == 0 { 1 } else { hash };
 
         SignalId::from_u64(value)
-            .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::RepresentationOverflow))
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::RepresentationOverflow))
     }
 
     /// Creates a normalized signal for an observation.
@@ -882,7 +902,11 @@ impl ExecutionFailureDetector {
 
     /// Validates whether an observation is admissible under the supplied
     /// detection context.
-    fn is_admissible(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn is_admissible(
         &self,
         context: &DetectionContext,
         observation: &DetectionObservation,
@@ -900,6 +924,10 @@ impl ExecutionFailureDetector {
 
     /// Produces an inconclusive signal for an unknown textual observation
     /// when explicitly configured to do so.
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn make_inconclusive_signal(
         &self,
         observation: &DetectionObservation,
@@ -948,7 +976,7 @@ impl Detector for ExecutionFailureDetector {
         let context = input.context();
 
         if context.sequence().value() == 0 {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidDetectionInput,
             ));
         }
@@ -957,24 +985,20 @@ impl Detector for ExecutionFailureDetector {
         let mut signals = Vec::new();
 
         for observation in input.observations() {
-            observations_examined = observations_examined
-                .checked_add(1)
-                .ok_or_else(|| ResilienceError::new(ResilienceErrorCode::ArithmeticOverflow))?;
+            observations_examined = observations_examined.checked_add(1).ok_or_else(|| {
+                ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow)
+            })?;
 
             if !self.is_admissible(context, observation) {
                 continue;
             }
 
-            let kind = match self.classify_observation(observation) {
-                Some(kind) => kind,
-
-                None => {
-                    if self.config.emit_inconclusive_for_unknown_text {
-                        signals.push(self.make_inconclusive_signal(observation, context)?);
-                    }
-
-                    continue;
+            let Some(kind) = self.classify_observation(observation) else {
+                if self.config.emit_inconclusive_for_unknown_text {
+                    signals.push(self.make_inconclusive_signal(observation, context)?);
                 }
+
+                continue;
             };
 
             signals.push(self.make_signal(observation, context, kind)?);
@@ -1049,10 +1073,10 @@ fn contains_any(value: &str, tokens: &[&str]) -> bool {
 /// This is used only to derive deterministic signal identities. It is not a
 /// cryptographic hash and must never be used for authentication, integrity,
 /// authorization, or security decisions.
-const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
+const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// FNV-1a 64-bit prime.
-const FNV_PRIME: u64 = 0x00000100000001b3;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 /// Deterministically incorporates bytes into a signal identity.
 fn fnv_bytes(mut hash: u64, bytes: &[u8]) -> u64 {
@@ -1071,8 +1095,13 @@ fn fnv_bytes(mut hash: u64, bytes: &[u8]) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::detection::detector::{ObservationFreshness, ObservationTrust};
 
     use core::num::NonZeroU64;
+
+    use crate::quantum::resilience::detection::detector::{
+        DetectionSequence, ObservationId, ObservationSource,
+    };
 
     fn observation(id: u64, sequence: u64, payload: ObservationPayload) -> DetectionObservation {
         DetectionObservation::new(
@@ -1320,7 +1349,7 @@ mod tests {
         let first = detector
             .signal_id(
                 &item,
-                &ctx.sequence(),
+                ctx.sequence(),
                 ExecutionFailureKind::ExecutionFailure,
             )
             .expect("signal ID");
@@ -1328,7 +1357,7 @@ mod tests {
         let second = detector
             .signal_id(
                 &item,
-                &ctx.sequence(),
+                ctx.sequence(),
                 ExecutionFailureKind::ExecutionFailure,
             )
             .expect("signal ID");
@@ -1357,7 +1386,7 @@ mod tests {
         let first_id = detector
             .signal_id(
                 &first,
-                &ctx.sequence(),
+                ctx.sequence(),
                 ExecutionFailureKind::ExecutionFailure,
             )
             .expect("signal ID");
@@ -1365,7 +1394,7 @@ mod tests {
         let second_id = detector
             .signal_id(
                 &second,
-                &ctx.sequence(),
+                ctx.sequence(),
                 ExecutionFailureKind::ExecutionFailure,
             )
             .expect("signal ID");
@@ -1478,13 +1507,15 @@ mod tests {
 
         let ctx = context(1);
 
-        let observations = (1_u64..=10_000_u64).map(|id| {
-            observation(
-                id,
-                1,
-                ObservationPayload::Text("execution failed".to_owned()),
-            )
-        });
+        let observations: Vec<DetectionObservation> = (1_u64..=10_000_u64)
+            .map(|id| {
+                observation(
+                    id,
+                    1,
+                    ObservationPayload::Text("execution failed".to_owned()),
+                )
+            })
+            .collect();
 
         let output = detector
             .detect(DetectionInput::new(&ctx, observations.iter()))

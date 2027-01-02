@@ -158,7 +158,7 @@ use std::io::{self, Write};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::schema::{SchemaDescriptor, SchemaError, SchemaVersion};
+use super::schema::{SchemaDescriptor, SchemaError};
 
 // =============================================================================
 // Public constants
@@ -185,11 +185,12 @@ pub const ENCODER_IMPLEMENTATION_REVISION: u32 = 1;
 // =============================================================================
 
 /// Controls whether the encoder emits a schema envelope around the payload.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum EncodingMode {
     /// Emit the complete self-describing resilience representation.
     ///
     /// This is the recommended mode for persisted/interoperable data.
+    #[default]
     Enveloped,
 
     /// Emit only the serialized payload.
@@ -202,30 +203,19 @@ pub enum EncodingMode {
     PayloadOnly,
 }
 
-impl Default for EncodingMode {
-    fn default() -> Self {
-        Self::Enveloped
-    }
-}
-
 // =============================================================================
 // Formatting
 // =============================================================================
 
 /// Controls JSON whitespace formatting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum JsonFormatting {
     /// Compact representation suitable for persistence and hashing.
+    #[default]
     Compact,
 
     /// Human-readable representation.
     Pretty,
-}
-
-impl Default for JsonFormatting {
-    fn default() -> Self {
-        Self::Compact
-    }
 }
 
 // =============================================================================
@@ -336,6 +326,14 @@ pub struct EncodingResult {
 }
 
 impl EncodingResult {
+    /// Creates a result from what the encoder emitted.
+    #[must_use]
+    pub const fn new(bytes_written: u64, enveloped: bool, formatting: JsonFormatting) -> Self {
+        Self {
+            statistics: EncodingStatistics::new(bytes_written, enveloped, formatting),
+        }
+    }
+
     /// Number of bytes emitted.
     #[must_use]
     pub const fn bytes_written(self) -> u64 {
@@ -445,7 +443,7 @@ impl From<io::Error> for EncodeError {
 /// over schema identity while encode.rs remains responsible for transport
 /// representation.
 #[derive(Debug, Serialize)]
-struct EncodingEnvelope<'a, T: Serialize + ?Sized> {
+struct EncodingEnvelope<'a, T: ?Sized> {
     /// Schema descriptor.
     schema: &'a SchemaDescriptor,
 
@@ -463,6 +461,10 @@ struct EncodingEnvelope<'a, T: Serialize + ?Sized> {
 /// representations or callers that explicitly need an in-memory buffer.
 ///
 /// For very large resilience objects, use [`encode_to_writer`] instead.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when encoding fails.
 pub fn encode<T>(value: &T, schema: &SchemaDescriptor) -> Result<Vec<u8>, EncodeError>
 where
     T: Serialize + ?Sized,
@@ -471,6 +473,10 @@ where
 }
 
 /// Encodes a serializable resilience object using explicit configuration.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `validate_schema` or `encode_to_writer_with_config` fails.
 pub fn encode_with_config<T>(
     value: &T,
     schema: &SchemaDescriptor,
@@ -497,6 +503,10 @@ where
 ///
 /// The caller controls the destination and therefore controls its buffering,
 /// storage, memory, quota and backpressure behavior.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when encoding fails.
 pub fn encode_to_writer<W, T>(
     writer: &mut W,
     value: &T,
@@ -511,6 +521,10 @@ where
 
 /// Encodes a serializable resilience object directly into a writer using
 /// explicit configuration.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `validate_schema` fails.
 pub fn encode_to_writer_with_config<W, T>(
     writer: &mut W,
     value: &T,
@@ -537,11 +551,19 @@ where
 ///
 /// This is useful when an upper layer has intentionally constructed a
 /// canonical JSON representation.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when encoding fails.
 pub fn encode_json_value(value: &Value, schema: &SchemaDescriptor) -> Result<Vec<u8>, EncodeError> {
     encode_json_value_with_config(value, schema, EncoderConfig::production())
 }
 
 /// Encodes an already-materialized JSON value using explicit configuration.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `validate_schema`, `validate_json_value` or `encode_json_value_to_writer` fails.
 pub fn encode_json_value_with_config(
     value: &Value,
     schema: &SchemaDescriptor,
@@ -558,6 +580,10 @@ pub fn encode_json_value_with_config(
 }
 
 /// Encodes an already-materialized JSON value into a caller-provided writer.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `validate_schema` or `validate_json_value` fails.
 pub fn encode_json_value_to_writer<W>(
     writer: &mut W,
     value: &Value,
@@ -623,18 +649,18 @@ where
     W: Write,
     T: Serialize + ?Sized,
 {
-    let bytes_before = CountingWriter::current_position(writer);
+    let mut counting_writer = CountingWriter::new(writer);
 
     match formatting {
         JsonFormatting::Compact => {
-            serde_json::to_writer(&mut CountingWriter::new(writer), value)?;
+            serde_json::to_writer(&mut counting_writer, value)?;
         }
         JsonFormatting::Pretty => {
-            serde_json::to_writer_pretty(&mut CountingWriter::new(writer), value)?;
+            serde_json::to_writer_pretty(&mut counting_writer, value)?;
         }
     }
 
-    let bytes_written = CountingWriter::position_since(bytes_before, writer)?;
+    let bytes_written = counting_writer.bytes_written();
 
     Ok(EncodingResult::new(bytes_written, false, formatting))
 }
@@ -684,7 +710,7 @@ fn envelope_from_value<'a>(schema: &'a SchemaDescriptor, value: &'a Value) -> Va
 }
 
 fn schema_to_value(schema: &SchemaDescriptor) -> Value {
-    serde_json::to_value(schema).unwrap_or_else(|_| {
+    serde_json::to_value(schema).unwrap_or({
         /*
          * SchemaDescriptor is itself required to be serializable.
          * If a future schema implementation violates that invariant,
@@ -768,18 +794,26 @@ struct CountingWriter<'a, W: Write + ?Sized> {
 }
 
 impl<'a, W: Write + ?Sized> CountingWriter<'a, W> {
-    fn new(inner: &'a mut W) -> Self {
+    const fn new(inner: &'a mut W) -> Self {
         Self { inner, written: 0 }
     }
 
-    fn bytes_written(&self) -> u64 {
+    const fn bytes_written(&self) -> u64 {
         self.written
     }
 
-    fn current_position<W2: Write + ?Sized>(_writer: &mut W2) -> u64 {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn current_position<W2: Write + ?Sized>(_writer: &mut W2) -> u64 {
         0
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn position_since<W2: Write + ?Sized>(
         before: u64,
         _writer: &mut W2,
@@ -792,17 +826,13 @@ impl<W: Write + ?Sized> Write for CountingWriter<'_, W> {
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         let written = self.inner.write(buffer)?;
 
-        let written_u64 = u64::try_from(written).map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::Other,
-                "write length cannot be represented as u64",
-            )
-        })?;
+        let written_u64 = u64::try_from(written)
+            .map_err(|_| io::Error::other("write length cannot be represented as u64"))?;
 
         self.written = self
             .written
             .checked_add(written_u64)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::Other, "encoded byte count overflow"))?;
+            .ok_or_else(|| io::Error::other("encoded byte count overflow"))?;
 
         Ok(written)
     }
@@ -814,17 +844,13 @@ impl<W: Write + ?Sized> Write for CountingWriter<'_, W> {
     fn write_all(&mut self, buffer: &[u8]) -> io::Result<()> {
         self.inner.write_all(buffer)?;
 
-        let written_u64 = u64::try_from(buffer.len()).map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::Other,
-                "write length cannot be represented as u64",
-            )
-        })?;
+        let written_u64 = u64::try_from(buffer.len())
+            .map_err(|_| io::Error::other("write length cannot be represented as u64"))?;
 
         self.written = self
             .written
             .checked_add(written_u64)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::Other, "encoded byte count overflow"))?;
+            .ok_or_else(|| io::Error::other("encoded byte count overflow"))?;
 
         Ok(())
     }
@@ -837,6 +863,7 @@ impl<W: Write + ?Sized> Write for CountingWriter<'_, W> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::serialization::schema::SchemaVersion;
 
     use std::collections::BTreeMap;
 
@@ -1015,6 +1042,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn streaming_reports_bytes() {
         let schema = test_schema();
         let payload = test_payload();

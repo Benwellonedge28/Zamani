@@ -960,34 +960,44 @@ pub trait MitigationStrategy: Send + Sync {
     /// - free of I/O;
     /// - free of hidden global state.
     fn evaluate(&self, context: &StrategyContext) -> StrategyEvaluation {
-        let descriptor = self.descriptor();
-
-        if descriptor.requires_explicit_authorization && !context.policy_authorized {
-            return StrategyEvaluation::new(
-                descriptor,
-                Applicability::RequiresPolicyValidation,
-                vec![StrategyRequirement::ExplicitPolicyAuthorization],
-            );
-        }
-
-        let mut missing = Vec::new();
-
-        for requirement in descriptor.requirements.iter() {
-            if !requirement_satisfied(*requirement, context) {
-                missing.push(*requirement);
-            }
-        }
-
-        if !missing.is_empty() {
-            return StrategyEvaluation::new(
-                descriptor,
-                Applicability::RequiresCapabilityValidation,
-                missing,
-            );
-        }
-
-        StrategyEvaluation::new(descriptor, Applicability::Applicable, Vec::new())
+        evaluate_descriptor(self.descriptor(), context)
     }
+}
+
+/// The standard evaluation of a strategy from its descriptor alone: explicit
+/// authorization first, then every declared requirement.
+///
+/// Strategies that add their own checks call this for the common part.
+#[must_use]
+pub fn evaluate_descriptor(
+    descriptor: &StrategyDescriptor,
+    context: &StrategyContext,
+) -> StrategyEvaluation {
+    if descriptor.requires_explicit_authorization && !context.policy_authorized {
+        return StrategyEvaluation::new(
+            descriptor,
+            Applicability::RequiresPolicyValidation,
+            vec![StrategyRequirement::ExplicitPolicyAuthorization],
+        );
+    }
+
+    let mut missing = Vec::new();
+
+    for requirement in descriptor.requirements.iter() {
+        if !requirement_satisfied(*requirement, context) {
+            missing.push(*requirement);
+        }
+    }
+
+    if !missing.is_empty() {
+        return StrategyEvaluation::new(
+            descriptor,
+            Applicability::RequiresCapabilityValidation,
+            missing,
+        );
+    }
+
+    StrategyEvaluation::new(descriptor, Applicability::Applicable, Vec::new())
 }
 
 // =============================================================================

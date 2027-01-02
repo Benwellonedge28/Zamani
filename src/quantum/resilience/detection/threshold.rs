@@ -222,6 +222,10 @@ pub struct ThresholdRuleId(String);
 
 impl ThresholdRuleId {
     /// Creates a validated rule identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -285,6 +289,10 @@ pub struct MetricId(String);
 
 impl MetricId {
     /// Creates a validated metric identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -366,6 +374,10 @@ impl ThresholdValue {
     /// Creates a finite real value.
     ///
     /// Returns an error for NaN or infinity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn real(value: f64) -> Result<Self, ResilienceError> {
         if !value.is_finite() {
             return Err(ResilienceError::new(
@@ -399,6 +411,10 @@ impl ThresholdValue {
     /// Compares two threshold values.
     ///
     /// Different numeric domains are rejected rather than silently converted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn compare(self, other: Self) -> Result<std::cmp::Ordering, ResilienceError> {
         match (self, other) {
             (Self::Unsigned(left), Self::Unsigned(right)) => Ok(left.cmp(&right)),
@@ -439,7 +455,7 @@ impl fmt::Display for ThresholdValue {
 ///
 /// Predicates are deliberately explicit so callers cannot accidentally infer
 /// whether equality is included at a boundary.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThresholdPredicate {
     /// `value > bound`
     GreaterThan(ThresholdValue),
@@ -486,6 +502,10 @@ pub enum ThresholdPredicate {
 
 impl ThresholdPredicate {
     /// Validates predicate structure and numeric-domain compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `compare` fails.
     pub fn validate(&self) -> Result<(), ResilienceError> {
         match *self {
             Self::GreaterThan(_)
@@ -512,6 +532,10 @@ impl ThresholdPredicate {
     }
 
     /// Evaluates this predicate against a value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` or `compare` fails.
     pub fn matches(&self, value: ThresholdValue) -> Result<bool, ResilienceError> {
         self.validate()?;
 
@@ -650,7 +674,7 @@ pub enum ThresholdEventKind {
 /// The observation sequence is supplied by the caller. It is deliberately
 /// independent of wall-clock time so replay and deterministic testing do not
 /// depend on system clocks.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdObservation {
     /// Metric being observed.
     pub metric: MetricId,
@@ -692,7 +716,7 @@ impl ThresholdObservation {
 // ============================================================================
 
 /// Complete immutable threshold configuration.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdRule {
     /// Stable rule identity.
     pub id: ThresholdRuleId,
@@ -718,6 +742,10 @@ pub struct ThresholdRule {
 
 impl ThresholdRule {
     /// Creates a threshold rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(
         id: ThresholdRuleId,
         metric: MetricId,
@@ -735,6 +763,10 @@ impl ThresholdRule {
     }
 
     /// Sets a separate reset predicate, enabling hysteresis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn with_reset(mut self, reset: ThresholdPredicate) -> Result<Self, ResilienceError> {
         reset.validate()?;
 
@@ -750,6 +782,10 @@ impl ThresholdRule {
     }
 
     /// Validates the complete rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ResilienceError> {
         if self.id.as_str().trim().is_empty() {
             return Err(ResilienceError::new(
@@ -782,7 +818,7 @@ impl ThresholdRule {
 // ============================================================================
 
 /// Result of evaluating one observation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdEvaluation {
     /// Rule that produced this evaluation.
     pub rule_id: ThresholdRuleId,
@@ -869,6 +905,10 @@ pub struct ThresholdDetector {
 
 impl ThresholdDetector {
     /// Creates a detector from a validated rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(rule: ThresholdRule) -> Result<Self, ResilienceError> {
         rule.validate()?;
 
@@ -901,6 +941,14 @@ impl ThresholdDetector {
     ///
     /// Returns `None` when the observation is valid but the configured
     /// emission policy says that no event should be emitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `matches` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn evaluate(
         &mut self,
         observation: ThresholdObservation,
@@ -1004,6 +1052,10 @@ impl ThresholdDetector {
     ///
     /// This is important for large telemetry streams: memory consumption does
     /// not grow with the number of observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `evaluate` fails.
     pub fn evaluate_stream<I, F>(
         &mut self,
         observations: I,
@@ -1026,7 +1078,7 @@ impl ThresholdDetector {
     ///
     /// This is an explicit lifecycle operation. It must not be confused with
     /// a threshold clear event caused by an observation.
-    pub fn reset(&mut self) {
+    pub const fn reset(&mut self) {
         self.state = ThresholdState::Clear;
         self.last_sequence = None;
     }
@@ -1042,6 +1094,10 @@ impl ThresholdDetector {
 
     /// Restores detector state after validating that the supplied sequence is
     /// internally consistent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn restore(&mut self, snapshot: ThresholdDetectorState) -> Result<(), ResilienceError> {
         if snapshot.state == ThresholdState::Clear && snapshot.last_sequence.is_none() {
             self.state = ThresholdState::Clear;

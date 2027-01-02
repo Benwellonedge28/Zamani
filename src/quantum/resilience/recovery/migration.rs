@@ -191,6 +191,10 @@ pub struct MigrationId(String);
 
 impl MigrationId {
     /// Creates a migration identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: invalid identifier.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, MigrationError> {
         let value = value.into();
 
@@ -224,6 +228,10 @@ pub struct ExecutionId(String);
 
 impl ExecutionId {
     /// Creates an execution identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: invalid identifier.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, MigrationError> {
         let value = value.into();
 
@@ -258,6 +266,10 @@ pub struct TargetId(String);
 
 impl TargetId {
     /// Creates a target identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: invalid identifier.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, MigrationError> {
         let value = value.into();
 
@@ -289,6 +301,10 @@ pub struct CheckpointId(String);
 
 impl CheckpointId {
     /// Creates a checkpoint identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: invalid identifier.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, MigrationError> {
         let value = value.into();
 
@@ -320,6 +336,10 @@ pub struct ProgramIdentity(String);
 
 impl ProgramIdentity {
     /// Creates a program identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: invalid identifier.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, MigrationError> {
         let value = value.into();
 
@@ -440,6 +460,10 @@ pub enum SideEffectMode {
 
 /// Policy governing a migration.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MigrationPolicy {
     /// Whether migration is permitted at all.
     pub allow_migration: bool,
@@ -494,7 +518,11 @@ impl Default for MigrationPolicy {
 
 impl MigrationPolicy {
     /// Validates policy consistency.
-    pub fn validate(&self) -> Result<(), MigrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: invalid policy.
+    pub const fn validate(&self) -> Result<(), MigrationError> {
         if !self.allow_migration
             && (self.allow_cross_target
                 || self.allow_cross_provider
@@ -527,6 +555,10 @@ impl MigrationPolicy {
 /// This is intentionally generic. Concrete hardware capability models remain
 /// owned by `quantum::hardware`.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MigrationCapabilities {
     /// Whether the target can execute the workload.
     pub executable: bool,
@@ -561,7 +593,11 @@ pub struct MigrationCapabilities {
 
 impl MigrationCapabilities {
     /// Validates the capability declaration.
-    pub fn validate(&self) -> Result<(), MigrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: required capability unavailable.
+    pub const fn validate(&self) -> Result<(), MigrationError> {
         if !self.executable {
             return Err(MigrationError::CapabilityUnavailable {
                 capability: "executable",
@@ -624,6 +660,14 @@ pub struct MigrationRequest {
 
 impl MigrationRequest {
     /// Validates migration invariants that do not require external services.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: source and destination are equal; migration disabled; arbitrary quantum state transfer attempted; state cannot be migrated; replay is unsafe; or when `validate` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn validate(&self) -> Result<(), MigrationError> {
         self.policy.validate()?;
 
@@ -701,6 +745,10 @@ impl MigrationRequest {
 /// This object exists so external migration execution cannot accidentally skip
 /// preflight validation.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PreparedMigration {
     /// Migration identity.
     pub migration_id: MigrationId,
@@ -741,6 +789,10 @@ pub struct PreparedMigration {
 
 impl PreparedMigration {
     /// Creates a prepared migration after all static checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: cross-target migration disabled; required capability unavailable; recompilation forbidden; or when `validate` fails.
     pub fn prepare(
         request: &MigrationRequest,
         destination_capabilities: MigrationCapabilities,
@@ -829,7 +881,11 @@ pub struct MigratedExecution {
 }
 
 /// Result of semantic verification after migration.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MigrationVerification {
     /// Whether the migrated execution is semantically equivalent.
     pub semantically_equivalent: bool,
@@ -859,7 +915,18 @@ pub struct MigrationVerification {
 impl MigrationVerification {
     /// Returns whether the migration is acceptable under strict semantics.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn accepted(&self) -> bool {
+        self.requirements_met() && !self.degraded
+    }
+
+    /// Returns whether every correctness check passed, whether or not the
+    /// destination is degraded.
+    #[must_use]
+    pub const fn requirements_met(&self) -> bool {
         self.semantically_equivalent
             && self.capability_compatible
             && self.state_valid
@@ -867,6 +934,10 @@ impl MigrationVerification {
     }
 
     /// Validates the confidence value if present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: verification confidence invalid.
     pub fn validate(&self) -> Result<(), MigrationError> {
         if let Some(value) = self.confidence {
             if !value.is_finite() || !(0.0..=1.0).contains(&value) {
@@ -947,26 +1018,29 @@ pub struct MigrationTransition {
 impl MigrationTransition {
     /// Checks whether a lifecycle transition is legal.
     #[must_use]
+    #[allow(
+        clippy::unnested_or_patterns,
+        reason = "each pair lists one allowed transition, so the table reads row by row"
+    )]
     pub const fn is_valid(self) -> bool {
-        match (self.from, self.to) {
+        matches!(
+            (self.from, self.to),
             (MigrationStatus::Requested, MigrationStatus::Prepared)
-            | (MigrationStatus::Requested, MigrationStatus::Rejected)
-            | (MigrationStatus::Requested, MigrationStatus::Cancelled)
-            | (MigrationStatus::Prepared, MigrationStatus::Migrating)
-            | (MigrationStatus::Prepared, MigrationStatus::Cancelled)
-            | (MigrationStatus::Prepared, MigrationStatus::Rejected)
-            | (MigrationStatus::Migrating, MigrationStatus::Verifying)
-            | (MigrationStatus::Migrating, MigrationStatus::Failed)
-            | (MigrationStatus::Migrating, MigrationStatus::Cancelled)
-            | (MigrationStatus::Migrating, MigrationStatus::Escalated)
-            | (MigrationStatus::Verifying, MigrationStatus::Accepted)
-            | (MigrationStatus::Verifying, MigrationStatus::Degraded)
-            | (MigrationStatus::Verifying, MigrationStatus::Rejected)
-            | (MigrationStatus::Verifying, MigrationStatus::Failed)
-            | (MigrationStatus::Verifying, MigrationStatus::Escalated) => true,
-
-            _ => false,
-        }
+                | (MigrationStatus::Requested, MigrationStatus::Rejected)
+                | (MigrationStatus::Requested, MigrationStatus::Cancelled)
+                | (MigrationStatus::Prepared, MigrationStatus::Migrating)
+                | (MigrationStatus::Prepared, MigrationStatus::Cancelled)
+                | (MigrationStatus::Prepared, MigrationStatus::Rejected)
+                | (MigrationStatus::Migrating, MigrationStatus::Verifying)
+                | (MigrationStatus::Migrating, MigrationStatus::Failed)
+                | (MigrationStatus::Migrating, MigrationStatus::Cancelled)
+                | (MigrationStatus::Migrating, MigrationStatus::Escalated)
+                | (MigrationStatus::Verifying, MigrationStatus::Accepted)
+                | (MigrationStatus::Verifying, MigrationStatus::Degraded)
+                | (MigrationStatus::Verifying, MigrationStatus::Rejected)
+                | (MigrationStatus::Verifying, MigrationStatus::Failed)
+                | (MigrationStatus::Verifying, MigrationStatus::Escalated)
+        )
     }
 }
 
@@ -975,7 +1049,7 @@ impl MigrationTransition {
 // =============================================================================
 
 /// Immutable migration outcome.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MigrationOutcome {
     /// Migration identity.
     pub migration_id: MigrationId,
@@ -1014,7 +1088,7 @@ pub struct MigrationOutcome {
 impl MigrationOutcome {
     /// Returns whether migration is fully accepted.
     #[must_use]
-    pub fn accepted(&self) -> bool {
+    pub const fn accepted(&self) -> bool {
         matches!(
             self.status,
             MigrationStatus::Accepted | MigrationStatus::Degraded
@@ -1098,6 +1172,10 @@ pub trait MigrationCapabilityProvider: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Returns capabilities for a target.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn capabilities(&self, target: &TargetId) -> Result<MigrationCapabilities, Self::Error>;
 }
 
@@ -1109,11 +1187,19 @@ pub trait MigrationCheckpointProvider: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Validates that a checkpoint can be used for this migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when validation finds a violated invariant.
     fn validate(&self, request: &MigrationRequest) -> Result<CheckpointValidation, Self::Error>;
 }
 
 /// Result of checkpoint validation.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CheckpointValidation {
     /// Checkpoint is intact.
     pub integrity_valid: bool,
@@ -1134,7 +1220,7 @@ pub struct CheckpointValidation {
 impl CheckpointValidation {
     /// Returns whether the checkpoint is usable.
     #[must_use]
-    pub fn usable(&self) -> bool {
+    pub const fn usable(&self) -> bool {
         self.integrity_valid
             && self.program_compatible
             && self.destination_compatible
@@ -1154,6 +1240,10 @@ pub trait MigrationExecutor: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Executes the prepared migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the migration fails.
     fn migrate(&self, request: &MigrationExecutionRequest) -> Result<Self::Execution, Self::Error>;
 }
 
@@ -1164,6 +1254,10 @@ pub trait MigrationExecutionAdapter<E>: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Normalizes the destination execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn normalize(
         &self,
         request: &PreparedMigration,
@@ -1180,6 +1274,10 @@ pub trait MigrationVerifier<E>: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Verifies the migrated execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when verification fails.
     fn verify(
         &self,
         request: &MigrationRequest,
@@ -1206,6 +1304,10 @@ pub trait MigrationAuthorizer: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Authorizes the requested migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn authorize(&self, request: &MigrationRequest) -> Result<(), Self::Error>;
 }
 
@@ -1327,6 +1429,11 @@ where
     ///
     /// No internal fixed retry loop exists. Retry/replan/escalation belongs to
     /// `recovery/recoverer.rs` and `planning/*`.
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn migrate(&self, request: MigrationRequest) -> MigrationOutcome {
         let started = self.clock.now();
 
@@ -1343,6 +1450,10 @@ where
         outcome
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn migrate_inner(&self, request: &MigrationRequest, started: SystemTime) -> MigrationOutcome {
         if let Err(error) = request.validate() {
             return self.failure_outcome(
@@ -1522,7 +1633,12 @@ where
         }
 
         if !verification.accepted() {
-            if verification.degraded && request.policy.allow_degraded_execution {
+            // A degraded destination is acceptable only when every
+            // correctness check passed and policy allows degradation.
+            if verification.degraded
+                && verification.requirements_met()
+                && request.policy.allow_degraded_execution
+            {
                 return self.success_outcome(
                     request,
                     MigrationStatus::Degraded,
@@ -1594,6 +1710,14 @@ where
         }
     }
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn failure_outcome(
         &self,
         request: &MigrationRequest,
@@ -2009,6 +2133,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn policy_rejects_inconsistent_cross_provider_configuration() {
         let mut policy = MigrationPolicy::default();
 

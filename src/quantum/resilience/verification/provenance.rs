@@ -283,6 +283,10 @@ const CODE_DUPLICATE_LOGICAL_QUBIT: &str = "QR-PROV-010";
 const CODE_DUPLICATE_PHYSICAL_QUBIT: &str = "QR-PROV-011";
 const CODE_INVALID_EVENT_SEQUENCE: &str = "QR-PROV-012";
 const CODE_UNVERIFIED_CLAIM: &str = "QR-PROV-013";
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const CODE_INVALID_METADATA: &str = "QR-PROV-014";
 const CODE_SCHEMA_MISMATCH: &str = "QR-PROV-015";
 
@@ -352,6 +356,10 @@ pub struct ProvenanceSource(Arc<str>);
 
 impl ProvenanceSource {
     /// Creates a provenance source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(value: impl Into<Arc<str>>) -> ResilienceResult<Self> {
         let value = value.into();
 
@@ -399,6 +407,10 @@ impl ContentIdentity {
     /// This method does not attempt to determine whether the supplied digest
     /// is cryptographically valid for the named algorithm. That responsibility
     /// belongs to the authoritative hashing implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(
         algorithm: impl Into<Arc<str>>,
         digest: impl Into<Arc<str>>,
@@ -592,6 +604,10 @@ pub struct ProvenanceEvent {
 
 impl ProvenanceEvent {
     /// Creates a provenance event without assigning a sequence number.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(
         kind: ProvenanceEventKind,
         source: ProvenanceSource,
@@ -625,7 +641,7 @@ impl ProvenanceEvent {
         self
     }
 
-    fn with_sequence(mut self, sequence: u64) -> Self {
+    const fn with_sequence(mut self, sequence: u64) -> Self {
         self.sequence = sequence;
         self
     }
@@ -641,7 +657,7 @@ impl ProvenanceEvent {
     }
 
     #[must_use]
-    pub fn source(&self) -> &ProvenanceSource {
+    pub const fn source(&self) -> &ProvenanceSource {
         &self.source
     }
 
@@ -656,7 +672,7 @@ impl ProvenanceEvent {
     }
 
     #[must_use]
-    pub fn content_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn content_identity(&self) -> Option<&ContentIdentity> {
         self.content_identity.as_ref()
     }
 }
@@ -679,6 +695,13 @@ pub struct VerificationProvenanceRecord {
 }
 
 impl VerificationProvenanceRecord {
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     pub fn new(
         verifier_id: impl Into<Arc<str>>,
         stage: VerificationStage,
@@ -700,7 +723,7 @@ impl VerificationProvenanceRecord {
         })
     }
 
-    fn with_sequence(mut self, sequence: u64) -> Self {
+    const fn with_sequence(mut self, sequence: u64) -> Self {
         self.sequence = sequence;
         self
     }
@@ -731,7 +754,7 @@ impl VerificationProvenanceRecord {
     }
 
     #[must_use]
-    pub fn source(&self) -> &ProvenanceSource {
+    pub const fn source(&self) -> &ProvenanceSource {
         &self.source
     }
 }
@@ -753,6 +776,9 @@ pub struct RecoveryProvenanceRecord {
 }
 
 impl RecoveryProvenanceRecord {
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(
         action: impl Into<Arc<str>>,
         source: ProvenanceSource,
@@ -777,7 +803,7 @@ impl RecoveryProvenanceRecord {
         self
     }
 
-    fn with_sequence(mut self, sequence: u64) -> Self {
+    const fn with_sequence(mut self, sequence: u64) -> Self {
         self.sequence = sequence;
         self
     }
@@ -793,7 +819,7 @@ impl RecoveryProvenanceRecord {
     }
 
     #[must_use]
-    pub fn source(&self) -> &ProvenanceSource {
+    pub const fn source(&self) -> &ProvenanceSource {
         &self.source
     }
 
@@ -803,7 +829,7 @@ impl RecoveryProvenanceRecord {
     }
 
     #[must_use]
-    pub fn result_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn result_identity(&self) -> Option<&ContentIdentity> {
         self.result_identity.as_ref()
     }
 }
@@ -848,6 +874,10 @@ pub struct ProvenanceSnapshot {
 
 impl ProvenanceSnapshot {
     /// Creates a new immutable snapshot builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn builder(
         execution_id: impl Into<Arc<str>>,
     ) -> ResilienceResult<ProvenanceSnapshotBuilder> {
@@ -891,47 +921,47 @@ impl ProvenanceSnapshot {
     }
 
     #[must_use]
-    pub fn program_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn program_identity(&self) -> Option<&ContentIdentity> {
         self.program_identity.as_ref()
     }
 
     #[must_use]
-    pub fn expected_semantic_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn expected_semantic_identity(&self) -> Option<&ContentIdentity> {
         self.expected_semantic_identity.as_ref()
     }
 
     #[must_use]
-    pub fn candidate_semantic_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn candidate_semantic_identity(&self) -> Option<&ContentIdentity> {
         self.candidate_semantic_identity.as_ref()
     }
 
     #[must_use]
-    pub fn ir_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn ir_identity(&self) -> Option<&ContentIdentity> {
         self.ir_identity.as_ref()
     }
 
     #[must_use]
-    pub fn compiled_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn compiled_identity(&self) -> Option<&ContentIdentity> {
         self.compiled_identity.as_ref()
     }
 
     #[must_use]
-    pub fn scheduled_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn scheduled_identity(&self) -> Option<&ContentIdentity> {
         self.scheduled_identity.as_ref()
     }
 
     #[must_use]
-    pub fn routed_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn routed_identity(&self) -> Option<&ContentIdentity> {
         self.routed_identity.as_ref()
     }
 
     #[must_use]
-    pub fn result_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn result_identity(&self) -> Option<&ContentIdentity> {
         self.result_identity.as_ref()
     }
 
     #[must_use]
-    pub fn resources(&self) -> &ProvenanceResourceScope {
+    pub const fn resources(&self) -> &ProvenanceResourceScope {
         &self.resources
     }
 
@@ -968,6 +998,10 @@ impl ProvenanceSnapshot {
     /// Performs structural validation of the snapshot itself.
     ///
     /// This does not prove semantic correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty`, `validate_event_sequences`, `validate_verification_sequences` or `validate_recovery_sequences` fails.
     pub fn validate(&self) -> ResilienceResult<()> {
         validate_non_empty("provenance execution id", &self.execution_id)?;
 
@@ -1084,7 +1118,7 @@ impl ProvenanceSnapshotBuilder {
     }
 
     #[must_use]
-    pub fn with_completeness(mut self, completeness: ProvenanceCompleteness) -> Self {
+    pub const fn with_completeness(mut self, completeness: ProvenanceCompleteness) -> Self {
         self.completeness = completeness;
         self
     }
@@ -1092,6 +1126,10 @@ impl ProvenanceSnapshotBuilder {
     /// Adds one provenance event.
     ///
     /// Sequence numbers are allocated here rather than by event producers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when capacity is exhausted or the item is rejected.
     pub fn push_event(&mut self, event: ProvenanceEvent) -> ResilienceResult<()> {
         let sequence = self.next_sequence.checked_add(1).ok_or_else(|| {
             ResilienceError::new(
@@ -1108,6 +1146,10 @@ impl ProvenanceSnapshotBuilder {
     }
 
     /// Adds a verification record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when capacity is exhausted or the item is rejected.
     pub fn push_verification_record(
         &mut self,
         record: VerificationProvenanceRecord,
@@ -1128,6 +1170,10 @@ impl ProvenanceSnapshotBuilder {
     }
 
     /// Adds a recovery/adaptation record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when capacity is exhausted or the item is rejected.
     pub fn push_recovery_record(
         &mut self,
         record: RecoveryProvenanceRecord,
@@ -1147,6 +1193,10 @@ impl ProvenanceSnapshotBuilder {
     }
 
     /// Records a claim that has not independently been verified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn push_unverified_claim(&mut self, claim: impl Into<Arc<str>>) -> ResilienceResult<()> {
         let claim = claim.into();
 
@@ -1158,6 +1208,10 @@ impl ProvenanceSnapshotBuilder {
     }
 
     /// Builds an immutable snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn build(self) -> ResilienceResult<ProvenanceSnapshot> {
         let snapshot = ProvenanceSnapshot {
             schema_id: RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_ID,
@@ -1283,6 +1337,10 @@ impl DefaultProvenanceVerifier {
         }
     }
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn validate_semantic_identity(
         &self,
         request: &VerificationRequest,
@@ -1559,7 +1617,7 @@ impl DefaultProvenanceVerifier {
 }
 
 impl ProvenanceVerifier for DefaultProvenanceVerifier {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "zamani.resilience.verification.provenance.default"
     }
 
@@ -1687,7 +1745,7 @@ fn validate_recovery_sequences(records: &[RecoveryProvenanceRecord]) -> Resilien
     }
 }
 
-fn completeness_rank(completeness: ProvenanceCompleteness) -> u8 {
+const fn completeness_rank(completeness: ProvenanceCompleteness) -> u8 {
     match completeness {
         ProvenanceCompleteness::None => 0,
         ProvenanceCompleteness::Minimal => 1,
@@ -1696,6 +1754,10 @@ fn completeness_rank(completeness: ProvenanceCompleteness) -> u8 {
     }
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn completeness_at_least(actual: ProvenanceCompleteness, required: ProvenanceCompleteness) -> bool {
     completeness_rank(actual) >= completeness_rank(required)
 }

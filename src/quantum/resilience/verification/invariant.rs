@@ -1640,7 +1640,7 @@ pub fn verify_with_policy(
 // Tests
 // ============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1826,8 +1826,8 @@ mod tests {
         assert!(matches!(
             result,
             Err(InvariantError::DuplicateLogicalMapping {
-                logical
-            }) if logical == logical(0)
+                logical: duplicate
+            }) if duplicate == logical(0)
         ));
     }
 

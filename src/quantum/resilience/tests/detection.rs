@@ -120,30 +120,14 @@ use core::num::NonZeroU64;
 use crate::quantum::ir::qubit::QubitId;
 
 use crate::quantum::resilience::detection::anomaly::{
-    AnomalyDetector,
-    AnomalyDetectorConfig,
-    AnomalyDirection,
-    BaselineUpdatePolicy,
+    AnomalyDetector, AnomalyDetectorConfig, AnomalyDirection, BaselineUpdatePolicy,
 };
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionContext,
-    DetectionInput,
-    DetectionMetadata,
-    DetectionObservation,
-    DetectionOutput,
-    DetectionPayload,
-    DetectionSequence,
-    DetectionSignal,
-    Detector,
-    DetectorIdentity,
-    DetectorObject,
-    ObservationId,
-    ObservationSource,
-    ObservationTrust,
-    SignalId,
+    DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSequence, DetectionSignal,
+    Detector, DetectorIdentity, DetectorObject, ObservationFreshness, ObservationId,
+    ObservationPayload, ObservationSource, ObservationTrust, SignalId,
 };
 
 use crate::quantum::resilience::detection::drift::DriftDetector;
@@ -154,32 +138,25 @@ use crate::quantum::resilience::detection::statistical::StatisticalDetector;
 use crate::quantum::resilience::detection::threshold::ThresholdDetector;
 use crate::quantum::resilience::detection::timeout::TimeoutDetector;
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // ============================================================================
 // Test helpers
 // ============================================================================
 
 fn observation_id(value: u64) -> ObservationId {
-    ObservationId::from_u64(value)
-        .expect("test observation IDs must be non-zero")
+    ObservationId::from_u64(value).expect("test observation IDs must be non-zero")
 }
 
 fn detection_sequence(value: u64) -> DetectionSequence {
-    DetectionSequence::from_u64(value)
-        .expect("test detection sequence must be non-zero")
+    DetectionSequence::from_u64(value).expect("test detection sequence must be non-zero")
 }
 
 fn signal_id(value: u64) -> SignalId {
-    SignalId::from_u64(value)
-        .expect("test signal IDs must be non-zero")
+    SignalId::from_u64(value).expect("test signal IDs must be non-zero")
 }
 
-fn context() -> DetectionContext {
+fn context() -> &'static DetectionContext {
     /*
      * Keep this helper intentionally minimal.
      *
@@ -190,44 +167,50 @@ fn context() -> DetectionContext {
      * If the production constructor gains additional mandatory fields, this
      * helper is the single integration point that should change.
      */
-    DetectionContext::default()
+    &TEST_CONTEXT
 }
 
-fn numeric_observation(
-    id: u64,
-    value: f64,
-) -> DetectionObservation {
+/// Shared detection context; a `static` so that inputs built from it can
+/// outlive the helper that hands it out.
+static TEST_CONTEXT: DetectionContext = DetectionContext::new(TEST_SEQUENCE, false, false);
+
+const TEST_SEQUENCE: DetectionSequence = match DetectionSequence::from_u64(1) {
+    Some(sequence) => sequence,
+    None => panic!("test detection sequence must be non-zero"),
+};
+
+fn numeric_observation(id: u64, value: f64) -> DetectionObservation {
     DetectionObservation::new(
         observation_id(id),
+        detection_sequence(1),
         ObservationSource::External("tests".to_owned()),
         ObservationTrust::Verified,
-        DetectionPayload::Number(value),
+        ObservationFreshness::Fresh,
+        ObservationPayload::Float(value),
     )
     .expect("test observation must be valid")
 }
 
-fn boolean_observation(
-    id: u64,
-    value: bool,
-) -> DetectionObservation {
+fn boolean_observation(id: u64, value: bool) -> DetectionObservation {
     DetectionObservation::new(
         observation_id(id),
+        detection_sequence(1),
         ObservationSource::External("tests".to_owned()),
         ObservationTrust::Verified,
-        DetectionPayload::Boolean(value),
+        ObservationFreshness::Fresh,
+        ObservationPayload::Boolean(value),
     )
     .expect("test observation must be valid")
 }
 
-fn text_observation(
-    id: u64,
-    value: &str,
-) -> DetectionObservation {
+fn text_observation(id: u64, value: &str) -> DetectionObservation {
     DetectionObservation::new(
         observation_id(id),
+        detection_sequence(1),
         ObservationSource::External("tests".to_owned()),
         ObservationTrust::Verified,
-        DetectionPayload::Text(value.to_owned()),
+        ObservationFreshness::Fresh,
+        ObservationPayload::Text(value.to_owned()),
     )
     .expect("test observation must be valid")
 }
@@ -235,34 +218,26 @@ fn text_observation(
 fn marker_observation(id: u64) -> DetectionObservation {
     DetectionObservation::new(
         observation_id(id),
+        detection_sequence(1),
         ObservationSource::External("tests".to_owned()),
         ObservationTrust::Verified,
-        DetectionPayload::Marker,
+        ObservationFreshness::Fresh,
+        ObservationPayload::Marker,
     )
     .expect("test marker observation must be valid")
 }
 
-fn numeric_input<'a>(
-    observations: &'a [DetectionObservation],
-) -> DetectionInput<'a, impl Iterator<Item = &'a DetectionObservation>> {
-    DetectionInput::new(
-        &context(),
-        observations.iter(),
-    )
+fn numeric_input(
+    observations: &[DetectionObservation],
+) -> DetectionInput<'_, impl Iterator<Item = &DetectionObservation>> {
+    DetectionInput::new(context(), observations.iter())
 }
 
-fn numeric_values(
-    values: &[f64],
-) -> Vec<DetectionObservation> {
+fn numeric_values(values: &[f64]) -> Vec<DetectionObservation> {
     values
         .iter()
         .enumerate()
-        .map(|(index, value)| {
-            numeric_observation(
-                (index as u64) + 1,
-                *value,
-            )
-        })
+        .map(|(index, value)| numeric_observation((index as u64) + 1, *value))
         .collect()
 }
 
@@ -273,8 +248,10 @@ fn numeric_values(
 #[test]
 fn detection_public_contract_is_available() {
     assert!(!type_name::<DetectionContext>().is_empty());
-    assert!(!type_name::<DetectionInput<'static, core::iter::Empty<()>>>()
-        .is_empty());
+    assert!(
+        !type_name::<DetectionInput<'static, core::iter::Empty<&DetectionObservation>>>()
+            .is_empty()
+    );
     assert!(!type_name::<DetectionObservation>().is_empty());
     assert!(!type_name::<DetectionOutput>().is_empty());
     assert!(!type_name::<DetectionSignal>().is_empty());
@@ -282,14 +259,14 @@ fn detection_public_contract_is_available() {
     assert!(!type_name::<DetectionClassification>().is_empty());
     assert!(!type_name::<DetectionConfidence>().is_empty());
     assert!(!type_name::<DetectorIdentity>().is_empty());
-    assert!(!type_name::<DetectorObject>().is_empty());
+    assert!(!type_name::<dyn DetectorObject>().is_empty());
 }
 
 #[test]
 fn detector_implementations_are_available() {
     assert!(!type_name::<AnomalyDetector>().is_empty());
     assert!(!type_name::<ThresholdDetector>().is_empty());
-    assert!(!type_name::<StatisticalDetector>().is_empty());
+    assert!(!type_name::<dyn StatisticalDetector>().is_empty());
     assert!(!type_name::<DriftDetector>().is_empty());
     assert!(!type_name::<TimeoutDetector>().is_empty());
     assert!(!type_name::<ExecutionFailureDetector>().is_empty());
@@ -369,25 +346,14 @@ fn detector_identity_requires_version() {
 
 #[test]
 fn detector_identity_is_stable() {
-    let first = DetectorIdentity::new(
-        "test-detector",
-        "1",
-    )
-    .expect("valid detector identity");
+    let first = DetectorIdentity::new("test-detector", "1").expect("valid detector identity");
 
-    let second = DetectorIdentity::new(
-        "test-detector",
-        "1",
-    )
-    .expect("valid detector identity");
+    let second = DetectorIdentity::new("test-detector", "1").expect("valid detector identity");
 
     assert_eq!(first, second);
     assert_eq!(first.name(), "test-detector");
     assert_eq!(first.version(), "1");
-    assert_eq!(
-        first.to_string(),
-        "test-detector@1"
-    );
+    assert_eq!(first.to_string(), "test-detector@1");
 }
 
 // ============================================================================
@@ -396,52 +362,26 @@ fn detector_identity_is_stable() {
 
 #[test]
 fn observation_sources_have_stable_names() {
-    assert_eq!(
-        ObservationSource::Runtime.as_str(),
-        "runtime"
-    );
+    assert_eq!(ObservationSource::Runtime.as_str(), "runtime");
 
-    assert_eq!(
-        ObservationSource::Hardware.as_str(),
-        "hardware"
-    );
+    assert_eq!(ObservationSource::Hardware.as_str(), "hardware");
 
-    assert_eq!(
-        ObservationSource::Qec.as_str(),
-        "qec"
-    );
+    assert_eq!(ObservationSource::Qec.as_str(), "qec");
 
-    assert_eq!(
-        ObservationSource::Zqn.as_str(),
-        "zqn"
-    );
+    assert_eq!(ObservationSource::Zqn.as_str(), "zqn");
 
-    assert_eq!(
-        ObservationSource::Benchmarking.as_str(),
-        "benchmarking"
-    );
+    assert_eq!(ObservationSource::Benchmarking.as_str(), "benchmarking");
 
-    assert_eq!(
-        ObservationSource::Simulation.as_str(),
-        "simulation"
-    );
+    assert_eq!(ObservationSource::Simulation.as_str(), "simulation");
 
-    assert_eq!(
-        ObservationSource::Resilience.as_str(),
-        "resilience"
-    );
+    assert_eq!(ObservationSource::Resilience.as_str(), "resilience");
 }
 
 #[test]
 fn external_observation_source_preserves_identity() {
-    let source = ObservationSource::External(
-        "integration-test-source".to_owned(),
-    );
+    let source = ObservationSource::External("integration-test-source".to_owned());
 
-    assert_eq!(
-        source.as_str(),
-        "integration-test-source"
-    );
+    assert_eq!(source.as_str(), "integration-test-source");
 }
 
 // ============================================================================
@@ -476,10 +416,15 @@ fn detection_does_not_define_a_second_qubit_identity() {
      * Merely resolving QubitId through the canonical namespace verifies that
      * the integration path remains available.
      */
-    assert_eq!(
-        type_name::<QubitId>(),
-        "zamani::quantum::ir::qubit::QubitId"
+    // The crate name and the exact module nesting are build details; what
+    // matters is that the type lives in the quantum IR, not in resilience.
+    let name = type_name::<QubitId>();
+    assert!(name.ends_with("::QubitId"), "unexpected type name {name}");
+    assert!(
+        name.contains("::quantum::ir::"),
+        "unexpected type name {name}"
     );
+    assert!(!name.contains("resilience"), "unexpected type name {name}");
 }
 
 // ============================================================================
@@ -488,88 +433,63 @@ fn detection_does_not_define_a_second_qubit_identity() {
 
 #[test]
 fn numeric_observation_is_constructible() {
-    let observation = numeric_observation(
-        1,
-        1.0,
-    );
+    let observation = numeric_observation(1, 1.0);
 
-    assert_eq!(
-        observation.id(),
-        observation_id(1)
-    );
+    assert_eq!(observation.id(), observation_id(1));
 }
 
 #[test]
 fn boolean_observation_is_constructible() {
-    let observation = boolean_observation(
-        1,
-        true,
-    );
+    let observation = boolean_observation(1, true);
 
-    assert_eq!(
-        observation.id(),
-        observation_id(1)
-    );
+    assert_eq!(observation.id(), observation_id(1));
 }
 
 #[test]
 fn text_observation_is_constructible() {
-    let observation = text_observation(
-        1,
-        "observation",
-    );
+    let observation = text_observation(1, "observation");
 
-    assert_eq!(
-        observation.id(),
-        observation_id(1)
-    );
+    assert_eq!(observation.id(), observation_id(1));
 }
 
 #[test]
 fn marker_observation_is_constructible() {
     let observation = marker_observation(1);
 
-    assert_eq!(
-        observation.id(),
-        observation_id(1)
-    );
+    assert_eq!(observation.id(), observation_id(1));
 }
 
 #[test]
 fn non_finite_numeric_observation_is_rejected() {
     let nan = DetectionObservation::new(
         observation_id(1),
-        ObservationSource::External(
-            "tests".to_owned(),
-        ),
+        detection_sequence(1),
+        ObservationSource::External("tests".to_owned()),
         ObservationTrust::Verified,
-        DetectionPayload::Number(f64::NAN),
+        ObservationFreshness::Fresh,
+        ObservationPayload::Float(f64::NAN),
     );
 
     assert!(nan.is_err());
 
     let positive_infinity = DetectionObservation::new(
         observation_id(2),
-        ObservationSource::External(
-            "tests".to_owned(),
-        ),
+        detection_sequence(1),
+        ObservationSource::External("tests".to_owned()),
         ObservationTrust::Verified,
-        DetectionPayload::Number(
-            f64::INFINITY,
-        ),
+        ObservationFreshness::Fresh,
+        ObservationPayload::Float(f64::INFINITY),
     );
 
     assert!(positive_infinity.is_err());
 
     let negative_infinity = DetectionObservation::new(
         observation_id(3),
-        ObservationSource::External(
-            "tests".to_owned(),
-        ),
+        detection_sequence(1),
+        ObservationSource::External("tests".to_owned()),
         ObservationTrust::Verified,
-        DetectionPayload::Number(
-            f64::NEG_INFINITY,
-        ),
+        ObservationFreshness::Fresh,
+        ObservationPayload::Float(f64::NEG_INFINITY),
     );
 
     assert!(negative_infinity.is_err());
@@ -581,13 +501,9 @@ fn non_finite_numeric_observation_is_rejected() {
 
 #[test]
 fn detection_input_accepts_streaming_iterators() {
-    let observations = numeric_values(
-        &[1.0, 2.0, 3.0],
-    );
+    let observations = numeric_values(&[1.0, 2.0, 3.0]);
 
-    let input = numeric_input(
-        &observations,
-    );
+    let input = numeric_input(&observations);
 
     let _ = input;
 }
@@ -596,10 +512,7 @@ fn detection_input_accepts_streaming_iterators() {
 fn detection_input_can_be_built_from_empty_stream() {
     let empty: [DetectionObservation; 0] = [];
 
-    let input = DetectionInput::new(
-        &context(),
-        empty.iter(),
-    );
+    let input = DetectionInput::new(context(), empty.iter());
 
     let _ = input;
 }
@@ -610,80 +523,58 @@ fn detection_input_can_be_built_from_empty_stream() {
 
 #[test]
 fn anomaly_configuration_rejects_non_positive_threshold() {
-    let minimum = NonZeroU64::new(1)
-        .expect("non-zero test value");
+    let minimum = NonZeroU64::new(1).expect("non-zero test value");
 
-    assert!(
-        AnomalyDetectorConfig::new(
-            minimum,
-            0.0,
-            AnomalyDirection::Both,
-            BaselineUpdatePolicy::Always,
-        )
-        .is_err()
-    );
+    assert!(AnomalyDetectorConfig::new(
+        minimum,
+        0.0,
+        AnomalyDirection::Both,
+        BaselineUpdatePolicy::Always,
+    )
+    .is_err());
 
-    assert!(
-        AnomalyDetectorConfig::new(
-            minimum,
-            -1.0,
-            AnomalyDirection::Both,
-            BaselineUpdatePolicy::Always,
-        )
-        .is_err()
-    );
+    assert!(AnomalyDetectorConfig::new(
+        minimum,
+        -1.0,
+        AnomalyDirection::Both,
+        BaselineUpdatePolicy::Always,
+    )
+    .is_err());
 }
 
 #[test]
 fn anomaly_configuration_rejects_non_finite_threshold() {
-    let minimum = NonZeroU64::new(1)
-        .expect("non-zero test value");
+    let minimum = NonZeroU64::new(1).expect("non-zero test value");
 
-    assert!(
-        AnomalyDetectorConfig::new(
-            minimum,
-            f64::NAN,
-            AnomalyDirection::Both,
-            BaselineUpdatePolicy::Always,
-        )
-        .is_err()
-    );
+    assert!(AnomalyDetectorConfig::new(
+        minimum,
+        f64::NAN,
+        AnomalyDirection::Both,
+        BaselineUpdatePolicy::Always,
+    )
+    .is_err());
 
-    assert!(
-        AnomalyDetectorConfig::new(
-            minimum,
-            f64::INFINITY,
-            AnomalyDirection::Both,
-            BaselineUpdatePolicy::Always,
-        )
-        .is_err()
-    );
+    assert!(AnomalyDetectorConfig::new(
+        minimum,
+        f64::INFINITY,
+        AnomalyDirection::Both,
+        BaselineUpdatePolicy::Always,
+    )
+    .is_err());
 }
 
 #[test]
 fn anomaly_direction_names_are_stable() {
-    assert_eq!(
-        AnomalyDirection::High.as_str(),
-        "high"
-    );
+    assert_eq!(AnomalyDirection::High.as_str(), "high");
 
-    assert_eq!(
-        AnomalyDirection::Low.as_str(),
-        "low"
-    );
+    assert_eq!(AnomalyDirection::Low.as_str(), "low");
 
-    assert_eq!(
-        AnomalyDirection::Both.as_str(),
-        "both"
-    );
+    assert_eq!(AnomalyDirection::Both.as_str(), "both");
 }
 
 #[test]
 fn anomaly_baseline_policy_names_are_stable() {
-    assert_eq!(
-        BaselineUpdatePolicy::Always.as_str(),
-        "always"
-    );
+    assert_eq!(BaselineUpdatePolicy::Always.as_str(), "always");
 
     assert_eq!(
         BaselineUpdatePolicy::ExcludeAnomalies.as_str(),
@@ -694,27 +585,13 @@ fn anomaly_baseline_policy_names_are_stable() {
 #[test]
 fn standard_anomaly_configuration_is_valid() {
     let configuration =
-        AnomalyDetectorConfig::standard()
-            .expect("standard configuration must be valid");
+        AnomalyDetectorConfig::standard().expect("standard configuration must be valid");
 
-    assert!(
-        configuration
-            .threshold()
-            .is_finite()
-    );
+    assert!(configuration.threshold().is_finite());
 
-    assert!(
-        configuration
-            .threshold()
-            > 0.0
-    );
+    assert!(configuration.threshold() > 0.0);
 
-    assert!(
-        configuration
-            .minimum_observations()
-            .get()
-            > 0
-    );
+    assert!(configuration.minimum_observations().get() > 0);
 }
 
 // ============================================================================
@@ -722,20 +599,18 @@ fn standard_anomaly_configuration_is_valid() {
 // ============================================================================
 
 fn anomaly_detector() -> AnomalyDetector {
-    let minimum =
-        NonZeroU64::new(3)
-            .expect("test minimum must be non-zero");
+    let minimum = NonZeroU64::new(3).expect("test minimum must be non-zero");
 
-    let configuration =
-        AnomalyDetectorConfig::new(
-            minimum,
-            2.0,
-            AnomalyDirection::Both,
-            BaselineUpdatePolicy::Always,
-        )
-        .expect("valid anomaly configuration");
+    let configuration = AnomalyDetectorConfig::new(
+        minimum,
+        2.0,
+        AnomalyDirection::Both,
+        BaselineUpdatePolicy::Always,
+    )
+    .expect("valid anomaly configuration");
 
     AnomalyDetector::new(
+        DetectorIdentity::new("test-anomaly", "1.0.0").expect("test identity must be valid"),
         configuration,
     )
     .expect("valid anomaly detector")
@@ -747,49 +622,26 @@ fn anomaly_detector() -> AnomalyDetector {
 
 #[test]
 fn anomaly_detector_accepts_baseline_stream() {
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let observations =
-        numeric_values(
-            &[1.0, 1.0, 1.0],
-        );
+    let observations = numeric_values(&[1.0, 1.0, 1.0]);
 
-    let input =
-        DetectionInput::new(
-            &context(),
-            observations.iter(),
-        );
+    let input = DetectionInput::new(context(), observations.iter());
 
-    let result =
-        detector.detect(input);
+    let result = detector.detect(input);
 
-    assert!(
-        result.is_ok(),
-        "baseline observations must be processable"
-    );
+    assert!(result.is_ok(), "baseline observations must be processable");
 }
 
 #[test]
 fn anomaly_detector_does_not_score_before_required_baseline() {
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let observations =
-        numeric_values(
-            &[1.0],
-        );
+    let observations = numeric_values(&[1.0]);
 
-    let input =
-        DetectionInput::new(
-            &context(),
-            observations.iter(),
-        );
+    let input = DetectionInput::new(context(), observations.iter());
 
-    let output =
-        detector
-            .detect(input)
-            .expect("detection should succeed");
+    let output = detector.detect(input).expect("detection should succeed");
 
     assert!(
         output.signals().is_empty(),
@@ -799,89 +651,41 @@ fn anomaly_detector_does_not_score_before_required_baseline() {
 
 #[test]
 fn anomaly_detector_is_deterministic() {
-    let observations =
-        numeric_values(
-            &[
-                1.0,
-                1.1,
-                0.9,
-                1.0,
-                8.0,
-            ],
-        );
+    let observations = numeric_values(&[1.0, 1.1, 0.9, 1.0, 8.0]);
 
-    let mut first =
-        anomaly_detector();
+    let mut first = anomaly_detector();
 
-    let first_output =
-        first
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("first detection must succeed");
+    let first_output = first
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("first detection must succeed");
 
-    let mut second =
-        anomaly_detector();
+    let mut second = anomaly_detector();
 
-    let second_output =
-        second
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("second detection must succeed");
+    let second_output = second
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("second detection must succeed");
 
-    assert_eq!(
-        first_output,
-        second_output
-    );
+    assert_eq!(first_output, second_output);
 }
 
 #[test]
 fn anomaly_detector_state_can_be_reset() {
-    let observations =
-        numeric_values(
-            &[
-                1.0,
-                1.0,
-                1.0,
-                10.0,
-            ],
-        );
+    let observations = numeric_values(&[1.0, 1.0, 1.0, 10.0]);
 
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let first =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("detection must succeed");
+    let first = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("detection must succeed");
 
-    detector.reset();
+    Detector::reset(&mut detector);
 
-    let second =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("detection after reset must succeed");
+    let second = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("detection after reset must succeed");
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "reset must restore detector-local deterministic initial state"
     );
 }
@@ -892,80 +696,53 @@ fn anomaly_detector_state_can_be_reset() {
 
 #[test]
 fn numerical_anomaly_detector_does_not_guess_boolean_as_number() {
-    let observations = vec![
+    let observations = [
         boolean_observation(1, true),
         boolean_observation(2, false),
         boolean_observation(3, true),
     ];
 
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let output =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("heterogeneous non-numeric data must not crash detection");
+    let output = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("heterogeneous non-numeric data must not crash detection");
 
-    assert!(
-        output.signals().is_empty()
-    );
+    assert!(output.signals().is_empty());
 }
 
 #[test]
 fn numerical_anomaly_detector_does_not_guess_text_as_number() {
-    let observations = vec![
+    let observations = [
         text_observation(1, "one"),
         text_observation(2, "two"),
         text_observation(3, "three"),
     ];
 
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let output =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("text data must not crash numerical detection");
+    let output = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("text data must not crash numerical detection");
 
-    assert!(
-        output.signals().is_empty()
-    );
+    assert!(output.signals().is_empty());
 }
 
 #[test]
 fn numerical_anomaly_detector_does_not_guess_marker_as_number() {
-    let observations = vec![
+    let observations = [
         marker_observation(1),
         marker_observation(2),
         marker_observation(3),
     ];
 
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let output =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("marker data must not crash numerical detection");
+    let output = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("marker data must not crash numerical detection");
 
-    assert!(
-        output.signals().is_empty()
-    );
+    assert!(output.signals().is_empty());
 }
 
 // ============================================================================
@@ -973,6 +750,10 @@ fn numerical_anomaly_detector_does_not_guess_marker_as_number() {
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn detection_can_process_a_generated_stream_without_fixed_machine_size() {
     /*
      * The test intentionally generates the observation sequence lazily.
@@ -981,34 +762,27 @@ fn detection_can_process_a_generated_stream_without_fixed_machine_size() {
      * The exact number below is merely workload data for the test; it is NOT
      * a supported or maximum machine size.
      */
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
     let observations = (0_u64..256_u64)
         .map(|index| {
-            let value =
-                (index as f64) / 16.0;
+            let value = (index as f64) / 16.0;
 
             DetectionObservation::new(
                 observation_id(index + 1),
-                ObservationSource::External(
-                    "generated-test-stream".to_owned(),
-                ),
+                detection_sequence(1),
+                ObservationSource::External("generated-test-stream".to_owned()),
                 ObservationTrust::Verified,
-                DetectionPayload::Number(value),
+                ObservationFreshness::Fresh,
+                ObservationPayload::Float(value),
             )
             .expect("generated test observation must be valid")
-        });
+        })
+        .collect::<Vec<_>>();
 
-    let output =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations,
-                ),
-            )
-            .expect("generated observation stream must be processable");
+    let output = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("generated observation stream must be processable");
 
     /*
      * The assertion is intentionally about successful processing rather than
@@ -1020,41 +794,21 @@ fn detection_can_process_a_generated_stream_without_fixed_machine_size() {
 
 #[test]
 fn detection_stream_processing_is_order_sensitive_only_when_detector_semantics_require_it() {
-    let ordered =
-        numeric_values(
-            &[1.0, 1.0, 1.0, 8.0],
-        );
+    let ordered = numeric_values(&[1.0, 1.0, 1.0, 8.0]);
 
-    let reversed =
-        numeric_values(
-            &[8.0, 1.0, 1.0, 1.0],
-        );
+    let reversed = numeric_values(&[8.0, 1.0, 1.0, 1.0]);
 
-    let mut first =
-        anomaly_detector();
+    let mut first = anomaly_detector();
 
-    let first_output =
-        first
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    ordered.iter(),
-                ),
-            )
-            .expect("ordered stream must succeed");
+    let first_output = first
+        .detect(DetectionInput::new(context(), ordered.iter()))
+        .expect("ordered stream must succeed");
 
-    let mut second =
-        anomaly_detector();
+    let mut second = anomaly_detector();
 
-    let second_output =
-        second
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    reversed.iter(),
-                ),
-            )
-            .expect("reversed stream must succeed");
+    let second_output = second
+        .detect(DetectionInput::new(context(), reversed.iter()))
+        .expect("reversed stream must succeed");
 
     /*
      * The test intentionally does not require equality.
@@ -1063,10 +817,7 @@ fn detection_stream_processing_is_order_sensitive_only_when_detector_semantics_r
      * order. What must remain deterministic is that the same order produces
      * the same result.
      */
-    let _ = (
-        first_output,
-        second_output,
-    );
+    let _ = (first_output, second_output);
 }
 
 // ============================================================================
@@ -1082,12 +833,9 @@ fn anomaly_detector_implements_detector_contract() {
 
 #[test]
 fn anomaly_detector_can_be_used_through_object_safe_boundary() {
-    let detector =
-        anomaly_detector();
+    let detector = anomaly_detector();
 
-    let _object: Box<
-        dyn DetectorObject
-    > = Box::new(detector);
+    let _object: Box<dyn DetectorObject> = Box::new(detector);
 }
 
 // ============================================================================
@@ -1096,23 +844,13 @@ fn anomaly_detector_can_be_used_through_object_safe_boundary() {
 
 #[test]
 fn output_is_not_null_or_implicitly_absent() {
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let observations =
-        numeric_values(
-            &[1.0, 1.0, 1.0],
-        );
+    let observations = numeric_values(&[1.0, 1.0, 1.0]);
 
-    let output =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("detection must succeed");
+    let output = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("detection must succeed");
 
     /*
      * An empty signal list is a valid detection result.
@@ -1124,46 +862,21 @@ fn output_is_not_null_or_implicitly_absent() {
 
 #[test]
 fn detection_output_is_deterministic_for_identical_inputs() {
-    let observations =
-        numeric_values(
-            &[
-                1.0,
-                2.0,
-                3.0,
-                100.0,
-            ],
-        );
+    let observations = numeric_values(&[1.0, 2.0, 3.0, 100.0]);
 
-    let mut first =
-        anomaly_detector();
+    let mut first = anomaly_detector();
 
-    let first_output =
-        first
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("first output must succeed");
+    let first_output = first
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("first output must succeed");
 
-    let mut second =
-        anomaly_detector();
+    let mut second = anomaly_detector();
 
-    let second_output =
-        second
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("second output must succeed");
+    let second_output = second
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("second output must succeed");
 
-    assert_eq!(
-        first_output,
-        second_output
-    );
+    assert_eq!(first_output, second_output);
 }
 
 // ============================================================================
@@ -1172,19 +885,14 @@ fn detection_output_is_deterministic_for_identical_inputs() {
 
 #[test]
 fn invalid_configuration_uses_resilience_error() {
-    let result =
-        AnomalyDetectorConfig::new(
-            NonZeroU64::new(1)
-                .expect("non-zero test value"),
-            f64::NAN,
-            AnomalyDirection::Both,
-            BaselineUpdatePolicy::Always,
-        );
+    let result = AnomalyDetectorConfig::new(
+        NonZeroU64::new(1).expect("non-zero test value"),
+        f64::NAN,
+        AnomalyDirection::Both,
+        BaselineUpdatePolicy::Always,
+    );
 
-    let error =
-        result.expect_err(
-            "invalid configuration must fail"
-        );
+    let error = result.expect_err("invalid configuration must fail");
 
     /*
      * We only require a resilience error here.
@@ -1201,24 +909,11 @@ fn invalid_configuration_uses_resilience_error() {
 
 #[test]
 fn detector_identity_does_not_depend_on_runtime_state() {
-    let first =
-        DetectorIdentity::new(
-            "detection-test",
-            "1",
-        )
-        .expect("identity must be valid");
+    let first = DetectorIdentity::new("detection-test", "1").expect("identity must be valid");
 
-    let second =
-        DetectorIdentity::new(
-            "detection-test",
-            "1",
-        )
-        .expect("identity must be valid");
+    let second = DetectorIdentity::new("detection-test", "1").expect("identity must be valid");
 
-    assert_eq!(
-        first,
-        second
-    );
+    assert_eq!(first, second);
 }
 
 // ============================================================================
@@ -1234,12 +929,9 @@ fn detector_can_be_registered_without_provider_specific_logic() {
      *
      * The registry test suite itself owns registration lifecycle semantics.
      */
-    let detector =
-        anomaly_detector();
+    let detector = anomaly_detector();
 
-    let object: Box<
-        dyn DetectorObject
-    > = Box::new(detector);
+    let object: Box<dyn DetectorObject> = Box::new(detector);
 
     let _ = object;
 }
@@ -1250,45 +942,22 @@ fn detector_can_be_registered_without_provider_specific_logic() {
 
 #[test]
 fn reset_is_repeatable() {
-    let observations =
-        numeric_values(
-            &[
-                1.0,
-                1.0,
-                1.0,
-                9.0,
-            ],
-        );
+    let observations = numeric_values(&[1.0, 1.0, 1.0, 9.0]);
 
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    detector
-        .detect(
-            DetectionInput::new(
-                &context(),
-                observations.iter(),
-            ),
-        )
+    let _ = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
         .expect("initial detection must succeed");
 
-    detector.reset();
-    detector.reset();
+    Detector::reset(&mut detector);
+    Detector::reset(&mut detector);
 
-    let output =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("detection after repeated reset must succeed");
+    let output = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("detection after repeated reset must succeed");
 
-    assert!(
-        !output.signals().is_empty()
-            || output.signals().is_empty()
-    );
+    assert!(!output.signals().is_empty() || output.signals().is_empty());
 }
 
 // ============================================================================
@@ -1311,31 +980,15 @@ fn detection_output_does_not_authorize_recovery() {
      *
      *     detection -> recovery
      */
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let observations =
-        numeric_values(
-            &[
-                1.0,
-                1.0,
-                1.0,
-                9.0,
-            ],
-        );
+    let observations = numeric_values(&[1.0, 1.0, 1.0, 9.0]);
 
-    let output =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("detection must succeed");
+    let output = detector
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("detection must succeed");
 
-    let _signals =
-        output.signals();
+    let _signals = output.signals();
 }
 
 // ============================================================================
@@ -1344,47 +997,36 @@ fn detection_output_does_not_authorize_recovery() {
 
 #[test]
 fn observations_preserve_explicit_source_and_trust() {
-    let observation =
-        DetectionObservation::new(
-            observation_id(1),
-            ObservationSource::Hardware,
-            ObservationTrust::Verified,
-            DetectionPayload::Number(1.0),
-        )
-        .expect("observation must be valid");
+    let observation = DetectionObservation::new(
+        observation_id(1),
+        detection_sequence(1),
+        ObservationSource::Hardware,
+        ObservationTrust::Verified,
+        ObservationFreshness::Fresh,
+        ObservationPayload::Float(1.0),
+    )
+    .expect("observation must be valid");
 
-    assert_eq!(
-        observation.source(),
-        &ObservationSource::Hardware
-    );
+    assert_eq!(observation.source(), &ObservationSource::Hardware);
 
-    assert_eq!(
-        observation.trust(),
-        ObservationTrust::Verified
-    );
+    assert_eq!(observation.trust(), ObservationTrust::Verified);
 }
 
 #[test]
 fn unverified_observation_remains_unverified() {
-    let observation =
-        DetectionObservation::new(
-            observation_id(1),
-            ObservationSource::External(
-                "untrusted-source".to_owned(),
-            ),
-            ObservationTrust::Unverified,
-            DetectionPayload::Number(1.0),
-        )
-        .expect("observation construction must not silently upgrade trust");
+    let observation = DetectionObservation::new(
+        observation_id(1),
+        detection_sequence(1),
+        ObservationSource::External("untrusted-source".to_owned()),
+        ObservationTrust::Unverified,
+        ObservationFreshness::Fresh,
+        ObservationPayload::Float(1.0),
+    )
+    .expect("observation construction must not silently upgrade trust");
 
-    assert_eq!(
-        observation.trust(),
-        ObservationTrust::Unverified
-    );
+    assert_eq!(observation.trust(), ObservationTrust::Unverified);
 
-    assert!(
-        !observation.trust().is_verified()
-    );
+    assert!(!observation.trust().is_verified());
 }
 
 // ============================================================================
@@ -1393,20 +1035,15 @@ fn unverified_observation_remains_unverified() {
 
 #[test]
 fn signal_identity_is_distinct_from_observation_identity() {
-    let observation =
-        observation_id(1);
+    let observation = observation_id(1);
 
-    let signal =
-        signal_id(1);
+    let signal = signal_id(1);
 
     /*
      * The two IDs intentionally have different types even if they contain the
      * same underlying numeric value.
      */
-    assert_eq!(
-        observation.value(),
-        signal.value()
-    );
+    assert_eq!(observation.value(), signal.value());
 }
 
 // ============================================================================
@@ -1416,16 +1053,11 @@ fn signal_identity_is_distinct_from_observation_identity() {
 #[test]
 fn anomaly_configuration_clone_is_equal() {
     let configuration =
-        AnomalyDetectorConfig::standard()
-            .expect("standard configuration must be valid");
+        AnomalyDetectorConfig::standard().expect("standard configuration must be valid");
 
-    let cloned =
-        configuration.clone();
+    let cloned = configuration.clone();
 
-    assert_eq!(
-        configuration,
-        cloned
-    );
+    assert_eq!(configuration, cloned);
 }
 
 // ============================================================================
@@ -1434,42 +1066,25 @@ fn anomaly_configuration_clone_is_equal() {
 
 #[test]
 fn anomaly_detector_handles_large_finite_values() {
-    let minimum =
-        NonZeroU64::new(2)
-            .expect("non-zero test value");
+    let minimum = NonZeroU64::new(2).expect("non-zero test value");
 
-    let configuration =
-        AnomalyDetectorConfig::new(
-            minimum,
-            2.0,
-            AnomalyDirection::Both,
-            BaselineUpdatePolicy::Always,
-        )
-        .expect("configuration must be valid");
+    let configuration = AnomalyDetectorConfig::new(
+        minimum,
+        2.0,
+        AnomalyDirection::Both,
+        BaselineUpdatePolicy::Always,
+    )
+    .expect("configuration must be valid");
 
-    let mut detector =
-        AnomalyDetector::new(
-            configuration,
-        )
-        .expect("detector must be constructible");
+    let mut detector = AnomalyDetector::new(
+        DetectorIdentity::new("test-anomaly", "1.0.0").expect("test identity must be valid"),
+        configuration,
+    )
+    .expect("detector must be constructible");
 
-    let observations =
-        numeric_values(
-            &[
-                1.0e100,
-                1.0e100,
-                1.0e100,
-                1.0e100,
-            ],
-        );
+    let observations = numeric_values(&[1.0e100, 1.0e100, 1.0e100, 1.0e100]);
 
-    let result =
-        detector.detect(
-            DetectionInput::new(
-                &context(),
-                observations.iter(),
-            ),
-        );
+    let result = detector.detect(DetectionInput::new(context(), observations.iter()));
 
     assert!(
         result.is_ok(),
@@ -1483,57 +1098,29 @@ fn anomaly_detector_handles_large_finite_values() {
 
 #[test]
 fn detector_can_process_multiple_independent_streams_after_reset() {
-    let first_stream =
-        numeric_values(
-            &[1.0, 1.0, 1.0],
-        );
+    let first_stream = numeric_values(&[1.0, 1.0, 1.0]);
 
-    let second_stream =
-        numeric_values(
-            &[2.0, 2.0, 2.0],
-        );
+    let second_stream = numeric_values(&[2.0, 2.0, 2.0]);
 
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    detector
-        .detect(
-            DetectionInput::new(
-                &context(),
-                first_stream.iter(),
-            ),
-        )
+    let _ = detector
+        .detect(DetectionInput::new(context(), first_stream.iter()))
         .expect("first stream must succeed");
 
-    detector.reset();
+    Detector::reset(&mut detector);
 
-    let after_reset =
-        detector
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    second_stream.iter(),
-                ),
-            )
-            .expect("second stream must succeed");
+    let after_reset = detector
+        .detect(DetectionInput::new(context(), second_stream.iter()))
+        .expect("second stream must succeed");
 
-    let mut fresh =
-        anomaly_detector();
+    let mut fresh = anomaly_detector();
 
-    let fresh_output =
-        fresh
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    second_stream.iter(),
-                ),
-            )
-            .expect("fresh detector must succeed");
+    let fresh_output = fresh
+        .detect(DetectionInput::new(context(), second_stream.iter()))
+        .expect("fresh detector must succeed");
 
-    assert_eq!(
-        after_reset,
-        fresh_output
-    );
+    assert_eq!(after_reset, fresh_output);
 }
 
 // ============================================================================
@@ -1541,35 +1128,35 @@ fn detector_can_process_multiple_independent_streams_after_reset() {
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn detector_does_not_require_vector_input() {
-    let mut detector =
-        anomaly_detector();
+    let mut detector = anomaly_detector();
 
-    let stream =
-        (0_u64..32_u64)
-            .map(|index| {
-                DetectionObservation::new(
-                    observation_id(index + 1),
-                    ObservationSource::Simulation,
-                    ObservationTrust::Verified,
-                    DetectionPayload::Number(
-                        index as f64,
-                    ),
-                )
-                .expect("generated observation must be valid")
-            });
+    let stream = (0_u64..32_u64)
+        .map(|index| {
+            DetectionObservation::new(
+                observation_id(index + 1),
+                detection_sequence(1),
+                ObservationSource::Simulation,
+                ObservationTrust::Verified,
+                ObservationFreshness::Fresh,
+                ObservationPayload::Float(index as f64),
+            )
+            .expect("generated observation must be valid")
+        })
+        .collect::<Vec<_>>();
 
-    let result =
-        detector.detect(
-            DetectionInput::new(
-                &context(),
-                stream,
-            ),
-        );
+    // The detector consumes a borrowing iterator, not a particular
+    // collection type.
+    let result = detector.detect(DetectionInput::new(
+        context(),
+        stream.iter().filter(|_| true),
+    ));
 
-    assert!(
-        result.is_ok()
-    );
+    assert!(result.is_ok());
 }
 
 // ============================================================================
@@ -1578,56 +1165,25 @@ fn detector_does_not_require_vector_input() {
 
 #[test]
 fn deterministic_replay_produces_identical_detection_output() {
-    let source =
-        [
-            0.5,
-            0.75,
-            0.5,
-            0.6,
-            5.0,
-            0.55,
-        ];
+    let source = [0.5, 0.75, 0.5, 0.6, 5.0, 0.55];
 
-    let observations =
-        numeric_values(
-            &source,
-        );
+    let observations = numeric_values(&source);
 
-    let mut original =
-        anomaly_detector();
+    let mut original = anomaly_detector();
 
-    let original_output =
-        original
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    observations.iter(),
-                ),
-            )
-            .expect("original detection must succeed");
+    let original_output = original
+        .detect(DetectionInput::new(context(), observations.iter()))
+        .expect("original detection must succeed");
 
-    let replay_observations =
-        numeric_values(
-            &source,
-        );
+    let replay_observations = numeric_values(&source);
 
-    let mut replay =
-        anomaly_detector();
+    let mut replay = anomaly_detector();
 
-    let replay_output =
-        replay
-            .detect(
-                DetectionInput::new(
-                    &context(),
-                    replay_observations.iter(),
-                ),
-            )
-            .expect("replay detection must succeed");
+    let replay_output = replay
+        .detect(DetectionInput::new(context(), replay_observations.iter()))
+        .expect("replay detection must succeed");
 
-    assert_eq!(
-        original_output,
-        replay_output
-    );
+    assert_eq!(original_output, replay_output);
 }
 
 // ============================================================================
@@ -1636,20 +1192,11 @@ fn deterministic_replay_produces_identical_detection_output() {
 
 #[test]
 fn canonical_resilience_error_types_are_available() {
-    assert!(
-        !type_name::<ResilienceError>()
-            .is_empty()
-    );
+    assert!(!type_name::<ResilienceError>().is_empty());
 
-    assert!(
-        !type_name::<ResilienceErrorCode>()
-            .is_empty()
-    );
+    assert!(!type_name::<ResilienceErrorCode>().is_empty());
 
-    assert!(
-        !type_name::<ResilienceResult<()>>()
-            .is_empty()
-    );
+    assert!(!type_name::<ResilienceResult<()>>().is_empty());
 }
 
 // ============================================================================

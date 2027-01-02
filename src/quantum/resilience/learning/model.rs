@@ -380,6 +380,14 @@ pub struct ModelId(String);
 
 impl ModelId {
     /// Creates a validated model identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] in these cases: model metadata is invalid.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new<S: Into<String>>(value: S) -> ModelResult<Self> {
         let value = value.into();
 
@@ -530,7 +538,7 @@ pub enum ModelKind {
 }
 
 /// Prediction task.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PredictionTask {
     /// Probability of execution failure.
     FailureProbability,
@@ -643,6 +651,10 @@ impl ModelState {
 /// These declarations describe what the implementation can guarantee.
 /// They do not override resilience policy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ModelCapabilities {
     /// Deterministic inference is supported.
     pub deterministic: bool,
@@ -736,6 +748,14 @@ pub struct ModelMetadata {
 
 impl ModelMetadata {
     /// Creates validated metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] in these cases: model capability mismatch; or when `validate_non_empty` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new(
         id: ModelId,
         version: ModelVersion,
@@ -793,17 +813,25 @@ impl ModelMetadata {
 
     /// Returns model identity.
     #[must_use]
-    pub fn id(&self) -> &ModelId {
+    pub const fn id(&self) -> &ModelId {
         &self.id
     }
 
     /// Returns model version.
     #[must_use]
-    pub fn version(&self) -> &ModelVersion {
+    pub const fn version(&self) -> &ModelVersion {
         &self.version
     }
 
     /// Validates metadata independently of construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] in these cases: model metadata is invalid; model capability mismatch.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn validate(&self) -> ModelResult<()> {
         if self.id.as_str().trim().is_empty() {
             return Err(ModelError::InvalidMetadata {
@@ -843,7 +871,7 @@ impl ModelMetadata {
 /// Explicit context supplied to a prediction.
 ///
 /// No ambient state is permitted to influence deterministic inference.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct PredictionContext {
     /// Optional caller-owned execution identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -861,17 +889,6 @@ pub struct PredictionContext {
     /// This is NOT populated from wall-clock time by the model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observation_epoch: Option<u64>,
-}
-
-impl Default for PredictionContext {
-    fn default() -> Self {
-        Self {
-            execution_id: None,
-            random_seed: None,
-            deterministic: false,
-            observation_epoch: None,
-        }
-    }
 }
 
 impl PredictionContext {
@@ -895,6 +912,14 @@ impl PredictionContext {
     }
 
     /// Adds an execution identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when `validate_non_empty` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn with_execution_id<S: Into<String>>(mut self, execution_id: S) -> ModelResult<Self> {
         let execution_id = execution_id.into();
 
@@ -931,11 +956,19 @@ pub struct PredictionInput {
 impl PredictionInput {
     /// Creates prediction input.
     #[must_use]
-    pub fn new(features: FeatureVector, context: PredictionContext) -> Self {
+    pub const fn new(features: FeatureVector, context: PredictionContext) -> Self {
         Self { features, context }
     }
 
     /// Validates basic numerical/context invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when `validate_finite_values` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn validate(&self) -> ModelResult<()> {
         validate_finite_values(self.features.as_slice())?;
 
@@ -972,6 +1005,14 @@ pub struct PredictionOutput {
 
 impl PredictionOutput {
     /// Creates an output.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when `validate_non_empty`, `validate_finite` or `validate_target_value` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new<S: Into<String>>(
         name: S,
         value: f64,
@@ -993,6 +1034,14 @@ impl PredictionOutput {
     }
 
     /// Adds confidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when `validate_probability` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn with_confidence(mut self, confidence: f64) -> ModelResult<Self> {
         validate_probability(confidence, "prediction output confidence")?;
 
@@ -1083,6 +1132,14 @@ pub struct Prediction {
 
 impl Prediction {
     /// Creates and validates a prediction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when `validate_outputs` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new(
         outputs: Vec<PredictionOutput>,
         provenance: PredictionProvenance,
@@ -1097,6 +1154,14 @@ impl Prediction {
     }
 
     /// Adds aggregate confidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when `validate_probability` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn with_confidence(mut self, confidence: f64) -> ModelResult<Self> {
         validate_probability(confidence, "prediction confidence")?;
 
@@ -1113,13 +1178,13 @@ impl Prediction {
 
     /// Returns the number of outputs.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.outputs.len()
     }
 
     /// Returns whether the prediction contains no outputs.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.outputs.is_empty()
     }
 
@@ -1182,6 +1247,10 @@ impl ModelCompatibility {
 
 /// Requirements imposed by the caller.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ModelRequirements {
     /// Required input schema.
     pub input_schema: ModelSchemaId,
@@ -1280,11 +1349,7 @@ pub fn assess_compatibility(
         return ModelCompatibility::Incompatible;
     }
 
-    if metadata.versioned == false {
-        return ModelCompatibility::Incompatible;
-    }
-
-    if metadata.capabilities.versioned == false {
+    if !metadata.capabilities.versioned {
         return ModelCompatibility::Incompatible;
     }
 
@@ -1347,6 +1412,14 @@ pub trait PredictionModel: Send + Sync {
     fn state(&self) -> ModelState;
 
     /// Performs one prediction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] in these cases: operation is unsupported.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn predict(&self, input: &PredictionInput) -> ModelResult<Prediction>;
 
     /// Performs multiple predictions.
@@ -1354,6 +1427,14 @@ pub trait PredictionModel: Send + Sync {
     /// Implementations may override this for efficient vectorized/batched
     /// inference. The default implementation preserves input order and evaluates
     /// each input independently.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] in these cases: operation is unsupported.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn predict_batch(&self, inputs: &[PredictionInput]) -> ModelResult<Vec<Prediction>> {
         if inputs.len() > 1 && !self.metadata().capabilities.batch_prediction {
             return Err(ModelError::UnsupportedOperation {
@@ -1370,6 +1451,14 @@ pub trait PredictionModel: Send + Sync {
     }
 
     /// Validates model readiness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] in these cases: model is not available for prediction; or when `validate` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn validate_ready(&self) -> ModelResult<()> {
         self.metadata().validate()?;
 
@@ -1385,6 +1474,14 @@ pub trait PredictionModel: Send + Sync {
     }
 
     /// Validates a prediction request before inference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] in these cases: feature/output schema mismatch; deterministic prediction was requested but cannot be guaranteed; or when `validate_ready` or `validate` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn validate_input(&self, input: &PredictionInput) -> ModelResult<()> {
         self.validate_ready()?;
 
@@ -1412,6 +1509,14 @@ pub trait PredictionModel: Send + Sync {
     /// Validates and attaches canonical provenance to a prediction.
     ///
     /// Implementations may call this after generating their outputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when `validate_input` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn finalize_prediction(
         &self,
         input: &PredictionInput,
@@ -1468,11 +1573,27 @@ impl ModelHandle {
     }
 
     /// Performs prediction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict(&self, input: &PredictionInput) -> ModelResult<Prediction> {
         self.inner.predict(input)
     }
 
     /// Performs batch prediction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict_batch(&self, inputs: &[PredictionInput]) -> ModelResult<Vec<Prediction>> {
         self.inner.predict_batch(inputs)
     }
@@ -1505,6 +1626,14 @@ impl fmt::Debug for ModelHandle {
 // =============================================================================
 
 /// Validates a non-empty textual field.
+///
+/// # Errors
+///
+/// Returns a [`ModelError`] in these cases: model metadata is invalid.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_non_empty(field: &str, value: &str) -> ModelResult<()> {
     if value.trim().is_empty() {
         return Err(ModelError::InvalidMetadata {
@@ -1517,6 +1646,14 @@ pub fn validate_non_empty(field: &str, value: &str) -> ModelResult<()> {
 }
 
 /// Validates one finite floating-point value.
+///
+/// # Errors
+///
+/// Returns a [`ModelError`] in these cases: input does not satisfy the model contract.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_finite(value: f64, field: &str) -> ModelResult<()> {
     if !value.is_finite() {
         return Err(ModelError::InvalidInput {
@@ -1528,6 +1665,14 @@ pub fn validate_finite(value: f64, field: &str) -> ModelResult<()> {
 }
 
 /// Validates a probability/confidence.
+///
+/// # Errors
+///
+/// Returns a [`ModelError`] in these cases: input does not satisfy the model contract; or when `validate_finite` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_probability(value: f64, field: &str) -> ModelResult<()> {
     validate_finite(value, field)?;
 
@@ -1541,6 +1686,14 @@ pub fn validate_probability(value: f64, field: &str) -> ModelResult<()> {
 }
 
 /// Validates all feature-vector values.
+///
+/// # Errors
+///
+/// Returns a [`ModelError`] when `validate_finite` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_finite_values(values: &[f64]) -> ModelResult<()> {
     for (index, value) in values.iter().copied().enumerate() {
         validate_finite(value, &format!("feature[{index}]"))?;
@@ -1549,6 +1702,10 @@ pub fn validate_finite_values(values: &[f64]) -> ModelResult<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn validate_target_value(target: &PredictionTarget, value: f64) -> ModelResult<()> {
     match target {
         PredictionTarget::Probability | PredictionTarget::Confidence => {
@@ -1572,6 +1729,10 @@ fn validate_target_value(target: &PredictionTarget, value: f64) -> ModelResult<(
     Ok(())
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn validate_outputs(outputs: &[PredictionOutput]) -> ModelResult<()> {
     let mut names = std::collections::BTreeSet::new();
 
@@ -1600,6 +1761,10 @@ fn validate_outputs(outputs: &[PredictionOutput]) -> ModelResult<()> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

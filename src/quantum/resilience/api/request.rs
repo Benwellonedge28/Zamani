@@ -184,6 +184,7 @@ pub enum ResilienceExecutionMode {
 
 impl ResilienceExecutionMode {
     /// Returns the stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::StrictDeterministic => "strict_deterministic",
@@ -193,11 +194,13 @@ impl ResilienceExecutionMode {
     }
 
     /// Returns whether all deterministic inputs must be explicitly bound.
+    #[must_use]
     pub const fn requires_complete_deterministic_inputs(self) -> bool {
         matches!(self, Self::StrictDeterministic)
     }
 
     /// Returns whether the execution must produce replayable decision inputs.
+    #[must_use]
     pub const fn requires_replayable_inputs(self) -> bool {
         matches!(self, Self::StrictDeterministic | Self::Reproducible)
     }
@@ -231,6 +234,7 @@ pub enum SemanticGuarantee {
 
 impl SemanticGuarantee {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Strict => "strict",
@@ -239,6 +243,7 @@ impl SemanticGuarantee {
     }
 
     /// Returns whether degraded acceptance is permitted.
+    #[must_use]
     pub const fn permits_degraded_acceptance(self) -> bool {
         matches!(self, Self::AllowVerifiedDegradation)
     }
@@ -277,6 +282,7 @@ pub enum ResilienceScope {
 
 impl ResilienceScope {
     /// Creates a whole-program scope.
+    #[must_use]
     pub const fn program() -> Self {
         Self::Program
     }
@@ -293,12 +299,14 @@ impl ResilienceScope {
     }
 
     /// Returns whether this scope covers the complete program.
-    pub const fn is_program(self: &Self) -> bool {
+    #[must_use]
+    pub const fn is_program(&self) -> bool {
         matches!(self, Self::Program)
     }
 
     /// Returns the explicitly scoped logical qubits, when present.
-    pub fn logical_qubits(&self) -> Option<&[QubitId]> {
+    #[must_use]
+    pub fn qubits(&self) -> Option<&[QubitId]> {
         match self {
             Self::Program => None,
             Self::LogicalQubits(qubits) => Some(qubits.as_ref()),
@@ -309,7 +317,7 @@ impl ResilienceScope {
     ///
     /// This is an observation of the request, not an architectural limit.
     pub fn logical_qubit_count(&self) -> Option<usize> {
-        self.logical_qubits().map(<[QubitId]>::len)
+        self.qubits().map(<[QubitId]>::len)
     }
 }
 
@@ -340,6 +348,7 @@ pub enum ResourcePreference {
 
 impl ResourcePreference {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CorrectnessFirst => "correctness_first",
@@ -365,6 +374,10 @@ impl fmt::Display for ResourcePreference {
 /// These are permissions/requirements for the policy layer. They do not invoke
 /// the underlying mechanisms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AdaptationPermissions {
     /// Whether logical-to-physical remapping may be requested.
     remapping: bool,
@@ -400,6 +413,7 @@ impl Default for AdaptationPermissions {
 
 impl AdaptationPermissions {
     /// Creates permissions with all adaptation mechanisms disabled.
+    #[must_use]
     pub const fn deny_all() -> Self {
         Self {
             remapping: false,
@@ -412,6 +426,7 @@ impl AdaptationPermissions {
     }
 
     /// Creates permissions with all supported adaptation classes enabled.
+    #[must_use]
     pub const fn allow_all() -> Self {
         Self {
             remapping: true,
@@ -424,67 +439,79 @@ impl AdaptationPermissions {
     }
 
     /// Enables or disables logical-to-physical remapping.
+    #[must_use]
     pub const fn with_remapping(mut self, allowed: bool) -> Self {
         self.remapping = allowed;
         self
     }
 
     /// Enables or disables rerouting.
+    #[must_use]
     pub const fn with_rerouting(mut self, allowed: bool) -> Self {
         self.rerouting = allowed;
         self
     }
 
     /// Enables or disables rescheduling.
+    #[must_use]
     pub const fn with_rescheduling(mut self, allowed: bool) -> Self {
         self.rescheduling = allowed;
         self
     }
 
     /// Enables or disables recompilation.
+    #[must_use]
     pub const fn with_recompilation(mut self, allowed: bool) -> Self {
         self.recompilation = allowed;
         self
     }
 
     /// Enables or disables reoptimization.
+    #[must_use]
     pub const fn with_reoptimization(mut self, allowed: bool) -> Self {
         self.reoptimization = allowed;
         self
     }
 
     /// Enables or disables target migration.
+    #[must_use]
     pub const fn with_migration(mut self, allowed: bool) -> Self {
         self.migration = allowed;
         self
     }
 
     /// Returns whether remapping is allowed.
+    #[must_use]
     pub const fn remapping_allowed(self) -> bool {
         self.remapping
     }
 
     /// Returns whether rerouting is allowed.
+    #[must_use]
     pub const fn rerouting_allowed(self) -> bool {
         self.rerouting
     }
 
     /// Returns whether rescheduling is allowed.
+    #[must_use]
     pub const fn rescheduling_allowed(self) -> bool {
         self.rescheduling
     }
 
     /// Returns whether recompilation is allowed.
+    #[must_use]
     pub const fn recompilation_allowed(self) -> bool {
         self.recompilation
     }
 
     /// Returns whether reoptimization is allowed.
+    #[must_use]
     pub const fn reoptimization_allowed(self) -> bool {
         self.reoptimization
     }
 
     /// Returns whether migration is allowed.
+    #[must_use]
     pub const fn migration_allowed(self) -> bool {
         self.migration
     }
@@ -496,6 +523,10 @@ impl AdaptationPermissions {
 
 /// Declares which recovery classes may be considered by the policy/planner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RecoveryPermissions {
     /// Retry execution when the planner establishes that retry is valid.
     retry: bool,
@@ -531,6 +562,7 @@ impl Default for RecoveryPermissions {
 
 impl RecoveryPermissions {
     /// Denies all recovery mechanisms.
+    #[must_use]
     pub const fn deny_all() -> Self {
         Self {
             retry: false,
@@ -543,6 +575,7 @@ impl RecoveryPermissions {
     }
 
     /// Allows all recovery mechanisms.
+    #[must_use]
     pub const fn allow_all() -> Self {
         Self {
             retry: true,
@@ -555,67 +588,79 @@ impl RecoveryPermissions {
     }
 
     /// Enables/disables retry.
+    #[must_use]
     pub const fn with_retry(mut self, allowed: bool) -> Self {
         self.retry = allowed;
         self
     }
 
     /// Enables/disables restart.
+    #[must_use]
     pub const fn with_restart(mut self, allowed: bool) -> Self {
         self.restart = allowed;
         self
     }
 
     /// Enables/disables checkpoint resume.
+    #[must_use]
     pub const fn with_resume(mut self, allowed: bool) -> Self {
         self.resume = allowed;
         self
     }
 
     /// Enables/disables rollback.
+    #[must_use]
     pub const fn with_rollback(mut self, allowed: bool) -> Self {
         self.rollback = allowed;
         self
     }
 
     /// Enables/disables migration.
+    #[must_use]
     pub const fn with_migration(mut self, allowed: bool) -> Self {
         self.migration = allowed;
         self
     }
 
     /// Enables/disables compensation.
+    #[must_use]
     pub const fn with_compensation(mut self, allowed: bool) -> Self {
         self.compensation = allowed;
         self
     }
 
     /// Returns whether retry is permitted.
+    #[must_use]
     pub const fn retry_allowed(self) -> bool {
         self.retry
     }
 
     /// Returns whether restart is permitted.
+    #[must_use]
     pub const fn restart_allowed(self) -> bool {
         self.restart
     }
 
     /// Returns whether resume is permitted.
+    #[must_use]
     pub const fn resume_allowed(self) -> bool {
         self.resume
     }
 
     /// Returns whether rollback is permitted.
+    #[must_use]
     pub const fn rollback_allowed(self) -> bool {
         self.rollback
     }
 
     /// Returns whether migration is permitted.
+    #[must_use]
     pub const fn migration_allowed(self) -> bool {
         self.migration
     }
 
     /// Returns whether compensation is permitted.
+    #[must_use]
     pub const fn compensation_allowed(self) -> bool {
         self.compensation
     }
@@ -629,12 +674,13 @@ impl RecoveryPermissions {
 ///
 /// This does not select a specific mitigation algorithm. Selection remains
 /// owned by `quantum::resilience::mitigation`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum MitigationPermission {
     /// Do not apply mitigation.
     Disabled,
 
     /// Permit the policy/selector to choose an applicable mitigation strategy.
+    #[default]
     Allowed,
 
     /// Require mitigation when the applicable policy establishes that it is
@@ -642,14 +688,9 @@ pub enum MitigationPermission {
     Required,
 }
 
-impl Default for MitigationPermission {
-    fn default() -> Self {
-        Self::Allowed
-    }
-}
-
 impl MitigationPermission {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Disabled => "disabled",
@@ -689,6 +730,7 @@ pub enum QecAdaptationPermission {
 
 impl QecAdaptationPermission {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Disabled => "disabled",
@@ -721,16 +763,19 @@ pub struct RetryBudget(Option<NonZeroU64>);
 
 impl RetryBudget {
     /// Creates a budget with no request-local retry-count ceiling.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self(None)
     }
 
     /// Creates an explicit retry-count ceiling.
+    #[must_use]
     pub const fn limited(max_retries: NonZeroU64) -> Self {
         Self(Some(max_retries))
     }
 
     /// Creates an explicit retry-count ceiling from a positive integer.
+    #[must_use]
     pub const fn try_limited(max_retries: u64) -> Option<Self> {
         match NonZeroU64::new(max_retries) {
             Some(value) => Some(Self::limited(value)),
@@ -739,11 +784,13 @@ impl RetryBudget {
     }
 
     /// Returns the caller-supplied retry-count ceiling.
+    #[must_use]
     pub const fn max_retries(self) -> Option<NonZeroU64> {
         self.0
     }
 
     /// Returns whether the request has no retry-count ceiling.
+    #[must_use]
     pub const fn is_unlimited(self) -> bool {
         self.0.is_none()
     }
@@ -762,21 +809,25 @@ pub struct TimeBudget(Option<Duration>);
 
 impl TimeBudget {
     /// Creates an unbounded request-local time budget.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self(None)
     }
 
     /// Creates a bounded time budget.
+    #[must_use]
     pub const fn limited(duration: Duration) -> Self {
         Self(Some(duration))
     }
 
     /// Returns the optional time budget.
+    #[must_use]
     pub const fn duration(self) -> Option<Duration> {
         self.0
     }
 
     /// Returns whether no request-local deadline is declared.
+    #[must_use]
     pub const fn is_unlimited(self) -> bool {
         self.0.is_none()
     }
@@ -796,21 +847,25 @@ pub struct ShotBudget(Option<NonZeroU64>);
 
 impl ShotBudget {
     /// Creates a request with no shot budget.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self(None)
     }
 
     /// Creates an explicit shot budget.
+    #[must_use]
     pub const fn limited(shots: NonZeroU64) -> Self {
         Self(Some(shots))
     }
 
     /// Returns the optional shot budget.
+    #[must_use]
     pub const fn shots(self) -> Option<NonZeroU64> {
         self.0
     }
 
     /// Returns whether no shot budget is declared.
+    #[must_use]
     pub const fn is_unlimited(self) -> bool {
         self.0.is_none()
     }
@@ -832,6 +887,10 @@ impl ResilienceRequestId {
     ///
     /// Whitespace is not accepted because an identifier containing only
     /// whitespace is not useful for deterministic provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequestValidationError`] in these cases: the request identifier was empty or whitespace-only.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, RequestValidationError> {
         let value = value.into();
 
@@ -843,6 +902,7 @@ impl ResilienceRequestId {
     }
 
     /// Returns the stable identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_ref()
     }
@@ -867,11 +927,13 @@ pub struct DeterministicSeed(u64);
 
 impl DeterministicSeed {
     /// Creates a deterministic seed.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the seed.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -919,6 +981,7 @@ impl Default for ResilienceRequestOptions {
 
 impl ResilienceRequestOptions {
     /// Creates default production-safe options.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             execution_mode: ResilienceExecutionMode::BestEffort,
@@ -937,133 +1000,157 @@ impl ResilienceRequestOptions {
     }
 
     /// Selects the execution mode.
+    #[must_use]
     pub const fn with_execution_mode(mut self, mode: ResilienceExecutionMode) -> Self {
         self.execution_mode = mode;
         self
     }
 
     /// Selects the semantic guarantee.
+    #[must_use]
     pub const fn with_semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
         self.semantic_guarantee = guarantee;
         self
     }
 
     /// Selects the resource preference.
+    #[must_use]
     pub const fn with_resource_preference(mut self, preference: ResourcePreference) -> Self {
         self.resource_preference = preference;
         self
     }
 
     /// Sets adaptation permissions.
+    #[must_use]
     pub const fn with_adaptation(mut self, adaptation: AdaptationPermissions) -> Self {
         self.adaptation = adaptation;
         self
     }
 
     /// Sets recovery permissions.
+    #[must_use]
     pub const fn with_recovery(mut self, recovery: RecoveryPermissions) -> Self {
         self.recovery = recovery;
         self
     }
 
     /// Sets mitigation permission.
+    #[must_use]
     pub const fn with_mitigation(mut self, mitigation: MitigationPermission) -> Self {
         self.mitigation = mitigation;
         self
     }
 
     /// Sets QEC adaptation permission.
+    #[must_use]
     pub const fn with_qec_adaptation(mut self, permission: QecAdaptationPermission) -> Self {
         self.qec_adaptation = permission;
         self
     }
 
     /// Sets the caller-supplied retry budget.
+    #[must_use]
     pub const fn with_retry_budget(mut self, budget: RetryBudget) -> Self {
         self.retry_budget = budget;
         self
     }
 
     /// Sets the caller-supplied time budget.
+    #[must_use]
     pub const fn with_time_budget(mut self, budget: TimeBudget) -> Self {
         self.time_budget = budget;
         self
     }
 
     /// Sets the caller-supplied shot budget.
+    #[must_use]
     pub const fn with_shot_budget(mut self, budget: ShotBudget) -> Self {
         self.shot_budget = budget;
         self
     }
 
     /// Supplies an explicit deterministic seed.
+    #[must_use]
     pub const fn with_deterministic_seed(mut self, seed: Option<DeterministicSeed>) -> Self {
         self.deterministic_seed = seed;
         self
     }
 
     /// Controls whether escalation is permitted.
+    #[must_use]
     pub const fn with_escalation(mut self, allowed: bool) -> Self {
         self.allow_escalation = allowed;
         self
     }
 
     /// Returns the execution mode.
+    #[must_use]
     pub const fn execution_mode(&self) -> ResilienceExecutionMode {
         self.execution_mode
     }
 
     /// Returns the semantic guarantee.
+    #[must_use]
     pub const fn semantic_guarantee(&self) -> SemanticGuarantee {
         self.semantic_guarantee
     }
 
     /// Returns the resource preference.
+    #[must_use]
     pub const fn resource_preference(&self) -> ResourcePreference {
         self.resource_preference
     }
 
     /// Returns adaptation permissions.
+    #[must_use]
     pub const fn adaptation(&self) -> AdaptationPermissions {
         self.adaptation
     }
 
     /// Returns recovery permissions.
+    #[must_use]
     pub const fn recovery(&self) -> RecoveryPermissions {
         self.recovery
     }
 
     /// Returns mitigation permission.
+    #[must_use]
     pub const fn mitigation(&self) -> MitigationPermission {
         self.mitigation
     }
 
     /// Returns QEC adaptation permission.
+    #[must_use]
     pub const fn qec_adaptation(&self) -> QecAdaptationPermission {
         self.qec_adaptation
     }
 
     /// Returns retry budget.
+    #[must_use]
     pub const fn retry_budget(&self) -> RetryBudget {
         self.retry_budget
     }
 
     /// Returns time budget.
+    #[must_use]
     pub const fn time_budget(&self) -> TimeBudget {
         self.time_budget
     }
 
     /// Returns shot budget.
+    #[must_use]
     pub const fn shot_budget(&self) -> ShotBudget {
         self.shot_budget
     }
 
     /// Returns the deterministic seed, when explicitly supplied.
+    #[must_use]
     pub const fn deterministic_seed(&self) -> Option<DeterministicSeed> {
         self.deterministic_seed
     }
 
     /// Returns whether escalation is allowed.
+    #[must_use]
     pub const fn escalation_allowed(&self) -> bool {
         self.allow_escalation
     }
@@ -1140,6 +1227,10 @@ impl ResilienceRequest {
     /// The constructor performs only validation that can be completed without
     /// consulting hardware, policy, routing, scheduling, QEC or execution
     /// state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequestValidationError`] when the arguments are invalid.
     pub fn new(
         request_id: ResilienceRequestId,
         program: Arc<QuantumProgram>,
@@ -1153,6 +1244,10 @@ impl ResilienceRequest {
     }
 
     /// Constructs a request with explicit scope and options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequestValidationError`] when `validate_scope` or `validate_options` fails.
     pub fn from_parts(
         request_id: ResilienceRequestId,
         program: Arc<QuantumProgram>,
@@ -1172,107 +1267,128 @@ impl ResilienceRequest {
     }
 
     /// Returns the request ID.
-    pub fn request_id(&self) -> &ResilienceRequestId {
+    #[must_use]
+    pub const fn request_id(&self) -> &ResilienceRequestId {
         &self.request_id
     }
 
     /// Returns the canonical immutable Zamani program.
+    #[must_use]
     pub fn program(&self) -> &QuantumProgram {
         self.program.as_ref()
     }
 
     /// Returns the shared program handle.
+    #[must_use]
     pub fn program_arc(&self) -> Arc<QuantumProgram> {
         Arc::clone(&self.program)
     }
 
     /// Returns the resilience scope.
-    pub fn scope(&self) -> &ResilienceScope {
+    #[must_use]
+    pub const fn scope(&self) -> &ResilienceScope {
         &self.scope
     }
 
     /// Returns request options.
+    #[must_use]
     pub const fn options(&self) -> &ResilienceRequestOptions {
         &self.options
     }
 
     /// Returns the selected execution mode.
+    #[must_use]
     pub const fn execution_mode(&self) -> ResilienceExecutionMode {
         self.options.execution_mode()
     }
 
     /// Returns the semantic guarantee.
+    #[must_use]
     pub const fn semantic_guarantee(&self) -> SemanticGuarantee {
         self.options.semantic_guarantee()
     }
 
     /// Returns whether degraded acceptance is permitted.
+    #[must_use]
     pub const fn degraded_acceptance_allowed(&self) -> bool {
         self.semantic_guarantee().permits_degraded_acceptance()
     }
 
     /// Returns the logical qubit scope when the request is explicitly scoped.
+    #[must_use]
     pub fn logical_qubits(&self) -> Option<&[QubitId]> {
-        self.scope.logical_qubits()
+        self.scope.qubits()
     }
 
     /// Returns whether the complete program is protected.
+    #[must_use]
     pub const fn protects_complete_program(&self) -> bool {
         self.scope.is_program()
     }
 
     /// Returns whether strict deterministic execution was requested.
+    #[must_use]
     pub const fn strict_determinism(&self) -> bool {
         self.execution_mode()
             .requires_complete_deterministic_inputs()
     }
 
     /// Returns the explicit deterministic seed, if any.
+    #[must_use]
     pub const fn deterministic_seed(&self) -> Option<DeterministicSeed> {
         self.options.deterministic_seed()
     }
 
     /// Returns the caller's resource preference.
+    #[must_use]
     pub const fn resource_preference(&self) -> ResourcePreference {
         self.options.resource_preference()
     }
 
     /// Returns adaptation permissions.
+    #[must_use]
     pub const fn adaptation_permissions(&self) -> AdaptationPermissions {
         self.options.adaptation()
     }
 
     /// Returns recovery permissions.
+    #[must_use]
     pub const fn recovery_permissions(&self) -> RecoveryPermissions {
         self.options.recovery()
     }
 
     /// Returns mitigation permission.
+    #[must_use]
     pub const fn mitigation_permission(&self) -> MitigationPermission {
         self.options.mitigation()
     }
 
     /// Returns QEC adaptation permission.
+    #[must_use]
     pub const fn qec_adaptation_permission(&self) -> QecAdaptationPermission {
         self.options.qec_adaptation()
     }
 
     /// Returns retry budget.
+    #[must_use]
     pub const fn retry_budget(&self) -> RetryBudget {
         self.options.retry_budget()
     }
 
     /// Returns time budget.
+    #[must_use]
     pub const fn time_budget(&self) -> TimeBudget {
         self.options.time_budget()
     }
 
     /// Returns shot budget.
+    #[must_use]
     pub const fn shot_budget(&self) -> ShotBudget {
         self.options.shot_budget()
     }
 
     /// Returns whether external escalation is permitted.
+    #[must_use]
     pub const fn escalation_allowed(&self) -> bool {
         self.options.escalation_allowed()
     }
@@ -1280,6 +1396,10 @@ impl ResilienceRequest {
     /// Validates request-local invariants.
     ///
     /// Cross-system validation remains deliberately outside this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequestValidationError`] when `validate_scope` or `validate_options` fails.
     pub fn validate(&self) -> Result<(), RequestValidationError> {
         validate_scope(&self.scope)?;
         validate_options(&self.options)?;
@@ -1287,6 +1407,7 @@ impl ResilienceRequest {
     }
 
     /// Creates a builder for the request.
+    #[must_use]
     pub fn builder(
         request_id: ResilienceRequestId,
         program: Arc<QuantumProgram>,
@@ -1313,6 +1434,7 @@ pub struct ResilienceRequestBuilder {
 
 impl ResilienceRequestBuilder {
     /// Creates a builder.
+    #[must_use]
     pub fn new(request_id: ResilienceRequestId, program: Arc<QuantumProgram>) -> Self {
         Self {
             request_id,
@@ -1323,90 +1445,108 @@ impl ResilienceRequestBuilder {
     }
 
     /// Sets the resilience scope.
+    #[must_use]
     pub fn scope(mut self, scope: ResilienceScope) -> Self {
         self.scope = scope;
         self
     }
 
     /// Sets complete request options.
-    pub fn options(mut self, options: ResilienceRequestOptions) -> Self {
+    #[must_use]
+    pub const fn options(mut self, options: ResilienceRequestOptions) -> Self {
         self.options = options;
         self
     }
 
     /// Sets execution mode.
-    pub fn execution_mode(mut self, mode: ResilienceExecutionMode) -> Self {
+    #[must_use]
+    pub const fn execution_mode(mut self, mode: ResilienceExecutionMode) -> Self {
         self.options = self.options.with_execution_mode(mode);
         self
     }
 
     /// Sets semantic guarantee.
-    pub fn semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
+    #[must_use]
+    pub const fn semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
         self.options = self.options.with_semantic_guarantee(guarantee);
         self
     }
 
     /// Sets resource preference.
-    pub fn resource_preference(mut self, preference: ResourcePreference) -> Self {
+    #[must_use]
+    pub const fn resource_preference(mut self, preference: ResourcePreference) -> Self {
         self.options = self.options.with_resource_preference(preference);
         self
     }
 
     /// Sets adaptation permissions.
-    pub fn adaptation(mut self, adaptation: AdaptationPermissions) -> Self {
+    #[must_use]
+    pub const fn adaptation(mut self, adaptation: AdaptationPermissions) -> Self {
         self.options = self.options.with_adaptation(adaptation);
         self
     }
 
     /// Sets recovery permissions.
-    pub fn recovery(mut self, recovery: RecoveryPermissions) -> Self {
+    #[must_use]
+    pub const fn recovery(mut self, recovery: RecoveryPermissions) -> Self {
         self.options = self.options.with_recovery(recovery);
         self
     }
 
     /// Sets mitigation permission.
-    pub fn mitigation(mut self, mitigation: MitigationPermission) -> Self {
+    #[must_use]
+    pub const fn mitigation(mut self, mitigation: MitigationPermission) -> Self {
         self.options = self.options.with_mitigation(mitigation);
         self
     }
 
     /// Sets QEC adaptation permission.
-    pub fn qec_adaptation(mut self, permission: QecAdaptationPermission) -> Self {
+    #[must_use]
+    pub const fn qec_adaptation(mut self, permission: QecAdaptationPermission) -> Self {
         self.options = self.options.with_qec_adaptation(permission);
         self
     }
 
     /// Sets retry budget.
-    pub fn retry_budget(mut self, budget: RetryBudget) -> Self {
+    #[must_use]
+    pub const fn retry_budget(mut self, budget: RetryBudget) -> Self {
         self.options = self.options.with_retry_budget(budget);
         self
     }
 
     /// Sets time budget.
-    pub fn time_budget(mut self, budget: TimeBudget) -> Self {
+    #[must_use]
+    pub const fn time_budget(mut self, budget: TimeBudget) -> Self {
         self.options = self.options.with_time_budget(budget);
         self
     }
 
     /// Sets shot budget.
-    pub fn shot_budget(mut self, budget: ShotBudget) -> Self {
+    #[must_use]
+    pub const fn shot_budget(mut self, budget: ShotBudget) -> Self {
         self.options = self.options.with_shot_budget(budget);
         self
     }
 
     /// Sets the deterministic seed.
-    pub fn deterministic_seed(mut self, seed: Option<DeterministicSeed>) -> Self {
+    #[must_use]
+    pub const fn deterministic_seed(mut self, seed: Option<DeterministicSeed>) -> Self {
         self.options = self.options.with_deterministic_seed(seed);
         self
     }
 
     /// Sets escalation permission.
-    pub fn allow_escalation(mut self, allowed: bool) -> Self {
+    #[must_use]
+    pub const fn allow_escalation(mut self, allowed: bool) -> Self {
         self.options = self.options.with_escalation(allowed);
         self
     }
 
     /// Builds and validates the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequestValidationError`] when the built value is invalid.
     pub fn build(self) -> Result<ResilienceRequest, RequestValidationError> {
         ResilienceRequest::from_parts(self.request_id, self.program, self.scope, self.options)
     }
@@ -1417,7 +1557,7 @@ impl ResilienceRequestBuilder {
 // =============================================================================
 
 fn validate_scope(scope: &ResilienceScope) -> Result<(), RequestValidationError> {
-    let Some(qubits) = scope.logical_qubits() else {
+    let Some(qubits) = scope.qubits() else {
         return Ok(());
     };
 
@@ -1429,14 +1569,16 @@ fn validate_scope(scope: &ResilienceScope) -> Result<(), RequestValidationError>
     // canonical IR provides stronger indexing facilities.
     for (index, qubit) in qubits.iter().enumerate() {
         if qubits[index + 1..].iter().any(|other| other == qubit) {
-            return Err(RequestValidationError::DuplicateLogicalQubit(qubit.clone()));
+            return Err(RequestValidationError::DuplicateLogicalQubit(*qubit));
         }
     }
 
     Ok(())
 }
 
-fn validate_options(options: &ResilienceRequestOptions) -> Result<(), RequestValidationError> {
+const fn validate_options(
+    options: &ResilienceRequestOptions,
+) -> Result<(), RequestValidationError> {
     if options
         .execution_mode()
         .requires_complete_deterministic_inputs()
@@ -1460,15 +1602,67 @@ mod tests {
         ResilienceRequestId::new("test-request").expect("test request ID must be valid")
     }
 
+    /// The smallest real canonical program: two declared logical qubits.
     fn program() -> Arc<QuantumProgram> {
-        // Construction of a canonical QuantumProgram is intentionally not
-        // duplicated here. These tests should be connected to the repository's
-        // canonical program fixture/constructor when the program test utility
-        // becomes available.
-        //
-        // This helper is therefore left as an integration seam rather than
-        // inventing a second program representation.
-        panic!("use canonical QuantumProgram fixture in integration tests")
+        let mut program = QuantumProgram::new(
+            crate::quantum::ir::program::ProgramId::new(1),
+            crate::quantum::ir::program::RegionId::new(1),
+        )
+        .expect("canonical QuantumProgram construction must succeed");
+
+        let _ = program
+            .declare_qubits((0..2).map(QubitId::new))
+            .expect("test qubits must be declarable");
+
+        Arc::new(program)
+    }
+
+    #[test]
+    fn builder_produces_request_over_the_canonical_program() {
+        let shared = program();
+
+        let request = ResilienceRequest::builder(request_id(), Arc::clone(&shared))
+            .build()
+            .expect("a default request must be valid");
+
+        assert_eq!(request.request_id(), &request_id());
+        assert!(Arc::ptr_eq(&request.program_arc(), &shared));
+        assert!(request.scope().is_program());
+    }
+
+    #[test]
+    fn builder_rejects_duplicate_scoped_qubits() {
+        let result = ResilienceRequest::builder(request_id(), program())
+            .scope(ResilienceScope::logical_qubits([
+                QubitId::new(0),
+                QubitId::new(1),
+                QubitId::new(0),
+            ]))
+            .build();
+
+        assert_eq!(
+            result.err(),
+            Some(RequestValidationError::DuplicateLogicalQubit(QubitId::new(
+                0
+            )))
+        );
+    }
+
+    #[test]
+    fn builder_enforces_deterministic_seed_requirement() {
+        let missing = ResilienceRequest::builder(request_id(), program())
+            .execution_mode(ResilienceExecutionMode::StrictDeterministic)
+            .build();
+        assert_eq!(
+            missing.err(),
+            Some(RequestValidationError::MissingDeterministicSeed)
+        );
+
+        let seeded = ResilienceRequest::builder(request_id(), program())
+            .execution_mode(ResilienceExecutionMode::StrictDeterministic)
+            .deterministic_seed(Some(DeterministicSeed::new(7)))
+            .build();
+        assert!(seeded.is_ok());
     }
 
     #[test]
@@ -1539,7 +1733,7 @@ mod tests {
         let scope = ResilienceScope::default();
 
         assert!(scope.is_program());
-        assert_eq!(scope.logical_qubits(), None);
+        assert_eq!(scope.qubits(), None);
     }
 
     #[test]
@@ -1569,15 +1763,5 @@ mod tests {
         let seed = DeterministicSeed::new(42);
 
         assert_eq!(seed.get(), 42);
-    }
-
-    // `program()` is intentionally not invoked by these contract tests.
-    //
-    // The canonical QuantumProgram construction belongs to the canonical IR
-    // subsystem and should be supplied by its fixtures rather than duplicated
-    // in resilience tests.
-    #[allow(dead_code)]
-    fn _canonical_program_fixture_seam() -> Arc<QuantumProgram> {
-        program()
     }
 }

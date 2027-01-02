@@ -258,6 +258,10 @@ pub struct ExecutionId(Arc<str>);
 
 impl ExecutionId {
     /// Creates an execution identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -287,6 +291,10 @@ pub struct PlanningSessionId(Arc<str>);
 
 impl PlanningSessionId {
     /// Creates a planning-session identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -316,6 +324,10 @@ pub struct SnapshotId(Arc<str>);
 
 impl SnapshotId {
     /// Creates a snapshot identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -345,6 +357,10 @@ pub struct PolicyId(Arc<str>);
 
 impl PolicyId {
     /// Creates a policy identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -374,6 +390,10 @@ pub struct PlanId(Arc<str>);
 
 impl PlanId {
     /// Creates a plan identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -403,6 +423,10 @@ pub struct IncidentId(Arc<str>);
 
 impl IncidentId {
     /// Creates an incident identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -430,6 +454,10 @@ pub struct AttemptId(Arc<str>);
 
 impl AttemptId {
     /// Creates an attempt identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -460,6 +488,10 @@ pub struct StrategyId(Arc<str>);
 
 impl StrategyId {
     /// Creates a strategy identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -494,6 +526,10 @@ pub struct ResourceRef(Arc<str>);
 
 impl ResourceRef {
     /// Creates an opaque resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -546,6 +582,10 @@ impl PlanningEpoch {
     /// Advances by one epoch.
     ///
     /// Returns an error instead of wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: integer arithmetic overflow.
     pub const fn checked_next(self) -> Result<Self, PlannerStateError> {
         match self.0.checked_add(1) {
             Some(value) => Ok(Self(value)),
@@ -583,6 +623,10 @@ impl PlanGeneration {
     }
 
     /// Advances by one generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: integer arithmetic overflow.
     pub const fn checked_next(self) -> Result<Self, PlannerStateError> {
         match self.0.checked_add(1) {
             Some(value) => Ok(Self(value)),
@@ -813,7 +857,8 @@ pub struct PlannerSnapshot {
 
 impl PlannerSnapshot {
     /// Creates a complete snapshot bundle.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         workload: SnapshotId,
         policy: PolicyId,
         capabilities: SnapshotId,
@@ -833,37 +878,37 @@ impl PlannerSnapshot {
 
     /// Workload snapshot.
     #[must_use]
-    pub fn workload(&self) -> &SnapshotId {
+    pub const fn workload(&self) -> &SnapshotId {
         &self.workload
     }
 
     /// Policy snapshot.
     #[must_use]
-    pub fn policy(&self) -> &PolicyId {
+    pub const fn policy(&self) -> &PolicyId {
         &self.policy
     }
 
     /// Capability snapshot.
     #[must_use]
-    pub fn capabilities(&self) -> &SnapshotId {
+    pub const fn capabilities(&self) -> &SnapshotId {
         &self.capabilities
     }
 
     /// Resource snapshot.
     #[must_use]
-    pub fn resources(&self) -> &SnapshotId {
+    pub const fn resources(&self) -> &SnapshotId {
         &self.resources
     }
 
     /// Execution snapshot.
     #[must_use]
-    pub fn execution(&self) -> &SnapshotId {
+    pub const fn execution(&self) -> &SnapshotId {
         &self.execution
     }
 
     /// Diagnosis snapshot.
     #[must_use]
-    pub fn diagnosis(&self) -> &SnapshotId {
+    pub const fn diagnosis(&self) -> &SnapshotId {
         &self.diagnosis
     }
 }
@@ -874,7 +919,7 @@ impl PlannerSnapshot {
 
 /// Durable reference to a plan generated during planning.
 ///
-/// This is deliberately smaller than the complete RecoveryPlan.
+/// This is deliberately smaller than the complete `RecoveryPlan`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StoredPlan {
     /// Plan identity.
@@ -901,7 +946,8 @@ pub struct StoredPlan {
 
 impl StoredPlan {
     /// Creates a stored plan reference.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: PlanId,
         generation: PlanGeneration,
         epoch: PlanningEpoch,
@@ -923,7 +969,7 @@ impl StoredPlan {
 
     /// Returns the plan identity.
     #[must_use]
-    pub fn id(&self) -> &PlanId {
+    pub const fn id(&self) -> &PlanId {
         &self.id
     }
 
@@ -941,19 +987,19 @@ impl StoredPlan {
 
     /// Returns the incident identity.
     #[must_use]
-    pub fn incident(&self) -> Option<&IncidentId> {
+    pub const fn incident(&self) -> Option<&IncidentId> {
         self.incident.as_ref()
     }
 
     /// Returns the strategy identity.
     #[must_use]
-    pub fn strategy(&self) -> Option<&StrategyId> {
+    pub const fn strategy(&self) -> Option<&StrategyId> {
         self.strategy.as_ref()
     }
 
     /// Returns the input snapshot.
     #[must_use]
-    pub fn snapshot(&self) -> &PlannerSnapshot {
+    pub const fn snapshot(&self) -> &PlannerSnapshot {
         &self.snapshot
     }
 
@@ -1006,7 +1052,8 @@ pub struct AttemptRecord {
 
 impl AttemptRecord {
     /// Creates a pending attempt record.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: AttemptId,
         plan: PlanId,
         strategy: Option<StrategyId>,
@@ -1024,19 +1071,19 @@ impl AttemptRecord {
 
     /// Returns the attempt identity.
     #[must_use]
-    pub fn id(&self) -> &AttemptId {
+    pub const fn id(&self) -> &AttemptId {
         &self.id
     }
 
     /// Returns the associated plan.
     #[must_use]
-    pub fn plan(&self) -> &PlanId {
+    pub const fn plan(&self) -> &PlanId {
         &self.plan
     }
 
     /// Returns the strategy.
     #[must_use]
-    pub fn strategy(&self) -> Option<&StrategyId> {
+    pub const fn strategy(&self) -> Option<&StrategyId> {
         self.strategy.as_ref()
     }
 
@@ -1059,6 +1106,10 @@ impl AttemptRecord {
     }
 
     /// Produces an updated record with a new outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn with_outcome(
         &self,
         outcome: AttemptOutcome,
@@ -1161,6 +1212,10 @@ pub struct StateIntegrity(Arc<str>);
 
 impl StateIntegrity {
     /// Creates integrity metadata from an externally computed digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, PlannerStateError> {
         let value = value.into();
 
@@ -1243,7 +1298,8 @@ impl PlannerState {
     /// The state begins at epoch zero and generation zero.
     ///
     /// No machine-size assumption is made.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         execution_id: ExecutionId,
         session_id: PlanningSessionId,
         snapshot: PlannerSnapshot,
@@ -1289,13 +1345,13 @@ impl PlannerState {
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
     /// Returns the planning-session identity.
     #[must_use]
-    pub fn session_id(&self) -> &PlanningSessionId {
+    pub const fn session_id(&self) -> &PlanningSessionId {
         &self.session_id
     }
 
@@ -1331,19 +1387,19 @@ impl PlannerState {
 
     /// Returns the current input snapshot.
     #[must_use]
-    pub fn snapshot(&self) -> &PlannerSnapshot {
+    pub const fn snapshot(&self) -> &PlannerSnapshot {
         &self.snapshot
     }
 
     /// Returns the active plan identity.
     #[must_use]
-    pub fn active_plan(&self) -> Option<&PlanId> {
+    pub const fn active_plan(&self) -> Option<&PlanId> {
         self.active_plan.as_ref()
     }
 
     /// Returns the previous plan identity.
     #[must_use]
-    pub fn previous_plan(&self) -> Option<&PlanId> {
+    pub const fn previous_plan(&self) -> Option<&PlanId> {
         self.previous_plan.as_ref()
     }
 
@@ -1355,7 +1411,7 @@ impl PlannerState {
 
     /// Returns the optional integrity metadata.
     #[must_use]
-    pub fn integrity(&self) -> Option<&StateIntegrity> {
+    pub const fn integrity(&self) -> Option<&StateIntegrity> {
         self.integrity.as_ref()
     }
 
@@ -1378,24 +1434,25 @@ impl PlannerState {
     }
 
     /// Returns plans in deterministic oldest-to-newest order.
-    #[must_use]
     pub fn plans(&self) -> impl Iterator<Item = &StoredPlan> {
         self.plans.iter()
     }
 
     /// Returns attempts in deterministic oldest-to-newest order.
-    #[must_use]
     pub fn attempts(&self) -> impl Iterator<Item = &AttemptRecord> {
         self.attempts.iter()
     }
 
     /// Returns incident references in deterministic oldest-to-newest order.
-    #[must_use]
     pub fn incidents(&self) -> impl Iterator<Item = &IncidentId> {
         self.incidents.iter()
     }
 
     /// Moves initialized state to ready.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: A state lifecycle transition is invalid; the state has been terminated; or when `ensure_not_terminated` fails.
     pub fn mark_ready(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1423,6 +1480,10 @@ impl PlannerState {
     /// Begins a planning epoch.
     ///
     /// This advances the epoch exactly once and marks the state as planning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: the state is stale and cannot be used for the requested operation; planning was requested while already planning; the state has been terminated; or when `ensure_not_terminated` or `checked_next` fails.
     pub fn begin_planning(&mut self) -> PlannerStateResult<PlanningEpoch> {
         self.ensure_not_terminated()?;
 
@@ -1458,6 +1519,10 @@ impl PlannerState {
     }
 
     /// Marks the current inputs as observationally changed but still usable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn mark_observational_change(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1469,6 +1534,10 @@ impl PlannerState {
     /// Marks the state stale.
     ///
     /// Any active plan is also marked stale in the retained plan history.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn mark_stale(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1486,6 +1555,10 @@ impl PlannerState {
     ///
     /// A snapshot replacement invalidates the current planning state until
     /// explicitly acknowledged by the caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn replace_snapshot(&mut self, snapshot: PlannerSnapshot) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1504,6 +1577,10 @@ impl PlannerState {
     ///
     /// This operation does not claim that the snapshot is correct; it records
     /// that the upstream orchestration layer has completed its validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn acknowledge_snapshot(&mut self, snapshot: PlannerSnapshot) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1520,6 +1597,10 @@ impl PlannerState {
     /// Records an incident identity.
     ///
     /// Incidents are retained according to caller-selected capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn record_incident(&mut self, incident: IncidentId) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1543,6 +1624,10 @@ impl PlannerState {
     /// Records a generated plan reference.
     ///
     /// This does not activate the plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: A plan refers to a different planning epoch; A plan refers to a different plan generation; the same plan was recorded twice; or when `ensure_not_terminated` fails.
     pub fn record_plan(&mut self, plan: StoredPlan) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1598,6 +1683,10 @@ impl PlannerState {
     }
 
     /// Activates an existing stored plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: the requested plan does not exist in retained state; another plan is already active; A plan cannot be activated from its current status; or when `ensure_not_terminated` or `find_plan_index` fails.
     pub fn activate_plan(&mut self, plan_id: &PlanId) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1644,6 +1733,10 @@ impl PlannerState {
     }
 
     /// Marks the active plan as executing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: an operation required an active plan but none exists; or when `ensure_not_terminated` fails.
     pub fn mark_plan_executing(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1658,6 +1751,10 @@ impl PlannerState {
     }
 
     /// Completes the active plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: an operation required an active plan but none exists; or when `ensure_not_terminated` fails.
     pub fn complete_active_plan(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1673,6 +1770,10 @@ impl PlannerState {
     }
 
     /// Fails the active plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: an operation required an active plan but none exists; or when `ensure_not_terminated` fails.
     pub fn fail_active_plan(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1688,6 +1789,10 @@ impl PlannerState {
     }
 
     /// Rejects the active plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: an operation required an active plan but none exists; or when `ensure_not_terminated` fails.
     pub fn reject_active_plan(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1703,6 +1808,10 @@ impl PlannerState {
     }
 
     /// Cancels the active plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: an operation required an active plan but none exists; or when `ensure_not_terminated` fails.
     pub fn cancel_active_plan(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1718,6 +1827,10 @@ impl PlannerState {
     }
 
     /// Records a recovery/planning attempt.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: A plan refers to a different planning epoch; the same attempt was recorded twice; or when `ensure_not_terminated` fails.
     pub fn record_attempt(&mut self, attempt: AttemptRecord) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1752,6 +1865,10 @@ impl PlannerState {
     }
 
     /// Updates a previously retained attempt.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] in these cases: attempt does not exist; or when `ensure_not_terminated`, `position` or `with_outcome` fails.
     pub fn update_attempt(
         &mut self,
         attempt_id: &AttemptId,
@@ -1768,9 +1885,7 @@ impl PlannerState {
                 attempt: attempt_id.clone(),
             })?;
 
-        let updated = self.attempts[index]
-            .with_outcome(outcome, reason)
-            .map_err(PlannerStateError::from)?;
+        let updated = self.attempts[index].with_outcome(outcome, reason)?;
 
         self.attempts[index] = updated;
 
@@ -1778,6 +1893,10 @@ impl PlannerState {
     }
 
     /// Marks the planner state as escalated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn escalate(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1789,6 +1908,10 @@ impl PlannerState {
     /// Terminates this planner state.
     ///
     /// A terminated state cannot be reused.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn terminate(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1802,6 +1925,10 @@ impl PlannerState {
     ///
     /// The hash/digest calculation belongs to the serialization/integrity
     /// subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn set_integrity(&mut self, integrity: StateIntegrity) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1814,6 +1941,10 @@ impl PlannerState {
     ///
     /// Persistence/integrity code should calculate a new value before durable
     /// storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerStateError`] when `ensure_not_terminated` fails.
     pub fn clear_integrity(&mut self) -> PlannerStateResult<()> {
         self.ensure_not_terminated()?;
 
@@ -1908,10 +2039,10 @@ impl PlannerState {
 // Immutable state snapshot
 // ============================================================================
 
-/// Immutable snapshot of PlannerState.
+/// Immutable snapshot of `PlannerState`.
 ///
 /// This is the object that should be passed to deterministic planning/replay
-/// code instead of exposing PlannerState's mutation surface.
+/// code instead of exposing `PlannerState`'s mutation surface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannerStateSnapshot {
     schema_version: u16,
@@ -1947,13 +2078,13 @@ impl PlannerStateSnapshot {
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
     /// Returns the session identity.
     #[must_use]
-    pub fn session_id(&self) -> &PlanningSessionId {
+    pub const fn session_id(&self) -> &PlanningSessionId {
         &self.session_id
     }
 
@@ -1983,19 +2114,19 @@ impl PlannerStateSnapshot {
 
     /// Returns the current planner snapshot.
     #[must_use]
-    pub fn snapshot(&self) -> &PlannerSnapshot {
+    pub const fn snapshot(&self) -> &PlannerSnapshot {
         &self.snapshot
     }
 
     /// Returns the active plan.
     #[must_use]
-    pub fn active_plan(&self) -> Option<&PlanId> {
+    pub const fn active_plan(&self) -> Option<&PlanId> {
         self.active_plan.as_ref()
     }
 
     /// Returns the previous plan.
     #[must_use]
-    pub fn previous_plan(&self) -> Option<&PlanId> {
+    pub const fn previous_plan(&self) -> Option<&PlanId> {
         self.previous_plan.as_ref()
     }
 
@@ -2025,7 +2156,7 @@ impl PlannerStateSnapshot {
 
     /// Returns integrity metadata.
     #[must_use]
-    pub fn integrity(&self) -> Option<&StateIntegrity> {
+    pub const fn integrity(&self) -> Option<&StateIntegrity> {
         self.integrity.as_ref()
     }
 }
@@ -2034,7 +2165,7 @@ impl PlannerStateSnapshot {
 // Errors
 // ============================================================================
 
-/// Errors produced by PlannerState.
+/// Errors produced by `PlannerState`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlannerStateError {
     /// An identifier or semantic value is invalid.
@@ -2238,7 +2369,7 @@ fn validate_identifier(kind: &'static str, value: &str) -> PlannerStateResult<()
 
 impl From<PlannerStateError> for std::io::Error {
     fn from(error: PlannerStateError) -> Self {
-        std::io::Error::new(std::io::ErrorKind::InvalidData, error.to_string())
+        Self::new(std::io::ErrorKind::InvalidData, error.to_string())
     }
 }
 

@@ -278,6 +278,18 @@ pub enum ResilienceErrorCode {
     /// A requested value cannot be represented by the host representation.
     RepresentationOverflow = 8,
 
+    /// An entry with the same identity is already registered.
+    AlreadyExists = 9,
+
+    /// No entry with the requested identity is registered.
+    NotFound = 10,
+
+    /// The operation conflicts with the entry's current lifecycle state.
+    StateConflict = 11,
+
+    /// A supplied definition failed validation.
+    Validation = 12,
+
     // -------------------------------------------------------------------------
     // Detection
     // -------------------------------------------------------------------------
@@ -668,6 +680,10 @@ impl ResilienceErrorCode {
             Self::InvalidState => "QR006",
             Self::ArithmeticOverflow => "QR007",
             Self::RepresentationOverflow => "QR008",
+            Self::AlreadyExists => "QR009",
+            Self::NotFound => "QR010",
+            Self::StateConflict => "QR011",
+            Self::Validation => "QR012",
 
             Self::DetectionFailed => "QR020",
             Self::InvalidDetectionInput => "QR021",
@@ -808,7 +824,10 @@ impl ResilienceErrorCode {
             | Self::InvariantViolation
             | Self::InvalidState
             | Self::ArithmeticOverflow
-            | Self::RepresentationOverflow => ResilienceErrorCategory::Validation,
+            | Self::RepresentationOverflow
+            | Self::AlreadyExists
+            | Self::NotFound
+            | Self::Validation => ResilienceErrorCategory::Validation,
 
             Self::DetectionFailed
             | Self::InvalidDetectionInput
@@ -902,6 +921,7 @@ impl ResilienceErrorCode {
             | Self::CheckpointStorageUnavailable => ResilienceErrorCategory::Checkpoint,
 
             Self::StateInconsistent
+            | Self::StateConflict
             | Self::ConcurrencyConflict
             | Self::SynchronizationFailed
             | Self::SynchronizationTimeout
@@ -1468,6 +1488,61 @@ impl ResilienceError {
             context: Vec::new(),
             source: None,
         }
+    }
+
+    /// An entry with the same identity is already registered.
+    #[must_use]
+    pub fn already_exists<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::AlreadyExists, message)
+    }
+
+    /// No entry with the requested identity is registered.
+    #[must_use]
+    pub fn not_found<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::NotFound, message)
+    }
+
+    /// The operation conflicts with the entry's current lifecycle state.
+    #[must_use]
+    pub fn state_conflict<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::StateConflict, message)
+    }
+
+    /// A supplied definition failed validation.
+    #[must_use]
+    pub fn validation<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::Validation, message)
+    }
+
+    /// The requested operation is not supported by the component.
+    #[must_use]
+    pub fn unsupported<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::CapabilityUnavailable, message)
+    }
+
+    /// A plan is structurally or semantically invalid.
+    #[must_use]
+    pub fn invalid_plan<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::InvalidPlan, message)
+    }
+
+    /// Information required by the operation is missing.
+    #[must_use]
+    pub fn missing_information<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::MissingInformation, message)
+    }
+
+    /// A value cannot be represented by the host representation.
+    #[must_use]
+    pub fn representation_overflow<M: Into<String>>(message: M) -> Self {
+        Self::new(ResilienceErrorCode::RepresentationOverflow, message)
+    }
+
+    /// Creates an error whose message is the code's stable name, for call
+    /// sites where the code alone says what went wrong.
+    #[must_use]
+    pub fn from_code(code: ResilienceErrorCode) -> Self {
+        Self::new(code, code.as_str())
     }
 
     /// Creates an error with an explicit severity.

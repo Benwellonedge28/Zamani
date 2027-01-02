@@ -120,8 +120,8 @@ use std::sync::Arc;
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use crate::quantum::resilience::mitigation::strategy::{
-    Applicability, MitigationStrategy, StrategyContext, StrategyDescriptor, StrategyEvaluation,
-    StrategyId, StrategyVersion,
+    MitigationStrategy, StrategyContext, StrategyDescriptor, StrategyEvaluation, StrategyId,
+    StrategyVersion,
 };
 
 // ============================================================================
@@ -170,7 +170,7 @@ pub struct StrategyKey {
 impl StrategyKey {
     /// Creates a strategy key from an existing canonical strategy identity.
     #[must_use]
-    pub fn new(id: StrategyId, version: StrategyVersion) -> Self {
+    pub const fn new(id: StrategyId, version: StrategyVersion) -> Self {
         Self { id, version }
     }
 
@@ -182,7 +182,7 @@ impl StrategyKey {
 
     /// Returns the strategy identifier.
     #[must_use]
-    pub fn id(&self) -> &StrategyId {
+    pub const fn id(&self) -> &StrategyId {
         &self.id
     }
 
@@ -283,6 +283,10 @@ impl StrategyRegistry {
     /// - the descriptor identity is captured from the implementation itself;
     /// - the registry never permits a caller to register an implementation
     ///   under an identity different from the implementation's descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when registration conflicts with an existing entry.
     pub fn register<S>(&mut self, strategy: S) -> ResilienceResult<StrategyKey>
     where
         S: MitigationStrategy + 'static,
@@ -294,6 +298,10 @@ impl StrategyRegistry {
     ///
     /// This is useful when a strategy is constructed by a dependency-injection
     /// or application/plugin boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validated_key` fails.
     pub fn register_arc(
         &mut self,
         strategy: Arc<dyn MitigationStrategy>,
@@ -320,6 +328,10 @@ impl StrategyRegistry {
     /// because the key is derived directly from its descriptor.
     ///
     /// Returns the previous implementation when one existed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the replacement is rejected.
     pub fn replace<S>(
         &mut self,
         strategy: S,
@@ -331,6 +343,10 @@ impl StrategyRegistry {
     }
 
     /// Explicitly replaces an already shared strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validated_key` or `ensure_identity` fails.
     pub fn replace_arc(
         &mut self,
         strategy: Arc<dyn MitigationStrategy>,
@@ -358,6 +374,10 @@ impl StrategyRegistry {
     /// The registry validates the currently stored descriptor before removal
     /// so an implementation whose identity has unexpectedly drifted cannot be
     /// silently removed under a false identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` fails.
     pub fn remove(&mut self, key: &StrategyKey) -> ResilienceResult<Arc<dyn MitigationStrategy>> {
         match self.strategies.get(key) {
             Some(strategy) => {
@@ -397,6 +417,10 @@ impl StrategyRegistry {
     ///
     /// The returned `Arc` is a cheap shared handle and does not expose mutable
     /// strategy state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` fails.
     pub fn get(&self, key: &StrategyKey) -> ResilienceResult<Arc<dyn MitigationStrategy>> {
         let strategy = self
             .strategies
@@ -420,6 +444,10 @@ impl StrategyRegistry {
     ///
     /// This creates a caller-owned collection. For very large registries,
     /// prefer `for_each_descriptor`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` fails.
     pub fn descriptors(&self) -> ResilienceResult<Vec<StrategyDescriptor>> {
         let mut descriptors = Vec::with_capacity(self.strategies.len());
 
@@ -434,6 +462,10 @@ impl StrategyRegistry {
     /// Streams descriptors without constructing one large descriptor vector.
     ///
     /// This is the preferred API when the registry is large.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` or `consumer` fails.
     pub fn for_each_descriptor<F>(&self, mut consumer: F) -> ResilienceResult<()>
     where
         F: FnMut(&StrategyKey, &StrategyDescriptor) -> ResilienceResult<()>,
@@ -458,6 +490,10 @@ impl StrategyRegistry {
     ///
     /// This is exposed primarily for internal composition and advanced
     /// registry tooling.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub(crate) fn iter_internal(&self) -> Iter<'_, StrategyKey, Arc<dyn MitigationStrategy>> {
         self.strategies.iter()
     }
@@ -467,6 +503,10 @@ impl StrategyRegistry {
     /// This is crate-visible rather than public because mutable access to
     /// strategy implementations would undermine the registry's identity
     /// invariant.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub(crate) fn iter_internal_mut(
         &mut self,
     ) -> IterMut<'_, StrategyKey, Arc<dyn MitigationStrategy>> {
@@ -486,6 +526,10 @@ impl StrategyRegistry {
     /// - determinism properties.
     ///
     /// Actual execution remains the responsibility of the mitigation executor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` fails.
     pub fn evaluate(
         &self,
         key: &StrategyKey,
@@ -511,6 +555,10 @@ impl StrategyRegistry {
     /// to retain all evaluations simultaneously.
     ///
     /// This is the preferred API for large registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` or `consumer` fails.
     pub fn evaluate_each<F>(
         &self,
         context: &StrategyContext,
@@ -536,6 +584,10 @@ impl StrategyRegistry {
     ///
     /// This is a convenience API. For very large registries or high-frequency
     /// adaptive execution, prefer `evaluate_each`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` fails.
     pub fn evaluate_all(
         &self,
         context: &StrategyContext,
@@ -559,6 +611,10 @@ impl StrategyRegistry {
     ///
     /// Family filtering remains a selection concern; this method exists only
     /// as an efficient registry query primitive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `ensure_identity` fails.
     pub fn evaluate_where<F>(
         &self,
         context: &StrategyContext,
@@ -593,6 +649,10 @@ impl StrategyRegistry {
     /// This does NOT select a winner.
     ///
     /// Selection remains owned by `mitigation/selection.rs` and policy/planning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn candidates(
         &self,
         context: &StrategyContext,
@@ -604,7 +664,7 @@ impl StrategyRegistry {
         .map(|evaluations| {
             evaluations
                 .into_iter()
-                .filter(|(_, evaluation)| evaluation.applicability().is_candidate())
+                .filter(|(_, evaluation)| evaluation.applicability.is_candidate())
                 .collect()
         })
     }
@@ -625,6 +685,7 @@ impl StrategyRegistry {
     }
 
     /// Returns the number of registered strategies belonging to a family.
+    #[must_use]
     pub fn count_family(
         &self,
         family: crate::quantum::resilience::mitigation::strategy::StrategyFamily,
@@ -670,12 +731,9 @@ impl StrategyRegistry {
         if actual_key != *expected {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::StateConflict,
-                format!(
-                    "registered strategy identity changed from '{}' to '{}'",
-                    expected, actual_key
-                ),
+                format!("registered strategy identity changed from '{expected}' to '{actual_key}'"),
             )
-            .with_context("strategy registry identity validation"));
+            .with_context("operation", "strategy registry identity validation"));
         }
 
         Ok(())
@@ -684,14 +742,14 @@ impl StrategyRegistry {
     fn already_exists(key: &StrategyKey) -> ResilienceError {
         ResilienceError::new(
             ResilienceErrorCode::AlreadyExists,
-            format!("strategy '{}' is already registered", key),
+            format!("strategy '{key}' is already registered"),
         )
     }
 
     fn not_found(key: &StrategyKey) -> ResilienceError {
         ResilienceError::new(
             ResilienceErrorCode::NotFound,
-            format!("strategy '{}' is not registered", key),
+            format!("strategy '{key}' is not registered"),
         )
     }
 
@@ -708,7 +766,7 @@ impl StrategyRegistry {
 ///
 /// This function intentionally performs no runtime work.
 #[allow(dead_code)]
-fn assert_strategy_contract<S>()
+const fn assert_strategy_contract<S>()
 where
     S: MitigationStrategy + 'static,
 {
@@ -815,7 +873,7 @@ mod tests {
             .register(second)
             .expect_err("duplicate must be rejected");
 
-        assert_eq!(error.code, ResilienceErrorCode::AlreadyExists);
+        assert_eq!(error.code(), ResilienceErrorCode::AlreadyExists);
     }
 
     #[test]
@@ -919,11 +977,11 @@ mod tests {
 
         let mut registry = registry;
 
-        let error = registry
-            .remove(&key)
-            .expect_err("missing strategy must fail");
+        let Err(error) = registry.remove(&key) else {
+            panic!("missing strategy must fail");
+        };
 
-        assert_eq!(error.code, ResilienceErrorCode::NotFound);
+        assert_eq!(error.code(), ResilienceErrorCode::NotFound);
     }
 
     #[test]

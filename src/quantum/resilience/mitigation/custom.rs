@@ -293,7 +293,11 @@ pub enum CustomParameterValue {
 
 impl CustomParameterValue {
     /// Creates a finite floating-point parameter.
-    pub fn float(value: f64) -> CustomMitigationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] in these cases: A floating-point custom parameter is not finite.
+    pub const fn float(value: f64) -> CustomMitigationResult<Self> {
         if !value.is_finite() {
             return Err(CustomMitigationError::NonFiniteFloatParameter);
         }
@@ -306,7 +310,7 @@ impl CustomParameterValue {
     /// The constructor guarantees that normal values are finite. The bit
     /// representation is retained exactly for deterministic identity.
     #[must_use]
-    pub fn as_float(&self) -> Option<f64> {
+    pub const fn as_float(&self) -> Option<f64> {
         match self {
             Self::FloatBits(bits) => Some(f64::from_bits(*bits)),
             _ => None,
@@ -337,6 +341,10 @@ pub struct CustomParameter {
 
 impl CustomParameter {
     /// Creates a validated named parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] in these cases: A parameter name is empty; A parameter name contains whitespace.
     pub fn new(
         name: impl Into<Arc<str>>,
         value: CustomParameterValue,
@@ -362,7 +370,7 @@ impl CustomParameter {
 
     /// Returns the parameter value.
     #[must_use]
-    pub fn value(&self) -> &CustomParameterValue {
+    pub const fn value(&self) -> &CustomParameterValue {
         &self.value
     }
 }
@@ -383,6 +391,10 @@ impl CustomParameters {
     /// Parameter names are sorted lexicographically and duplicate names are
     /// rejected. This makes equivalent configurations have the same canonical
     /// ordering regardless of insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] in these cases: A parameter name appears more than once.
     pub fn new<I>(parameters: I) -> CustomMitigationResult<Self>
     where
         I: IntoIterator<Item = CustomParameter>,
@@ -499,6 +511,14 @@ impl CustomMitigationDefinition {
     ///
     /// `family` is normalized to `StrategyFamily::Custom`; custom strategies
     /// must never impersonate one of Zamani's built-in mitigation families.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] in these cases: the custom strategy identifier is invalid; the custom strategy contains no declared semantic contract.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         id: impl Into<String>,
         version: StrategyVersion,
@@ -520,6 +540,7 @@ impl CustomMitigationDefinition {
         }
 
         let requirements = requirements.into();
+        let expected_overhead = expected_overhead.into();
 
         let requires_authorization = requires_explicit_authorization
             || requirements.iter().any(|requirement| {
@@ -544,7 +565,7 @@ impl CustomMitigationDefinition {
 
     /// Returns the immutable strategy descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &StrategyDescriptor {
+    pub const fn descriptor(&self) -> &StrategyDescriptor {
         &self.descriptor
     }
 
@@ -588,6 +609,10 @@ pub struct CustomMitigationPlan {
 
 impl CustomMitigationPlan {
     /// Creates a validated declarative plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] in these cases: the logical-qubit scope was explicitly supplied but is empty.
     pub fn new(
         definition: &CustomMitigationDefinition,
         scope: MitigationScope,
@@ -626,7 +651,11 @@ pub struct CustomMitigationStrategy {
 
 impl CustomMitigationStrategy {
     /// Creates a custom mitigation strategy.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] when the arguments are invalid.
+    pub const fn new(
         definition: CustomMitigationDefinition,
         parameters: CustomParameters,
     ) -> CustomMitigationResult<Self> {
@@ -637,6 +666,14 @@ impl CustomMitigationStrategy {
     }
 
     /// Creates a custom strategy directly from its descriptor inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] when the input is invalid.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn from_parts(
         id: impl Into<String>,
         version: StrategyVersion,
@@ -666,17 +703,21 @@ impl CustomMitigationStrategy {
 
     /// Returns the immutable definition.
     #[must_use]
-    pub fn definition(&self) -> &CustomMitigationDefinition {
+    pub const fn definition(&self) -> &CustomMitigationDefinition {
         &self.definition
     }
 
     /// Returns the immutable custom parameters.
     #[must_use]
-    pub fn parameters(&self) -> &CustomParameters {
+    pub const fn parameters(&self) -> &CustomParameters {
         &self.parameters
     }
 
     /// Builds a declarative execution plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomMitigationError`] when the input violates this function's preconditions.
     pub fn plan(&self, scope: MitigationScope) -> CustomMitigationResult<CustomMitigationPlan> {
         CustomMitigationPlan::new(&self.definition, scope, self.parameters.clone())
     }
@@ -743,12 +784,24 @@ impl CustomMitigationStrategy {
             }
         }
 
-        let applicability = if insufficient_information {
+        // Authorization is checked first, as in `evaluate_descriptor`: a
+        // strategy that needs explicit authorization is never applicable
+        // without it, however well the capabilities match.
+        let authorization_missing =
+            descriptor.requires_explicit_authorization && !context.policy_authorized;
+
+        if authorization_missing
+            && !missing.contains(&StrategyRequirement::ExplicitPolicyAuthorization)
+        {
+            missing.push(StrategyRequirement::ExplicitPolicyAuthorization);
+        }
+
+        let applicability = if authorization_missing {
+            Applicability::RequiresPolicyValidation
+        } else if insufficient_information {
             Applicability::InsufficientInformation
         } else if missing.is_empty() {
             Applicability::Applicable
-        } else if descriptor.requires_explicit_authorization && !context.policy_authorized {
-            Applicability::RequiresPolicyValidation
         } else {
             Applicability::RequiresCapabilityValidation
         };
@@ -927,12 +980,16 @@ mod tests {
 
     #[test]
     fn logical_qubit_scope_uses_canonical_ir_type() {
-        let qubit = crate::quantum::ir::qubit::QubitId::new(0)
-            .expect("canonical qubit identifier must be constructible");
+        let qubit = crate::quantum::ir::qubit::QubitId::new(0);
 
         let scope = MitigationScope::logical_qubits([qubit]);
 
-        assert_eq!(scope.logical_qubits_ref().map(|value| value.len()), Some(1));
+        assert_eq!(
+            scope
+                .logical_qubits_ref()
+                .map(<[crate::quantum::ir::quantum::qubit::QubitId]>::len),
+            Some(1)
+        );
     }
 
     #[test]

@@ -485,15 +485,21 @@ pub struct ReschedulingRequest {
 impl ReschedulingRequest {
     /// Creates a scheduling request from the canonical resilience adapter
     /// request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input is invalid.
     pub fn from_adaptation_request(request: &AdaptationRequest) -> ResilienceResult<Self> {
         if request.action_kind() != ActionKind::Reschedule {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         let scope = request.scope().cloned();
 
         if scope.is_none() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::MissingInformation,
             ));
         }
@@ -522,7 +528,7 @@ impl ReschedulingRequest {
 
     /// Returns the requested scope.
     #[must_use]
-    pub fn scope(&self) -> Option<&ActionScope> {
+    pub const fn scope(&self) -> Option<&ActionScope> {
         self.scope.as_ref()
     }
 
@@ -545,13 +551,19 @@ impl ReschedulingRequest {
     }
 
     /// Validates the scheduling request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ResilienceResult<()> {
         if self.generation.is_empty() || self.semantic_revision.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if self.scope.is_none() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::MissingInformation,
             ));
         }
@@ -587,6 +599,10 @@ pub struct ReschedulingCandidate {
 
 impl ReschedulingCandidate {
     /// Creates a candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         identity: impl Into<String>,
         generation: impl Into<String>,
@@ -598,7 +614,9 @@ impl ReschedulingCandidate {
         let semantic_revision = semantic_revision.into();
 
         if identity.is_empty() || generation.is_empty() || semantic_revision.is_empty() {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         Ok(Self {
@@ -657,7 +675,7 @@ pub struct ReschedulingOutcome {
 impl ReschedulingOutcome {
     /// Creates a prepared outcome.
     #[must_use]
-    pub fn prepared(candidate: ReschedulingCandidate) -> Self {
+    pub const fn prepared(candidate: ReschedulingCandidate) -> Self {
         Self {
             candidate,
             committed: false,
@@ -667,7 +685,7 @@ impl ReschedulingOutcome {
 
     /// Creates a committed outcome.
     #[must_use]
-    pub fn committed(candidate: ReschedulingCandidate, verification_required: bool) -> Self {
+    pub const fn committed(candidate: ReschedulingCandidate, verification_required: bool) -> Self {
         Self {
             candidate,
             committed: true,
@@ -677,7 +695,7 @@ impl ReschedulingOutcome {
 
     /// Returns the candidate.
     #[must_use]
-    pub fn candidate(&self) -> &ReschedulingCandidate {
+    pub const fn candidate(&self) -> &ReschedulingCandidate {
         &self.candidate
     }
 
@@ -731,18 +749,30 @@ pub trait ReschedulingEngine: Send + Sync + fmt::Debug {
     fn deterministic(&self) -> bool;
 
     /// Performs side-effect-free request validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn preflight(&self, request: &ReschedulingRequest) -> ResilienceResult<()>;
 
     /// Prepares a new schedule without committing it.
     ///
     /// The returned candidate MUST be bound to the supplied execution
     /// generation and semantic revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(&self, request: &ReschedulingRequest) -> ResilienceResult<ReschedulingOutcome>;
 
     /// Commits a previously prepared candidate.
     ///
     /// The implementation MUST reject or safely invalidate a candidate whose
     /// generation or semantic revision no longer matches the active state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &ReschedulingRequest,
@@ -752,6 +782,10 @@ pub trait ReschedulingEngine: Send + Sync + fmt::Debug {
     /// Performs engine-local verification of a prepared/committed candidate.
     ///
     /// This is not a replacement for the global resilience semantic verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         request: &ReschedulingRequest,
@@ -778,7 +812,7 @@ pub trait ReschedulingEngine: Send + Sync + fmt::Debug {
 pub struct ReschedulingAdapter<E> {
     id: AdapterId,
     version: AdapterVersion,
-    capabilities: AdapterCapabilities,
+    capabilities: AdaptationCapabilities,
     engine: Arc<E>,
     supported_actions: &'static [ActionKind],
 }
@@ -794,7 +828,7 @@ where
             .field("version", &self.version)
             .field("capabilities", &self.capabilities)
             .field("engine", &self.engine)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -804,6 +838,10 @@ where
 {
     /// Creates a production rescheduling adapter around an authoritative
     /// scheduling engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(engine: Arc<E>) -> ResilienceResult<Self> {
         let id = AdapterId::new(RESCHEDULING_ADAPTER_ID)?;
 
@@ -814,7 +852,7 @@ where
 
         Ok(Self {
             id,
-            version: AdapterVersion::new(RESCHEDULING_ADAPTER_SCHEMA_VERSION as u32, 0, 0),
+            version: AdapterVersion::new(u32::from(RESCHEDULING_ADAPTER_SCHEMA_VERSION), 0, 0),
             capabilities,
             engine,
             supported_actions: &[ActionKind::Reschedule],
@@ -823,11 +861,15 @@ where
 
     /// Returns the injected scheduling engine.
     #[must_use]
-    pub fn engine(&self) -> &Arc<E> {
+    pub const fn engine(&self) -> &Arc<E> {
         &self.engine
     }
 
     /// Converts the resilience request into the scheduler integration request.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn scheduling_request(
         &self,
         request: &AdaptationRequest,
@@ -842,11 +884,11 @@ where
         candidate: &ReschedulingCandidate,
     ) -> ResilienceResult<AdaptationCandidate> {
         if candidate.generation() != request.generation().as_str() {
-            return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision().as_str() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
@@ -861,6 +903,10 @@ where
     }
 
     /// Validates the scheduler outcome before exposing it to resilience.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_outcome(
         &self,
         request: &AdaptationRequest,
@@ -869,17 +915,17 @@ where
         let candidate = outcome.candidate();
 
         if candidate.generation() != request.generation().as_str() {
-            return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision().as_str() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
 
         if candidate.identity().is_empty() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ReschedulingFailed,
             ));
         }
@@ -894,7 +940,7 @@ where
         scheduling_request.validate()?;
 
         if request.deterministic_required() && !self.engine.deterministic() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
         }
@@ -928,19 +974,23 @@ where
         scheduling_request.validate()?;
 
         if candidate.action() != ActionKind::Reschedule {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
@@ -959,7 +1009,7 @@ where
         self.validate_outcome(request, &outcome)?;
 
         if !outcome.is_committed() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ReschedulingFailed,
             ));
         }
@@ -991,19 +1041,23 @@ where
         scheduling_request.validate()?;
 
         if candidate.action() != ActionKind::Reschedule {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
@@ -1022,7 +1076,7 @@ where
         self.validate_outcome(request, &outcome)?;
 
         if !outcome.is_committed() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ReschedulingFailed,
             ));
         }
@@ -1068,7 +1122,7 @@ where
         request: &AdaptationRequest,
     ) -> ResilienceResult<AdaptationResult> {
         if request.action_kind() != ActionKind::Reschedule {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CapabilityUnavailable,
             ));
         }
@@ -1082,7 +1136,7 @@ where
                 scheduling_request.validate()?;
 
                 if request.deterministic_required() && !self.engine.deterministic() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::CompatibilityFailure,
                     ));
                 }
@@ -1119,6 +1173,10 @@ where
 ///
 /// The returned adapter is ready to be inserted into the canonical
 /// `AdaptationAdapterSet` / resilience registry.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn adapter_handle<E>(engine: Arc<E>) -> ResilienceResult<AdaptationAdapterHandle>
 where
     E: ReschedulingEngine + 'static,
@@ -1134,13 +1192,19 @@ where
 ///
 /// This helper is useful to planners, registries and tests that need a
 /// side-effect-free validation boundary before selecting an adapter.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_rescheduling_request(request: &AdaptationRequest) -> ResilienceResult<()> {
     if request.action_kind() != ActionKind::Reschedule {
-        return Err(ResilienceError::new(ResilienceErrorCode::InvalidArgument));
+        return Err(ResilienceError::from_code(
+            ResilienceErrorCode::InvalidArgument,
+        ));
     }
 
     if request.scope().is_none() {
-        return Err(ResilienceError::new(
+        return Err(ResilienceError::from_code(
             ResilienceErrorCode::MissingInformation,
         ));
     }
@@ -1174,10 +1238,7 @@ mod tests {
             }
         }
 
-        fn candidate(
-            &self,
-            request: &ReschedulingRequest,
-        ) -> ResilienceResult<ReschedulingCandidate> {
+        fn candidate(request: &ReschedulingRequest) -> ResilienceResult<ReschedulingCandidate> {
             ReschedulingCandidate::new(
                 "test-schedule-candidate",
                 request.generation(),
@@ -1197,7 +1258,7 @@ mod tests {
         }
 
         fn prepare(&self, request: &ReschedulingRequest) -> ResilienceResult<ReschedulingOutcome> {
-            Ok(ReschedulingOutcome::prepared(self.candidate(request)?))
+            Ok(ReschedulingOutcome::prepared(Self::candidate(request)?))
         }
 
         fn commit(
@@ -1206,11 +1267,11 @@ mod tests {
             candidate: &ReschedulingCandidate,
         ) -> ResilienceResult<ReschedulingOutcome> {
             if candidate.generation() != request.generation() {
-                return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+                return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
             }
 
             if candidate.semantic_revision() != request.semantic_revision() {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::SemanticAdaptationViolation,
                 ));
             }
@@ -1224,7 +1285,7 @@ mod tests {
             candidate: &ReschedulingCandidate,
         ) -> ResilienceResult<ReschedulingOutcome> {
             if candidate.generation() != request.generation() {
-                return Err(ResilienceError::new(ResilienceErrorCode::PlanStale));
+                return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
             }
 
             Ok(ReschedulingOutcome::committed(candidate.clone(), false))
@@ -1232,6 +1293,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn request_requires_reschedule_action() {
         let generation =
             super::super::adapter::ExecutionGeneration::new("generation-1").expect("generation");
@@ -1239,19 +1304,27 @@ mod tests {
         let semantic_revision =
             super::super::adapter::SemanticRevision::new("semantic-1").expect("semantic revision");
 
-        let action = {
-            // The action construction itself belongs to planning/action.rs.
-            // This test intentionally exercises only request conversion once
-            // a valid action has been supplied by that canonical module.
-            //
-            // A concrete action-construction integration test belongs in the
-            // resilience integration-test suite.
-            let _ = generation;
-            let _ = semantic_revision;
-            return;
+        use crate::quantum::resilience::planning::action::{
+            ActionId, ActionReason, ActionScope, RecoveryAction,
         };
 
-        let _ = action;
+        let id = ActionId::new(1).expect("valid action id");
+
+        // A reroute is refused: only a reschedule converts.
+        let reroute =
+            RecoveryAction::reroute(id, ActionReason::RoutingInvalid, ActionScope::Execution)
+                .expect("valid reroute action");
+        let wrong = AdaptationRequest::new(reroute, generation.clone(), semantic_revision.clone());
+        assert!(ReschedulingRequest::from_adaptation_request(&wrong).is_err());
+
+        let reschedule =
+            RecoveryAction::reschedule(id, ActionReason::SchedulingInvalid, ActionScope::Execution)
+                .expect("valid reschedule action");
+        let right = AdaptationRequest::new(reschedule, generation, semantic_revision);
+        let converted =
+            ReschedulingRequest::from_adaptation_request(&right).expect("reschedule converts");
+
+        assert_eq!(converted.generation(), "generation-1");
     }
 
     #[test]

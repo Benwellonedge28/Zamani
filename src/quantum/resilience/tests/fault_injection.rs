@@ -147,16 +147,10 @@
 use std::collections::BTreeSet;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::resilience::model::fault::{
-    ProvenanceId,
-    ResilienceFault,
-};
+use crate::quantum::resilience::model::fault::{ProvenanceId, ResilienceFault};
 use crate::quantum::zqn::core::ids::FaultId;
 use crate::quantum::zqn::fault::fault::{
-    Fault as ZqnFault,
-    FaultClassification,
-    FaultEffect,
-    FaultLocation,
+    Fault as ZqnFault, FaultClassification, FaultEffect, FaultLocation,
 };
 
 // ============================================================================
@@ -180,7 +174,7 @@ enum InjectedResource {
 ///
 /// The case describes what should be injected; the canonical ZQN `Fault` is
 /// created only at the injection boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct FaultInjectionCase {
     /// Stable ordinal used to construct the caller-owned `FaultId`.
     ordinal: u64,
@@ -195,11 +189,7 @@ struct FaultInjectionCase {
 impl FaultInjectionCase {
     /// Creates a deterministic logical-resource case.
     #[must_use]
-    const fn logical(
-        ordinal: u64,
-        qubit: QubitId,
-        classification: FaultClassification,
-    ) -> Self {
+    const fn logical(ordinal: u64, qubit: QubitId, classification: FaultClassification) -> Self {
         Self {
             ordinal,
             resource: InjectedResource::Logical(qubit),
@@ -227,19 +217,15 @@ impl FaultInjectionCase {
     /// than creating a resilience-specific fault structure.
     fn into_canonical_fault(self) -> ZqnFault {
         let location = match self.resource {
-            InjectedResource::Logical(qubit) => {
-                FaultLocation::logical_qubit(qubit)
-            }
-            InjectedResource::Physical(qubit) => {
-                FaultLocation::physical_qubit(qubit)
-            }
+            InjectedResource::Logical(qubit) => FaultLocation::logical_qubit(qubit),
+            InjectedResource::Physical(qubit) => FaultLocation::physical_qubit(qubit),
         };
 
         ZqnFault::new(
             FaultId::new(self.ordinal),
-            location,
             self.classification,
-            FaultEffect::None,
+            location,
+            synthetic_effect(),
         )
         .expect("synthetic fault must satisfy the canonical ZQN constructor")
     }
@@ -253,14 +239,8 @@ impl FaultInjectionCase {
     /// Converts the test case into a resilience fault with deterministic
     /// provenance.
     #[must_use]
-    fn into_resilience_fault_with_provenance(
-        self,
-        provenance: ProvenanceId,
-    ) -> ResilienceFault {
-        ResilienceFault::with_provenance(
-            self.into_canonical_fault(),
-            provenance,
-        )
+    fn into_resilience_fault_with_provenance(self, provenance: ProvenanceId) -> ResilienceFault {
+        ResilienceFault::with_provenance(self.into_canonical_fault(), provenance)
     }
 }
 
@@ -277,7 +257,7 @@ impl FaultInjectionCase {
 /// generator imposing a fixed maximum.
 ///
 /// The generated sequence is deterministic for a given configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct FaultStream {
     start: u64,
     count: u64,
@@ -323,6 +303,10 @@ impl FaultStream {
     /// Returns the case at a logical stream offset.
     ///
     /// No allocation occurs.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn case_at(&self, offset: u64) -> Option<FaultInjectionCase> {
         if offset >= self.count {
             return None;
@@ -340,9 +324,9 @@ impl FaultStream {
     }
 
     /// Produces an iterator over the stream.
-    fn iter(self) -> FaultStreamIter {
+    fn iter(&self) -> FaultStreamIter {
         FaultStreamIter {
-            stream: self,
+            stream: self.clone(),
             offset: 0,
         }
     }
@@ -351,7 +335,7 @@ impl FaultStream {
 /// Iterator over a deterministic fault stream.
 ///
 /// This iterator does not allocate a collection containing the entire stream.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct FaultStreamIter {
     stream: FaultStream,
     offset: u64,
@@ -369,17 +353,11 @@ impl Iterator for FaultStreamIter {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let remaining = self
-            .stream
-            .count
-            .saturating_sub(self.offset);
+        let remaining = self.stream.count.saturating_sub(self.offset);
 
         let upper = usize::try_from(remaining).ok();
 
-        match upper {
-            Some(value) => (value, Some(value)),
-            None => (0, None),
-        }
+        upper.map_or((0, None), |value| (value, Some(value)))
     }
 }
 
@@ -402,11 +380,19 @@ fn canonical_fault(
 ) -> ZqnFault {
     ZqnFault::new(
         FaultId::new(id),
-        location,
         classification,
-        FaultEffect::None,
+        location,
+        synthetic_effect(),
     )
     .expect("test fault must be accepted by canonical ZQN validation")
+}
+
+/// Effect used for synthetic faults.
+///
+/// Every canonical classification accepts a technology-defined effect, so
+/// the generator can pick any classification without matching effects.
+fn synthetic_effect() -> FaultEffect {
+    FaultEffect::Custom("test.synthetic".to_owned())
 }
 
 fn resilience_fault(
@@ -414,11 +400,7 @@ fn resilience_fault(
     location: FaultLocation,
     classification: FaultClassification,
 ) -> ResilienceFault {
-    ResilienceFault::from_canonical(canonical_fault(
-        id,
-        location,
-        classification,
-    ))
+    ResilienceFault::from_canonical(canonical_fault(id, location, classification))
 }
 
 // ============================================================================
@@ -512,11 +494,9 @@ fn provenance_is_separate_from_canonical_fault_identity() {
         FaultClassification::Gate,
     );
 
-    let first =
-        ResilienceFault::with_provenance(canonical.clone(), ProvenanceId::new(100));
+    let first = ResilienceFault::with_provenance(canonical.clone(), ProvenanceId::new(100));
 
-    let second =
-        ResilienceFault::with_provenance(canonical, ProvenanceId::new(200));
+    let second = ResilienceFault::with_provenance(canonical, ProvenanceId::new(200));
 
     assert_eq!(first.fault_id(), second.fault_id());
     assert_ne!(first.provenance(), second.provenance());
@@ -531,8 +511,7 @@ fn provenance_does_not_modify_canonical_fault() {
         FaultClassification::Idle,
     );
 
-    let injected =
-        ResilienceFault::with_provenance(canonical.clone(), ProvenanceId::new(123));
+    let injected = ResilienceFault::with_provenance(canonical.clone(), ProvenanceId::new(123));
 
     assert_eq!(injected.canonical(), &canonical);
     assert_eq!(injected.provenance(), Some(ProvenanceId::new(123)));
@@ -569,19 +548,11 @@ fn every_current_canonical_classification_can_cross_resilience_boundary() {
 
 #[test]
 fn identical_injection_cases_are_deterministic() {
-    let first = FaultInjectionCase::logical(
-        101,
-        canonical_logical(13),
-        FaultClassification::Gate,
-    )
-    .into_resilience_fault();
+    let first = FaultInjectionCase::logical(101, canonical_logical(13), FaultClassification::Gate)
+        .into_resilience_fault();
 
-    let second = FaultInjectionCase::logical(
-        101,
-        canonical_logical(13),
-        FaultClassification::Gate,
-    )
-    .into_resilience_fault();
+    let second = FaultInjectionCase::logical(101, canonical_logical(13), FaultClassification::Gate)
+        .into_resilience_fault();
 
     assert_eq!(first, second);
     assert_eq!(first.canonical(), second.canonical());
@@ -589,13 +560,7 @@ fn identical_injection_cases_are_deterministic() {
 
 #[test]
 fn deterministic_stream_replays_identically() {
-    let stream = FaultStream::new(
-        1_000,
-        256,
-        17,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream = FaultStream::new(1_000, 256, 17, FaultClassification::Gate).expect("valid stream");
 
     let first: Vec<ResilienceFault> = stream
         .iter()
@@ -612,13 +577,8 @@ fn deterministic_stream_replays_identically() {
 
 #[test]
 fn deterministic_stream_does_not_depend_on_hash_iteration_order() {
-    let stream = FaultStream::new(
-        2_000,
-        512,
-        31,
-        FaultClassification::Measurement,
-    )
-    .expect("valid stream");
+    let stream =
+        FaultStream::new(2_000, 512, 31, FaultClassification::Measurement).expect("valid stream");
 
     let first: Vec<FaultId> = stream
         .iter()
@@ -695,13 +655,8 @@ fn same_fault_identity_but_different_semantics_do_not_get_collapsed() {
 
 #[test]
 fn empty_stream_is_valid() {
-    let stream = FaultStream::new(
-        0,
-        0,
-        0,
-        FaultClassification::Gate,
-    )
-    .expect("empty stream is valid");
+    let stream =
+        FaultStream::new(0, 0, 0, FaultClassification::Gate).expect("empty stream is valid");
 
     assert!(stream.is_empty());
     assert_eq!(stream.len(), 0);
@@ -710,27 +665,21 @@ fn empty_stream_is_valid() {
 
 #[test]
 fn non_empty_stream_requires_resources() {
-    let result = FaultStream::new(
-        0,
-        1,
-        0,
-        FaultClassification::Gate,
-    );
+    let result = FaultStream::new(0, 1, 0, FaultClassification::Gate);
 
     assert!(result.is_err());
 }
 
 #[test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn stream_is_bounded_by_requested_work_not_by_architectural_constants() {
     let requested = 4_096_u64;
 
-    let stream = FaultStream::new(
-        10_000,
-        requested,
-        257,
-        FaultClassification::Idle,
-    )
-    .expect("valid stream");
+    let stream =
+        FaultStream::new(10_000, requested, 257, FaultClassification::Idle).expect("valid stream");
 
     assert_eq!(stream.len(), requested);
 
@@ -741,13 +690,8 @@ fn stream_is_bounded_by_requested_work_not_by_architectural_constants() {
 
 #[test]
 fn stream_can_reuse_resources_without_reusing_fault_identity() {
-    let stream = FaultStream::new(
-        20_000,
-        1_000,
-        3,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream =
+        FaultStream::new(20_000, 1_000, 3, FaultClassification::Gate).expect("valid stream");
 
     let mut identities = BTreeSet::new();
     let mut resource_locations = BTreeSet::new();
@@ -755,12 +699,10 @@ fn stream_can_reuse_resources_without_reusing_fault_identity() {
     for case in stream.iter() {
         let fault = case.into_resilience_fault();
 
-        identities.insert(fault.fault_id());
+        let _ = identities.insert(fault.fault_id());
 
-        if let FaultLocation::LogicalQubit(qubit) =
-            fault.canonical().location()
-        {
-            resource_locations.insert(*qubit);
+        if let FaultLocation::LogicalQubit(qubit) = fault.canonical().location() {
+            let _ = resource_locations.insert(*qubit);
         }
     }
 
@@ -769,6 +711,10 @@ fn stream_can_reuse_resources_without_reusing_fault_identity() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn stream_does_not_require_one_fault_per_qubit() {
     let resource_count = 2_u64;
     let fault_count = 128_u64;
@@ -792,26 +738,16 @@ fn stream_does_not_require_one_fault_per_qubit() {
 
 #[test]
 fn stream_handles_zero_count_without_resource_allocation() {
-    let stream = FaultStream::new(
-        u64::MAX,
-        0,
-        0,
-        FaultClassification::Gate,
-    )
-    .expect("empty stream should not require resources");
+    let stream = FaultStream::new(u64::MAX, 0, 0, FaultClassification::Gate)
+        .expect("empty stream should not require resources");
 
     assert!(stream.is_empty());
 }
 
 #[test]
 fn stream_rejects_unrepresentable_fault_ordinal_progression() {
-    let stream = FaultStream::new(
-        u64::MAX,
-        2,
-        1,
-        FaultClassification::Gate,
-    )
-    .expect("configuration itself is valid");
+    let stream = FaultStream::new(u64::MAX, 2, 1, FaultClassification::Gate)
+        .expect("configuration itself is valid");
 
     let mut iterator = stream.iter();
 
@@ -821,13 +757,7 @@ fn stream_rejects_unrepresentable_fault_ordinal_progression() {
 
 #[test]
 fn case_at_rejects_offsets_outside_stream() {
-    let stream = FaultStream::new(
-        100,
-        4,
-        2,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream = FaultStream::new(100, 4, 2, FaultClassification::Gate).expect("valid stream");
 
     assert!(stream.case_at(0).is_some());
     assert!(stream.case_at(3).is_some());
@@ -840,19 +770,13 @@ fn case_at_rejects_offsets_outside_stream() {
 
 #[test]
 fn mixed_logical_and_physical_faults_remain_domain_distinct() {
-    let logical = FaultInjectionCase::logical(
-        40_001,
-        canonical_logical(8),
-        FaultClassification::Gate,
-    )
-    .into_resilience_fault();
+    let logical =
+        FaultInjectionCase::logical(40_001, canonical_logical(8), FaultClassification::Gate)
+            .into_resilience_fault();
 
-    let physical = FaultInjectionCase::physical(
-        40_002,
-        canonical_physical(8),
-        FaultClassification::Gate,
-    )
-    .into_resilience_fault();
+    let physical =
+        FaultInjectionCase::physical(40_002, canonical_physical(8), FaultClassification::Gate)
+            .into_resilience_fault();
 
     assert_ne!(
         logical.canonical().location(),
@@ -889,11 +813,7 @@ fn composite_location_can_cross_canonical_fault_boundary() {
         FaultLocation::physical_qubit(canonical_physical(7)),
     ]);
 
-    let fault = resilience_fault(
-        50_001,
-        location.clone(),
-        FaultClassification::Gate,
-    );
+    let fault = resilience_fault(50_001, location.clone(), FaultClassification::Gate);
 
     assert_eq!(fault.canonical().location(), &location);
 }
@@ -905,11 +825,7 @@ fn composite_location_preserves_logical_physical_distinction() {
         FaultLocation::physical_qubit(canonical_physical(9)),
     ]);
 
-    let fault = resilience_fault(
-        50_002,
-        location.clone(),
-        FaultClassification::Gate,
-    );
+    let fault = resilience_fault(50_002, location.clone(), FaultClassification::Gate);
 
     assert_eq!(fault.canonical().location(), &location);
 
@@ -928,37 +844,23 @@ fn composite_location_preserves_logical_physical_distinction() {
 
 #[test]
 fn provenance_can_be_attached_deterministically_to_streamed_faults() {
-    let stream = FaultStream::new(
-        60_000,
-        64,
-        8,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream = FaultStream::new(60_000, 64, 8, FaultClassification::Gate).expect("valid stream");
 
     let first: Vec<ResilienceFault> = stream
         .iter()
-        .map(|case| {
-            case.into_resilience_fault_with_provenance(
-                ProvenanceId::new(9_001),
-            )
-        })
+        .map(|case| case.into_resilience_fault_with_provenance(ProvenanceId::new(9_001)))
         .collect();
 
     let second: Vec<ResilienceFault> = stream
         .iter()
-        .map(|case| {
-            case.into_resilience_fault_with_provenance(
-                ProvenanceId::new(9_001),
-            )
-        })
+        .map(|case| case.into_resilience_fault_with_provenance(ProvenanceId::new(9_001)))
         .collect();
 
     assert_eq!(first, second);
 
-    assert!(first.iter().all(|fault| {
-        fault.provenance() == Some(ProvenanceId::new(9_001))
-    }));
+    assert!(first
+        .iter()
+        .all(|fault| { fault.provenance() == Some(ProvenanceId::new(9_001)) }));
 }
 
 // ============================================================================
@@ -967,13 +869,8 @@ fn provenance_can_be_attached_deterministically_to_streamed_faults() {
 
 #[test]
 fn fault_stream_can_be_canonicalized_without_hash_map_order() {
-    let stream = FaultStream::new(
-        70_000,
-        128,
-        16,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream =
+        FaultStream::new(70_000, 128, 16, FaultClassification::Gate).expect("valid stream");
 
     let mut faults: Vec<ResilienceFault> = stream
         .iter()
@@ -1040,10 +937,7 @@ fn canonical_fault_reference_trait_preserves_identity() {
         FaultClassification::Reset,
     );
 
-    assert_eq!(
-        fault.canonical_fault(),
-        fault.canonical()
-    );
+    assert_eq!(fault.canonical_fault(), fault.canonical());
 }
 
 // ============================================================================
@@ -1051,16 +945,15 @@ fn canonical_fault_reference_trait_preserves_identity() {
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn large_fault_stream_can_be_counted_without_materializing_all_faults() {
     let requested = 100_000_u64;
 
-    let stream = FaultStream::new(
-        90_000,
-        requested,
-        4_096,
-        FaultClassification::Idle,
-    )
-    .expect("valid stream");
+    let stream = FaultStream::new(90_000, requested, 4_096, FaultClassification::Idle)
+        .expect("valid stream");
 
     let count = stream.iter().count();
 
@@ -1069,13 +962,8 @@ fn large_fault_stream_can_be_counted_without_materializing_all_faults() {
 
 #[test]
 fn repeated_resource_faults_do_not_require_global_recovery_identity() {
-    let stream = FaultStream::new(
-        100_000,
-        512,
-        1,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream =
+        FaultStream::new(100_000, 512, 1, FaultClassification::Gate).expect("valid stream");
 
     let mut fault_ids = BTreeSet::new();
     let mut locations = BTreeSet::new();
@@ -1083,12 +971,10 @@ fn repeated_resource_faults_do_not_require_global_recovery_identity() {
     for case in stream.iter() {
         let fault = case.into_resilience_fault();
 
-        fault_ids.insert(fault.fault_id());
+        let _ = fault_ids.insert(fault.fault_id());
 
-        if let FaultLocation::LogicalQubit(qubit) =
-            fault.canonical().location()
-        {
-            locations.insert(*qubit);
+        if let FaultLocation::LogicalQubit(qubit) = fault.canonical().location() {
+            let _ = locations.insert(*qubit);
         }
     }
 
@@ -1116,10 +1002,7 @@ fn resource_identity_is_not_derived_from_fault_identity() {
 
     assert_ne!(first.fault_id(), second.fault_id());
 
-    assert_eq!(
-        first.canonical().location(),
-        second.canonical().location()
-    );
+    assert_eq!(first.canonical().location(), second.canonical().location());
 }
 
 #[test]
@@ -1175,28 +1058,17 @@ fn fault_injection_matrix_covers_resource_and_classification_dimensions() {
 
     let mut generated = 0_usize;
 
-    for (classification_index, classification) in
-        classifications.iter().cloned().enumerate()
-    {
-        for (resource_index, resource) in
-            logical_resources.iter().copied().enumerate()
-        {
+    for (classification_index, classification) in classifications.iter().cloned().enumerate() {
+        for (resource_index, resource) in logical_resources.iter().copied().enumerate() {
             let ordinal = (classification_index as u64)
                 .saturating_mul(1_000)
                 .saturating_add(resource_index as u64)
                 .saturating_add(1);
 
-            let fault = FaultInjectionCase::logical(
-                ordinal,
-                resource,
-                classification.clone(),
-            )
-            .into_resilience_fault();
+            let fault = FaultInjectionCase::logical(ordinal, resource, classification.clone())
+                .into_resilience_fault();
 
-            assert_eq!(
-                fault.canonical().classification(),
-                &classification
-            );
+            assert_eq!(fault.canonical().classification(), &classification);
 
             assert_eq!(
                 fault.canonical().location(),
@@ -1207,10 +1079,7 @@ fn fault_injection_matrix_covers_resource_and_classification_dimensions() {
         }
     }
 
-    assert_eq!(
-        generated,
-        classifications.len() * logical_resources.len()
-    );
+    assert_eq!(generated, classifications.len() * logical_resources.len());
 }
 
 // ============================================================================
@@ -1225,15 +1094,9 @@ fn canonical_qubit_types_are_the_types_used_by_injected_locations() {
     let logical_location = FaultLocation::logical_qubit(logical);
     let physical_location = FaultLocation::physical_qubit(physical);
 
-    assert_eq!(
-        logical_location,
-        FaultLocation::LogicalQubit(logical)
-    );
+    assert_eq!(logical_location, FaultLocation::LogicalQubit(logical));
 
-    assert_eq!(
-        physical_location,
-        FaultLocation::PhysicalQubit(physical)
-    );
+    assert_eq!(physical_location, FaultLocation::PhysicalQubit(physical));
 }
 
 #[test]
@@ -1250,13 +1113,8 @@ fn no_numeric_aliasing_between_logical_and_physical_locations() {
 
 #[test]
 fn stream_size_hint_is_exact_when_remaining_count_fits_usize() {
-    let stream = FaultStream::new(
-        140_000,
-        128,
-        16,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream =
+        FaultStream::new(140_000, 128, 16, FaultClassification::Gate).expect("valid stream");
 
     let iterator = stream.iter();
 
@@ -1265,13 +1123,7 @@ fn stream_size_hint_is_exact_when_remaining_count_fits_usize() {
 
 #[test]
 fn stream_iterator_is_finite_for_requested_count() {
-    let stream = FaultStream::new(
-        150_000,
-        37,
-        7,
-        FaultClassification::Gate,
-    )
-    .expect("valid stream");
+    let stream = FaultStream::new(150_000, 37, 7, FaultClassification::Gate).expect("valid stream");
 
     let mut iterator = stream.iter();
 
@@ -1288,25 +1140,15 @@ fn stream_iterator_is_finite_for_requested_count() {
 
 #[test]
 fn zero_work_requires_no_resource_domain() {
-    let stream = FaultStream::new(
-        160_000,
-        0,
-        0,
-        FaultClassification::Measurement,
-    )
-    .expect("zero work must not require resources");
+    let stream = FaultStream::new(160_000, 0, 0, FaultClassification::Measurement)
+        .expect("zero work must not require resources");
 
     assert_eq!(stream.iter().count(), 0);
 }
 
 #[test]
 fn non_zero_work_with_zero_resources_is_rejected() {
-    let result = FaultStream::new(
-        160_001,
-        1,
-        0,
-        FaultClassification::Measurement,
-    );
+    let result = FaultStream::new(160_001, 1, 0, FaultClassification::Measurement);
 
     assert!(result.is_err());
 }
@@ -1323,26 +1165,14 @@ fn end_to_end_fault_injection_preserves_identity_location_and_classification() {
             canonical_logical(0),
             FaultClassification::Preparation,
         ),
-        FaultInjectionCase::logical(
-            170_002,
-            canonical_logical(1),
-            FaultClassification::Gate,
-        ),
-        FaultInjectionCase::physical(
-            170_003,
-            canonical_physical(2),
-            FaultClassification::Reset,
-        ),
+        FaultInjectionCase::logical(170_002, canonical_logical(1), FaultClassification::Gate),
+        FaultInjectionCase::physical(170_003, canonical_physical(2), FaultClassification::Reset),
         FaultInjectionCase::physical(
             170_004,
             canonical_physical(3),
             FaultClassification::Measurement,
         ),
-        FaultInjectionCase::logical(
-            170_005,
-            canonical_logical(4),
-            FaultClassification::Idle,
-        ),
+        FaultInjectionCase::logical(170_005, canonical_logical(4), FaultClassification::Idle),
     ];
 
     for case in cases {
@@ -1350,12 +1180,8 @@ fn end_to_end_fault_injection_preserves_identity_location_and_classification() {
         let expected_classification = case.classification.clone();
 
         let expected_location = match case.resource {
-            InjectedResource::Logical(qubit) => {
-                FaultLocation::logical_qubit(qubit)
-            }
-            InjectedResource::Physical(qubit) => {
-                FaultLocation::physical_qubit(qubit)
-            }
+            InjectedResource::Logical(qubit) => FaultLocation::logical_qubit(qubit),
+            InjectedResource::Physical(qubit) => FaultLocation::physical_qubit(qubit),
         };
 
         let injected = case.into_resilience_fault();
@@ -1367,10 +1193,7 @@ fn end_to_end_fault_injection_preserves_identity_location_and_classification() {
             &expected_classification
         );
 
-        assert_eq!(
-            injected.canonical().location(),
-            &expected_location
-        );
+        assert_eq!(injected.canonical().location(), &expected_location);
 
         assert!(injected.validate().is_ok());
     }

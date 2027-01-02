@@ -424,6 +424,10 @@ pub struct NoiseFactor(f64);
 
 impl NoiseFactor {
     /// Creates a validated noise factor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] in these cases: A noise factor was NaN or infinite; A noise factor is below the physical ZNE baseline.
     pub fn new(value: f64) -> ZeroNoiseResult<Self> {
         if !value.is_finite() {
             return Err(ZeroNoiseError::NonFiniteNoiseFactor { index: 0, value });
@@ -466,11 +470,19 @@ pub struct NoiseFactors {
 
 impl NoiseFactors {
     /// Creates a validated noise-factor collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] in these cases: A noise factor was NaN or infinite; A noise factor is below the physical ZNE baseline; two noise factors are equal; factors are not strictly increasing; no noise factors were supplied.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn new<I>(values: I) -> ZeroNoiseResult<Self>
     where
         I: IntoIterator<Item = f64>,
     {
-        let mut factors = Vec::new();
+        let mut factors: Vec<NoiseFactor> = Vec::new();
 
         for (index, value) in values.into_iter().enumerate() {
             if !value.is_finite() {
@@ -535,13 +547,16 @@ impl NoiseFactors {
     }
 
     /// Returns the raw factor values.
-    #[must_use]
     pub fn values(&self) -> impl Iterator<Item = f64> + '_ {
-        self.values.iter().map(NoiseFactor::value)
+        self.values.iter().map(|factor| factor.value())
     }
 
     /// Returns whether the factor set contains the baseline factor exactly.
     #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn contains_baseline(&self) -> bool {
         self.values
             .first()
@@ -648,6 +663,10 @@ impl Extrapolator {
 
     /// Returns the minimum number of observations required.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn minimum_observations(self) -> usize {
         match self {
             Self::Linear => 2,
@@ -656,7 +675,7 @@ impl Extrapolator {
         }
     }
 
-    fn validate(self) -> ZeroNoiseResult<()> {
+    const fn validate(self) -> ZeroNoiseResult<()> {
         if let Self::Polynomial { degree } = self {
             if degree == 0 {
                 return Err(ZeroNoiseError::InvalidPolynomialDegree { degree });
@@ -692,7 +711,11 @@ pub struct NoiseScaledObservation {
 
 impl NoiseScaledObservation {
     /// Creates an observation without uncertainty metadata.
-    pub fn new(noise_factor: NoiseFactor, value: f64) -> ZeroNoiseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] in these cases: an observation contains a non-finite value.
+    pub const fn new(noise_factor: NoiseFactor, value: f64) -> ZeroNoiseResult<Self> {
         if !value.is_finite() {
             return Err(ZeroNoiseError::NonFiniteObservation { index: 0, value });
         }
@@ -705,6 +728,10 @@ impl NoiseScaledObservation {
     }
 
     /// Adds a standard-error estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] in these cases: uncertainty data was invalid.
     pub fn with_standard_error(mut self, standard_error: f64) -> ZeroNoiseResult<Self> {
         if !standard_error.is_finite() || standard_error < 0.0 {
             return Err(ZeroNoiseError::InvalidUncertainty {
@@ -804,6 +831,10 @@ pub struct ZeroNoiseExecutionPlan {
 
 impl ZeroNoiseExecutionPlan {
     /// Creates a validated execution plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] in these cases: extrapolation requires more observations than were supplied; A configuration violates a semantic invariant; strategy identifier could not be constructed; or when `validate` fails.
     pub fn new(
         amplifier: NoiseAmplifier,
         noise_factors: NoiseFactors,
@@ -866,6 +897,10 @@ pub trait ZeroNoiseExtrapolator: Send + Sync {
     fn minimum_observations(&self) -> usize;
 
     /// Extrapolates an observable toward zero noise.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] when the input violates this function's preconditions.
     fn extrapolate(
         &self,
         observations: &[NoiseScaledObservation],
@@ -887,7 +922,7 @@ pub trait ZeroNoiseExtrapolator: Send + Sync {
 pub struct LinearExtrapolator;
 
 impl ZeroNoiseExtrapolator for LinearExtrapolator {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "linear"
     }
 
@@ -895,6 +930,10 @@ impl ZeroNoiseExtrapolator for LinearExtrapolator {
         2
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn extrapolate(
         &self,
         observations: &[NoiseScaledObservation],
@@ -939,7 +978,7 @@ impl ZeroNoiseExtrapolator for LinearExtrapolator {
 pub struct RichardsonExtrapolator;
 
 impl ZeroNoiseExtrapolator for RichardsonExtrapolator {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "richardson"
     }
 
@@ -947,6 +986,10 @@ impl ZeroNoiseExtrapolator for RichardsonExtrapolator {
         2
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn extrapolate(
         &self,
         observations: &[NoiseScaledObservation],
@@ -1010,7 +1053,11 @@ pub struct PolynomialExtrapolator {
 
 impl PolynomialExtrapolator {
     /// Creates a polynomial extrapolator.
-    pub fn new(degree: usize) -> ZeroNoiseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] in these cases: an extrapolator received an invalid degree.
+    pub const fn new(degree: usize) -> ZeroNoiseResult<Self> {
         if degree == 0 {
             return Err(ZeroNoiseError::InvalidPolynomialDegree { degree });
         }
@@ -1084,6 +1131,10 @@ impl ZeroNoiseExtrapolation {
     /// Creates a ZNE strategy with the supplied execution configuration.
     ///
     /// The strategy does not execute anything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] when `build_descriptor` fails.
     pub fn new(
         amplifier: NoiseAmplifier,
         noise_factors: NoiseFactors,
@@ -1102,6 +1153,10 @@ impl ZeroNoiseExtrapolation {
     /// factors.
     ///
     /// No scale-factor defaults are embedded in the production strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] when the input violates this function's preconditions.
     pub fn linear(
         amplifier: NoiseAmplifier,
         noise_factors: NoiseFactors,
@@ -1116,6 +1171,10 @@ impl ZeroNoiseExtrapolation {
     }
 
     /// Creates a Richardson ZNE strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] when the input violates this function's preconditions.
     pub fn richardson(
         amplifier: NoiseAmplifier,
         noise_factors: NoiseFactors,
@@ -1131,18 +1190,22 @@ impl ZeroNoiseExtrapolation {
 
     /// Returns the immutable execution plan.
     #[must_use]
-    pub fn plan(&self) -> &ZeroNoiseExecutionPlan {
+    pub const fn plan(&self) -> &ZeroNoiseExecutionPlan {
         &self.plan
     }
 
     /// Returns the strategy descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &StrategyDescriptor {
+    pub const fn descriptor(&self) -> &StrategyDescriptor {
         &self.descriptor
     }
 
     /// Extrapolates observations according to this strategy's configured
     /// extrapolator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZeroNoiseError`] when the input violates this function's preconditions.
     pub fn extrapolate(
         &self,
         observations: &[NoiseScaledObservation],
@@ -1168,6 +1231,10 @@ impl ZeroNoiseExtrapolation {
         self.plan.amplifier
     }
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn build_descriptor(plan: &ZeroNoiseExecutionPlan) -> ZeroNoiseResult<StrategyDescriptor> {
         let id = StrategyId::new(ZERO_NOISE_STRATEGY_ID)
             .map_err(|_| ZeroNoiseError::InvalidStrategyIdentity)?;
@@ -1235,7 +1302,7 @@ impl ZeroNoiseExtrapolation {
 
         Ok(StrategyDescriptor {
             id,
-            strategy_version: plan.strategy_version,
+            version: plan.strategy_version,
             family: StrategyFamily::ZeroNoiseExtrapolation,
             phase: StrategyPhase::CrossPhase,
             description: Arc::from(
@@ -1260,7 +1327,7 @@ impl MitigationStrategy for ZeroNoiseExtrapolation {
             context,
         );
 
-        if !matches!(evaluation.applicability(), Applicability::Applicable) {
+        if !matches!(evaluation.applicability, Applicability::Applicable) {
             return evaluation;
         }
 
@@ -1312,7 +1379,7 @@ impl StrategyDescriptorEvaluation for StrategyDescriptor {
         StrategyEvaluation::new(
             descriptor,
             Applicability::RequiresCapabilityValidation,
-            descriptor.requirements().to_vec(),
+            descriptor.requirements.to_vec(),
         )
     }
 }
@@ -1321,6 +1388,10 @@ impl StrategyDescriptorEvaluation for StrategyDescriptor {
 // Validation helpers
 // =============================================================================
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn validate_observations(
     observations: &[NoiseScaledObservation],
     minimum: usize,
@@ -1380,6 +1451,10 @@ fn validate_observations(
     Ok(())
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn propagate_linear_uncertainty(
     first: NoiseScaledObservation,
     second: NoiseScaledObservation,
@@ -1408,7 +1483,7 @@ fn propagate_linear_uncertainty(
     Some(variance.sqrt())
 }
 
-fn overhead_for_execution_count(count: usize) -> OverheadLevel {
+const fn overhead_for_execution_count(count: usize) -> OverheadLevel {
     match count {
         0 | 1 => OverheadLevel::None,
         2 => OverheadLevel::Low,
@@ -1421,7 +1496,7 @@ fn overhead_for_execution_count(count: usize) -> OverheadLevel {
 ///
 /// Unknown degrees use a stable process-local fallback string. The public
 /// `Extrapolator::as_str` remains the canonical serialization representation.
-fn polynomial_identifier(degree: usize) -> &'static str {
+const fn polynomial_identifier(degree: usize) -> &'static str {
     match degree {
         1 => "polynomial_degree_1",
         2 => "polynomial_degree_2",
@@ -1494,6 +1569,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn linear_extrapolation_recovers_zero_intercept() {
         let factors = NoiseFactors::new([1.0, 2.0, 3.0]).expect("valid factors");
 
@@ -1514,6 +1593,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn richardson_extrapolation_recovers_polynomial_intercept() {
         let factors = NoiseFactors::new([1.0, 2.0, 3.0]).expect("valid factors");
 

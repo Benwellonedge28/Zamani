@@ -193,9 +193,10 @@ use super::degradation::Degradation;
 /// without creating a second qubit identity type.
 ///
 /// Physical placement is not represented here.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CapabilityScope {
     /// Capability applies to the complete execution target.
+    #[default]
     Global,
 
     /// Capability applies to one logical qubit.
@@ -217,6 +218,10 @@ impl CapabilityScope {
     /// The input is sorted and duplicate qubits are removed.
     ///
     /// An empty collection is rejected because it has no meaningful scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] in these cases: A logical-qubit collection was empty.
     pub fn logical_qubits<I>(qubits: I) -> Result<Self, CapabilityStateError>
     where
         I: IntoIterator<Item = QubitId>,
@@ -255,12 +260,6 @@ impl CapabilityScope {
             Self::LogicalQubits(qubits) => Some(qubits),
             _ => None,
         }
-    }
-}
-
-impl Default for CapabilityScope {
-    fn default() -> Self {
-        Self::Global
     }
 }
 
@@ -330,7 +329,7 @@ pub struct CapabilityCapacity {
 impl CapabilityCapacity {
     /// Creates a capacity with a known usable amount and no total.
     #[must_use]
-    pub const fn usable(usable: ResourceQuantity) -> Self {
+    pub const fn with_usable(usable: ResourceQuantity) -> Self {
         Self {
             usable,
             total: None,
@@ -340,7 +339,11 @@ impl CapabilityCapacity {
     /// Creates a capacity with usable and total quantities.
     ///
     /// When both quantities are finite, `usable` must not exceed `total`.
-    pub fn with_total(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] in these cases: usable capacity exceeds declared total capacity.
+    pub const fn with_total(
         usable: ResourceQuantity,
         total: ResourceQuantity,
     ) -> Result<Self, CapabilityStateError> {
@@ -400,19 +403,19 @@ pub struct CapabilityKey {
 impl CapabilityKey {
     /// Creates a capability key.
     #[must_use]
-    pub fn new(id: CapabilityId, scope: CapabilityScope) -> Self {
+    pub const fn new(id: CapabilityId, scope: CapabilityScope) -> Self {
         Self { id, scope }
     }
 
     /// Returns the canonical capability identifier.
     #[must_use]
-    pub fn id(&self) -> &CapabilityId {
+    pub const fn id(&self) -> &CapabilityId {
         &self.id
     }
 
     /// Returns the resilience scope.
     #[must_use]
-    pub fn scope(&self) -> &CapabilityScope {
+    pub const fn scope(&self) -> &CapabilityScope {
         &self.scope
     }
 }
@@ -452,6 +455,10 @@ impl EffectiveCapability {
     ///
     /// Validation ensures that an unavailable capability cannot simultaneously
     /// advertise usable capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] in these cases: an unavailable capability advertised usable capacity; A capability marked available simultaneously contained degradation.
     pub fn new(
         id: CapabilityId,
         scope: CapabilityScope,
@@ -486,6 +493,10 @@ impl EffectiveCapability {
     }
 
     /// Creates an unrestricted available capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] when the input violates this function's preconditions.
     pub fn available(
         id: CapabilityId,
         scope: CapabilityScope,
@@ -503,6 +514,10 @@ impl EffectiveCapability {
     }
 
     /// Creates an unavailable capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] when the input violates this function's preconditions.
     pub fn unavailable(
         id: CapabilityId,
         scope: CapabilityScope,
@@ -521,19 +536,27 @@ impl EffectiveCapability {
 
     /// Returns the canonical capability identifier.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn id(&self) -> &CapabilityId {
         self.key.id()
     }
 
     /// Returns the capability scope.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn scope(&self) -> &CapabilityScope {
         self.key.scope()
     }
 
     /// Returns the capability key.
     #[must_use]
-    pub fn key(&self) -> &CapabilityKey {
+    pub const fn key(&self) -> &CapabilityKey {
         &self.key
     }
 
@@ -563,7 +586,7 @@ impl EffectiveCapability {
 
     /// Returns the degradation record, if one exists.
     #[must_use]
-    pub fn degradation(&self) -> Option<&Degradation> {
+    pub const fn degradation(&self) -> Option<&Degradation> {
         self.degradation.as_ref()
     }
 
@@ -587,13 +610,17 @@ impl EffectiveCapability {
 
     /// Returns whether the capability satisfies a version constraint.
     #[must_use]
-    pub const fn matches_version(&self, constraint: VersionConstraint) -> bool {
+    pub fn matches_version(&self, constraint: VersionConstraint) -> bool {
         constraint.matches(self.version)
     }
 
     /// Returns a copy with a new effective state.
     ///
     /// The canonical capability identity/version remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] when the value is rejected.
     pub fn with_effective_state(
         self,
         effective_support: EffectiveSupport,
@@ -724,6 +751,10 @@ impl CapabilityProfile {
     ///
     /// The caller supplies the new effective state. This module deliberately
     /// does not decide *why* the state changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] in these cases: an update referenced a capability absent from the profile; or when `with_effective_state` fails.
     pub fn update(
         &mut self,
         key: &CapabilityKey,
@@ -753,6 +784,10 @@ impl CapabilityProfile {
     /// This checks internal invariants but deliberately does not decide whether
     /// the profile is sufficient for a particular program. That decision
     /// belongs to `planning::feasibility`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityStateError`] when `validate_capability` fails.
     pub fn validate(&self) -> Result<(), CapabilityStateError> {
         for capability in self.capabilities.values() {
             validate_capability(capability)?;
@@ -837,14 +872,13 @@ pub fn check_capability(
 // =============================================================================
 
 fn validate_capability(capability: &EffectiveCapability) -> Result<(), CapabilityStateError> {
-    if capability.is_unavailable() {
-        if capability
+    if capability.is_unavailable()
+        && capability
             .capacity()
             .and_then(CapabilityCapacity::usable_finite)
             .is_some_and(|value| value > 0)
-        {
-            return Err(CapabilityStateError::UnavailableHasUsableCapacity);
-        }
+    {
+        return Err(CapabilityStateError::UnavailableHasUsableCapacity);
     }
 
     if capability.is_usable() && capability.support() == CapabilitySupport::Unsupported {
@@ -964,16 +998,13 @@ mod tests {
 
     #[test]
     fn logical_qubit_scope_is_normalized() {
-        let scope = CapabilityScope::logical_qubits([
-            QubitId::from(3_u64),
-            QubitId::from(1_u64),
-            QubitId::from(3_u64),
-        ])
-        .expect("non-empty scope");
+        let scope =
+            CapabilityScope::logical_qubits([QubitId::new(3), QubitId::new(1), QubitId::new(3)])
+                .expect("non-empty scope");
 
         assert_eq!(
             scope.as_logical_qubits(),
-            Some(&[QubitId::from(1_u64), QubitId::from(3_u64)][..])
+            Some(&[QubitId::new(1), QubitId::new(3)][..])
         );
     }
 

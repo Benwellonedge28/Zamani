@@ -174,7 +174,7 @@ use std::sync::Arc;
 use crate::quantum::resilience::errors::ResilienceError;
 
 use super::action::RecoveryAction;
-use super::cost::RecoveryCost;
+use super::cost::PlanCost;
 
 // ============================================================================
 // Schema identity
@@ -212,11 +212,13 @@ impl PlanVersion {
     /// Creates a plan version.
     ///
     /// Version zero is valid and may be used by a caller as the first version.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the numeric version.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -244,6 +246,10 @@ impl PlanId {
     /// Creates a plan identity from an already validated identifier.
     ///
     /// The planner should normally derive this from canonical plan content.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -263,6 +269,7 @@ impl PlanId {
     }
 
     /// Returns the stable textual representation.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_ref()
     }
@@ -286,6 +293,10 @@ pub struct IncidentRef(Arc<str>);
 
 impl IncidentRef {
     /// Creates an incident reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -299,6 +310,7 @@ impl IncidentRef {
     }
 
     /// Returns the incident identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_ref()
     }
@@ -332,6 +344,10 @@ pub struct SnapshotRef(Arc<str>);
 
 impl SnapshotRef {
     /// Creates a snapshot reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -345,6 +361,7 @@ impl SnapshotRef {
     }
 
     /// Returns the snapshot identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_ref()
     }
@@ -366,9 +383,10 @@ impl fmt::Display for SnapshotRef {
 /// by the recovery/state subsystem.
 ///
 /// This enum describes the plan lifecycle semantics; it does not mutate plans.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PlanState {
     /// Plan has been constructed but not activated.
+    #[default]
     Draft,
 
     /// Plan passed validation and is eligible for activation.
@@ -401,9 +419,10 @@ pub enum PlanState {
 // ============================================================================
 
 /// Explicit validity state of a plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PlanValidity {
     /// Plan has not yet been validated.
+    #[default]
     Unvalidated,
 
     /// All currently supplied validation requirements passed.
@@ -445,6 +464,10 @@ pub struct PlanPrecondition {
 
 impl PlanPrecondition {
     /// Creates a precondition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         key: impl Into<Arc<str>>,
         requirement: impl Into<Arc<str>>,
@@ -468,11 +491,13 @@ impl PlanPrecondition {
     }
 
     /// Returns the semantic key.
+    #[must_use]
     pub fn key(&self) -> &str {
         self.key.as_ref()
     }
 
     /// Returns the required condition.
+    #[must_use]
     pub fn requirement(&self) -> &str {
         self.requirement.as_ref()
     }
@@ -500,6 +525,10 @@ pub struct ExpectedEffect {
 
 impl ExpectedEffect {
     /// Creates an expected effect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         key: impl Into<Arc<str>>,
         description: impl Into<Arc<str>>,
@@ -523,11 +552,13 @@ impl ExpectedEffect {
     }
 
     /// Returns the semantic key.
+    #[must_use]
     pub fn key(&self) -> &str {
         self.key.as_ref()
     }
 
     /// Returns the expected effect description.
+    #[must_use]
     pub fn description(&self) -> &str {
         self.description.as_ref()
     }
@@ -558,6 +589,10 @@ pub enum VerificationLevel {
 
 /// Declarative verification requirements for a plan.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct VerificationRequirements {
     /// Minimum verification level.
     level: VerificationLevel,
@@ -577,6 +612,11 @@ pub struct VerificationRequirements {
 
 impl VerificationRequirements {
     /// Creates verification requirements.
+    #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         level: VerificationLevel,
         semantic_preservation: bool,
@@ -595,31 +635,37 @@ impl VerificationRequirements {
 
     /// Strict full verification suitable for plans whose result must not be
     /// accepted without semantic verification.
+    #[must_use]
     pub const fn strict() -> Self {
         Self::new(VerificationLevel::Full, true, true, true, true)
     }
 
     /// Returns the minimum verification level.
+    #[must_use]
     pub const fn level(&self) -> VerificationLevel {
         self.level
     }
 
     /// Whether semantic preservation is required.
+    #[must_use]
     pub const fn semantic_preservation(&self) -> bool {
         self.semantic_preservation
     }
 
     /// Whether complete provenance is required.
+    #[must_use]
     pub const fn provenance_complete(&self) -> bool {
         self.provenance_complete
     }
 
     /// Whether capability freshness must be checked.
+    #[must_use]
     pub const fn capability_freshness(&self) -> bool {
         self.capability_freshness
     }
 
     /// Whether resource freshness must be checked.
+    #[must_use]
     pub const fn resource_freshness(&self) -> bool {
         self.resource_freshness
     }
@@ -649,6 +695,10 @@ pub struct RollbackRef {
 
 impl RollbackRef {
     /// Creates a rollback reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(strategy: impl Into<Arc<str>>, required: bool) -> Result<Self, ResilienceError> {
         let strategy = strategy.into();
 
@@ -662,11 +712,13 @@ impl RollbackRef {
     }
 
     /// Returns the rollback strategy identity.
+    #[must_use]
     pub fn strategy(&self) -> &str {
         self.strategy.as_ref()
     }
 
     /// Returns whether rollback is mandatory.
+    #[must_use]
     pub const fn required(&self) -> bool {
         self.required
     }
@@ -716,6 +768,10 @@ pub struct PlanProvenance {
 impl PlanProvenance {
     /// Creates provenance with the mandatory capability snapshot and planner
     /// identities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         capability_snapshot: SnapshotRef,
         planner: impl Into<Arc<str>>,
@@ -742,6 +798,10 @@ impl PlanProvenance {
     }
 
     /// Sets program identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_program(mut self, identity: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let identity = identity.into();
 
@@ -756,6 +816,10 @@ impl PlanProvenance {
     }
 
     /// Sets canonical IR identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_ir(mut self, identity: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let identity = identity.into();
 
@@ -770,6 +834,10 @@ impl PlanProvenance {
     }
 
     /// Sets policy identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_policy(mut self, identity: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let identity = identity.into();
 
@@ -784,24 +852,31 @@ impl PlanProvenance {
     }
 
     /// Sets resource snapshot.
+    #[must_use]
     pub fn with_resource_snapshot(mut self, snapshot: SnapshotRef) -> Self {
         self.resource_snapshot = Some(snapshot);
         self
     }
 
     /// Sets observation snapshot.
+    #[must_use]
     pub fn with_observation_snapshot(mut self, snapshot: SnapshotRef) -> Self {
         self.observation_snapshot = Some(snapshot);
         self
     }
 
     /// Sets execution snapshot.
+    #[must_use]
     pub fn with_execution_snapshot(mut self, snapshot: SnapshotRef) -> Self {
         self.execution_snapshot = Some(snapshot);
         self
     }
 
     /// Sets registry identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_registry(mut self, identity: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let identity = identity.into();
 
@@ -816,46 +891,55 @@ impl PlanProvenance {
     }
 
     /// Returns the program identity.
+    #[must_use]
     pub fn program(&self) -> Option<&str> {
         self.program.as_deref()
     }
 
     /// Returns the IR identity.
+    #[must_use]
     pub fn ir(&self) -> Option<&str> {
         self.ir.as_deref()
     }
 
     /// Returns the policy identity.
+    #[must_use]
     pub fn policy(&self) -> Option<&str> {
         self.policy.as_deref()
     }
 
     /// Returns capability snapshot identity.
-    pub fn capability_snapshot(&self) -> &SnapshotRef {
+    #[must_use]
+    pub const fn capability_snapshot(&self) -> &SnapshotRef {
         &self.capability_snapshot
     }
 
     /// Returns resource snapshot identity.
-    pub fn resource_snapshot(&self) -> Option<&SnapshotRef> {
+    #[must_use]
+    pub const fn resource_snapshot(&self) -> Option<&SnapshotRef> {
         self.resource_snapshot.as_ref()
     }
 
     /// Returns observation snapshot identity.
-    pub fn observation_snapshot(&self) -> Option<&SnapshotRef> {
+    #[must_use]
+    pub const fn observation_snapshot(&self) -> Option<&SnapshotRef> {
         self.observation_snapshot.as_ref()
     }
 
     /// Returns execution snapshot identity.
-    pub fn execution_snapshot(&self) -> Option<&SnapshotRef> {
+    #[must_use]
+    pub const fn execution_snapshot(&self) -> Option<&SnapshotRef> {
         self.execution_snapshot.as_ref()
     }
 
     /// Returns planner identity.
+    #[must_use]
     pub fn planner(&self) -> &str {
         self.planner.as_ref()
     }
 
     /// Returns registry identity.
+    #[must_use]
     pub fn registry(&self) -> Option<&str> {
         self.registry.as_deref()
     }
@@ -879,6 +963,7 @@ pub struct PlanMetadata {
 
 impl PlanMetadata {
     /// Creates empty metadata.
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             description: None,
@@ -887,6 +972,10 @@ impl PlanMetadata {
     }
 
     /// Sets a description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_description(
         mut self,
         description: impl Into<Arc<str>>,
@@ -904,6 +993,10 @@ impl PlanMetadata {
     }
 
     /// Sets the decision class.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_decision_class(
         mut self,
         decision_class: impl Into<Arc<str>>,
@@ -921,11 +1014,13 @@ impl PlanMetadata {
     }
 
     /// Returns the optional description.
+    #[must_use]
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
 
     /// Returns the optional decision class.
+    #[must_use]
     pub fn decision_class(&self) -> Option<&str> {
         self.decision_class.as_deref()
     }
@@ -992,7 +1087,7 @@ pub struct RecoveryPlan {
     expected_effects: Arc<[ExpectedEffect]>,
 
     /// Estimated multidimensional cost.
-    cost: RecoveryCost,
+    cost: PlanCost,
 
     /// Verification requirements.
     verification: VerificationRequirements,
@@ -1012,101 +1107,121 @@ pub struct RecoveryPlan {
 
 impl RecoveryPlan {
     /// Returns the stable plan identity.
-    pub fn id(&self) -> &PlanId {
+    #[must_use]
+    pub const fn id(&self) -> &PlanId {
         &self.plan_id
     }
 
     /// Returns the plan version.
+    #[must_use]
     pub const fn version(&self) -> PlanVersion {
         self.plan_version
     }
 
     /// Returns the associated incident.
-    pub fn incident(&self) -> &IncidentRef {
+    #[must_use]
+    pub const fn incident(&self) -> &IncidentRef {
         &self.incident
     }
 
     /// Returns the state snapshot used during planning.
-    pub fn state_snapshot(&self) -> &SnapshotRef {
+    #[must_use]
+    pub const fn state_snapshot(&self) -> &SnapshotRef {
         &self.state_snapshot
     }
 
     /// Returns plan provenance.
-    pub fn provenance(&self) -> &PlanProvenance {
+    #[must_use]
+    pub const fn provenance(&self) -> &PlanProvenance {
         &self.provenance
     }
 
     /// Returns all preconditions.
+    #[must_use]
     pub fn preconditions(&self) -> &[PlanPrecondition] {
         &self.preconditions
     }
 
     /// Returns all actions in semantic execution order.
+    #[must_use]
     pub fn actions(&self) -> &[RecoveryAction] {
         &self.actions
     }
 
     /// Returns expected effects.
+    #[must_use]
     pub fn expected_effects(&self) -> &[ExpectedEffect] {
         &self.expected_effects
     }
 
     /// Returns estimated cost.
-    pub fn cost(&self) -> &RecoveryCost {
+    #[must_use]
+    pub const fn cost(&self) -> &PlanCost {
         &self.cost
     }
 
     /// Returns verification requirements.
+    #[must_use]
     pub const fn verification(&self) -> &VerificationRequirements {
         &self.verification
     }
 
     /// Returns optional rollback strategy.
-    pub fn rollback(&self) -> Option<&RollbackRef> {
+    #[must_use]
+    pub const fn rollback(&self) -> Option<&RollbackRef> {
         self.rollback.as_ref()
     }
 
     /// Returns the plan lifecycle state.
+    #[must_use]
     pub const fn state(&self) -> PlanState {
         self.state
     }
 
     /// Returns current plan validity.
+    #[must_use]
     pub const fn validity(&self) -> PlanValidity {
         self.validity
     }
 
     /// Returns metadata.
+    #[must_use]
     pub const fn metadata(&self) -> &PlanMetadata {
         &self.metadata
     }
 
     /// Returns whether the plan contains at least one action.
+    #[must_use]
     pub fn has_actions(&self) -> bool {
         !self.actions.is_empty()
     }
 
     /// Returns whether the plan is currently valid.
+    #[must_use]
     pub const fn is_valid(&self) -> bool {
         matches!(self.validity, PlanValidity::Valid)
     }
 
     /// Returns whether the plan has become stale.
+    #[must_use]
     pub const fn is_stale(&self) -> bool {
         matches!(self.validity, PlanValidity::Stale)
     }
 
     /// Returns a deterministic action count.
+    #[must_use]
     pub fn action_count(&self) -> usize {
         self.actions.len()
     }
 
     /// Returns a deterministic precondition count.
+    #[must_use]
     pub fn precondition_count(&self) -> usize {
         self.preconditions.len()
     }
 
     /// Returns a deterministic expected-effect count.
+    #[must_use]
     pub fn expected_effect_count(&self) -> usize {
         self.expected_effects.len()
     }
@@ -1132,7 +1247,7 @@ pub struct RecoveryPlanBuilder {
     preconditions: Vec<PlanPrecondition>,
     actions: Vec<RecoveryAction>,
     expected_effects: Vec<ExpectedEffect>,
-    cost: Option<RecoveryCost>,
+    cost: Option<PlanCost>,
     verification: Option<VerificationRequirements>,
     rollback: Option<RollbackRef>,
     state: PlanState,
@@ -1142,6 +1257,7 @@ pub struct RecoveryPlanBuilder {
 
 impl RecoveryPlanBuilder {
     /// Creates a new empty builder.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             state: PlanState::Draft,
@@ -1152,30 +1268,35 @@ impl RecoveryPlanBuilder {
     }
 
     /// Sets the plan ID.
+    #[must_use]
     pub fn plan_id(mut self, value: PlanId) -> Self {
         self.plan_id = Some(value);
         self
     }
 
     /// Sets the plan version.
-    pub fn plan_version(mut self, value: PlanVersion) -> Self {
+    #[must_use]
+    pub const fn plan_version(mut self, value: PlanVersion) -> Self {
         self.plan_version = Some(value);
         self
     }
 
     /// Sets the incident.
+    #[must_use]
     pub fn incident(mut self, value: IncidentRef) -> Self {
         self.incident = Some(value);
         self
     }
 
     /// Sets the state snapshot.
+    #[must_use]
     pub fn state_snapshot(mut self, value: SnapshotRef) -> Self {
         self.state_snapshot = Some(value);
         self
     }
 
     /// Sets provenance.
+    #[must_use]
     pub fn provenance(mut self, value: PlanProvenance) -> Self {
         self.provenance = Some(value);
         self
@@ -1186,6 +1307,7 @@ impl RecoveryPlanBuilder {
     /// The builder preserves insertion order because the order may be useful
     /// for diagnostics. The planner should canonicalize semantic ordering if
     /// required by deterministic serialization.
+    #[must_use]
     pub fn add_precondition(mut self, value: PlanPrecondition) -> Self {
         self.preconditions.push(value);
         self
@@ -1194,30 +1316,35 @@ impl RecoveryPlanBuilder {
     /// Adds one recovery/adaptation action.
     ///
     /// The caller/planner owns semantic ordering.
+    #[must_use]
     pub fn add_action(mut self, value: RecoveryAction) -> Self {
         self.actions.push(value);
         self
     }
 
     /// Adds an expected effect.
+    #[must_use]
     pub fn add_expected_effect(mut self, value: ExpectedEffect) -> Self {
         self.expected_effects.push(value);
         self
     }
 
     /// Sets the multidimensional recovery cost.
-    pub fn cost(mut self, value: RecoveryCost) -> Self {
+    #[must_use]
+    pub fn cost(mut self, value: PlanCost) -> Self {
         self.cost = Some(value);
         self
     }
 
     /// Sets verification requirements.
-    pub fn verification(mut self, value: VerificationRequirements) -> Self {
+    #[must_use]
+    pub const fn verification(mut self, value: VerificationRequirements) -> Self {
         self.verification = Some(value);
         self
     }
 
     /// Sets rollback information.
+    #[must_use]
     pub fn rollback(mut self, value: RollbackRef) -> Self {
         self.rollback = Some(value);
         self
@@ -1226,7 +1353,8 @@ impl RecoveryPlanBuilder {
     /// Sets plan lifecycle state.
     ///
     /// Planner-created plans should normally remain `Draft` or `Validated`.
-    pub fn state(mut self, value: PlanState) -> Self {
+    #[must_use]
+    pub const fn state(mut self, value: PlanState) -> Self {
         self.state = value;
         self
     }
@@ -1235,12 +1363,14 @@ impl RecoveryPlanBuilder {
     ///
     /// A newly created plan should normally be `Unvalidated` until feasibility
     /// and policy validation has completed.
-    pub fn validity(mut self, value: PlanValidity) -> Self {
+    #[must_use]
+    pub const fn validity(mut self, value: PlanValidity) -> Self {
         self.validity = value;
         self
     }
 
     /// Sets metadata.
+    #[must_use]
     pub fn metadata(mut self, value: PlanMetadata) -> Self {
         self.metadata = value;
         self
@@ -1252,6 +1382,10 @@ impl RecoveryPlanBuilder {
     ///
     /// Semantic feasibility is intentionally NOT checked here because that
     /// requires `feasibility.rs`, policy state and live capability state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_action_collection`, `validate_preconditions` or `validate_expected_effects` fails.
     pub fn build(self) -> Result<RecoveryPlan, ResilienceError> {
         let plan_id = self.plan_id.ok_or_else(|| {
             ResilienceError::missing_information("recovery plan requires a plan identity")
@@ -1459,41 +1593,49 @@ impl PlanIdentityInputs {
     }
 
     /// Returns the schema version.
+    #[must_use]
     pub const fn schema_version(&self) -> u16 {
         self.schema_version
     }
 
     /// Returns the incident.
-    pub fn incident(&self) -> &IncidentRef {
+    #[must_use]
+    pub const fn incident(&self) -> &IncidentRef {
         &self.incident
     }
 
     /// Returns the state snapshot.
-    pub fn state_snapshot(&self) -> &SnapshotRef {
+    #[must_use]
+    pub const fn state_snapshot(&self) -> &SnapshotRef {
         &self.state_snapshot
     }
 
     /// Returns the capability snapshot.
-    pub fn capability_snapshot(&self) -> &SnapshotRef {
+    #[must_use]
+    pub const fn capability_snapshot(&self) -> &SnapshotRef {
         &self.capability_snapshot
     }
 
     /// Returns planner identity.
+    #[must_use]
     pub fn planner(&self) -> &str {
         self.planner.as_ref()
     }
 
     /// Returns program identity.
+    #[must_use]
     pub fn program(&self) -> Option<&str> {
         self.program.as_deref()
     }
 
     /// Returns IR identity.
+    #[must_use]
     pub fn ir(&self) -> Option<&str> {
         self.ir.as_deref()
     }
 
     /// Returns policy identity.
+    #[must_use]
     pub fn policy(&self) -> Option<&str> {
         self.policy.as_deref()
     }
@@ -1510,6 +1652,7 @@ impl PlanIdentityInputs {
 ///
 /// Two plans that have different provenance or preconditions are different
 /// plans even if they happen to contain the same action.
+#[must_use]
 pub fn plans_equivalent(left: &RecoveryPlan, right: &RecoveryPlan) -> bool {
     left == right
 }
@@ -1530,7 +1673,7 @@ mod tests {
     // constructors. These tests intentionally remain small and structural.
     //
     // Integration tests in planning/tests/planning.rs should test complete
-    // RecoveryAction variants and RecoveryCost semantics.
+    // RecoveryAction variants and PlanCost semantics.
 
     #[test]
     fn plan_id_rejects_empty_value() {

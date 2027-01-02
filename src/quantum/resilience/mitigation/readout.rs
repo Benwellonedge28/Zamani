@@ -79,6 +79,10 @@ pub struct ReadoutModelId(Arc<str>);
 
 impl ReadoutModelId {
     /// Creates a model identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ReadoutModelError> {
         let value = value.into();
 
@@ -90,6 +94,7 @@ impl ReadoutModelId {
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -113,6 +118,10 @@ pub struct ReadoutOutcome(Arc<str>);
 
 impl ReadoutOutcome {
     /// Creates an outcome from a binary string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ReadoutModelError> {
         let value = value.into();
 
@@ -128,11 +137,13 @@ impl ReadoutOutcome {
     }
 
     /// Number of classical bits represented by this outcome.
+    #[must_use]
     pub fn width(&self) -> usize {
         self.0.len()
     }
 
     /// Returns the canonical bitstring.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -153,6 +164,10 @@ pub struct Probability(f64);
 
 impl Probability {
     /// Creates a probability in [0, 1].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the arguments are invalid.
     pub fn new(value: f64) -> Result<Self, ReadoutModelError> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
             return Err(ReadoutModelError::InvalidProbability { value });
@@ -162,7 +177,8 @@ impl Probability {
     }
 
     /// Returns the underlying value.
-    pub fn get(self) -> f64 {
+    #[must_use]
+    pub const fn get(self) -> f64 {
         self.0
     }
 }
@@ -176,11 +192,16 @@ pub struct ObservedDistribution {
 
 impl ObservedDistribution {
     /// Creates an empty distribution.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a distribution from counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when `try_fold` fails.
     pub fn from_counts(counts: BTreeMap<ReadoutOutcome, u64>) -> Result<Self, ReadoutModelError> {
         let shots = counts.values().try_fold(0_u64, |total, count| {
             total
@@ -196,6 +217,10 @@ impl ObservedDistribution {
     }
 
     /// Adds one outcome count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(&mut self, outcome: ReadoutOutcome, count: u64) -> Result<(), ReadoutModelError> {
         let new_shots = self
             .shots
@@ -214,16 +239,26 @@ impl ObservedDistribution {
     }
 
     /// Number of shots.
-    pub fn shots(&self) -> u64 {
+    #[must_use]
+    pub const fn shots(&self) -> u64 {
         self.shots
     }
 
     /// Returns the raw counts.
-    pub fn counts(&self) -> &BTreeMap<ReadoutOutcome, u64> {
+    #[must_use]
+    pub const fn counts(&self) -> &BTreeMap<ReadoutOutcome, u64> {
         &self.counts
     }
 
     /// Converts counts into a probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probabilities(&self) -> Result<MitigatedDistribution, ReadoutModelError> {
         if self.shots == 0 {
             return Err(ReadoutModelError::NoSamples);
@@ -239,7 +274,7 @@ impl ObservedDistribution {
             probabilities.insert(outcome.clone(), Probability::new(probability)?);
         }
 
-        Ok(MitigatedDistribution::new(probabilities)?)
+        MitigatedDistribution::new(probabilities)
     }
 }
 
@@ -259,6 +294,14 @@ pub struct MitigatedDistribution {
 
 impl MitigatedDistribution {
     /// Constructs and validates a probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the arguments are invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn new(
         probabilities: BTreeMap<ReadoutOutcome, Probability>,
     ) -> Result<Self, ReadoutModelError> {
@@ -288,11 +331,13 @@ impl MitigatedDistribution {
     }
 
     /// Returns the mitigated probabilities.
-    pub fn probabilities(&self) -> &BTreeMap<ReadoutOutcome, Probability> {
+    #[must_use]
+    pub const fn probabilities(&self) -> &BTreeMap<ReadoutOutcome, Probability> {
         &self.probabilities
     }
 
     /// Returns the probability of an outcome.
+    #[must_use]
     pub fn probability(&self, outcome: &ReadoutOutcome) -> Option<Probability> {
         self.probabilities.get(outcome).copied()
     }
@@ -312,6 +357,10 @@ pub struct AssignmentProbability {
 
 impl AssignmentProbability {
     /// Creates an assignment probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the arguments are invalid.
     pub fn new(value: f64) -> Result<Self, ReadoutModelError> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
             return Err(ReadoutModelError::InvalidProbability { value });
@@ -321,7 +370,8 @@ impl AssignmentProbability {
     }
 
     /// Returns the probability.
-    pub fn get(self) -> f64 {
+    #[must_use]
+    pub const fn get(self) -> f64 {
         self.value
     }
 }
@@ -337,7 +387,8 @@ pub struct ReadoutTransitionRow {
 
 impl ReadoutTransitionRow {
     /// Creates a row.
-    pub fn new(true_outcome: ReadoutOutcome) -> Self {
+    #[must_use]
+    pub const fn new(true_outcome: ReadoutOutcome) -> Self {
         Self {
             true_outcome,
             observed: BTreeMap::new(),
@@ -350,6 +401,14 @@ impl ReadoutTransitionRow {
     }
 
     /// Validates that the row represents a probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn validate(&self) -> Result<(), ReadoutModelError> {
         if self.observed.is_empty() {
             return Err(ReadoutModelError::EmptyTransitionRow);
@@ -378,12 +437,14 @@ impl ReadoutTransitionRow {
     }
 
     /// Returns the true outcome.
-    pub fn true_outcome(&self) -> &ReadoutOutcome {
+    #[must_use]
+    pub const fn true_outcome(&self) -> &ReadoutOutcome {
         &self.true_outcome
     }
 
     /// Returns observed transitions.
-    pub fn observed(&self) -> &BTreeMap<ReadoutOutcome, AssignmentProbability> {
+    #[must_use]
+    pub const fn observed(&self) -> &BTreeMap<ReadoutOutcome, AssignmentProbability> {
         &self.observed
     }
 }
@@ -422,16 +483,19 @@ impl fmt::Debug for ReadoutModel {
 ///
 /// Matrix convention:
 ///
-///       observed
-///       0       1
-///
+/// ```text
+///         observed
+///         0       1
 /// true 0: p00     p10
 /// true 1: p01     p11
+/// ```
 ///
-/// Equivalently:
-///
-/// M[i,j] = P(observed=i | true=j)
+/// Equivalently, `M[i,j] = P(observed=i | true=j)`.
 #[derive(Clone, Copy, Debug)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct SingleQubitReadoutModel {
     p_observed_0_given_true_0: f64,
     p_observed_1_given_true_0: f64,
@@ -441,6 +505,10 @@ pub struct SingleQubitReadoutModel {
 
 impl SingleQubitReadoutModel {
     /// Constructs a single-qubit model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when `validate` fails.
     pub fn new(
         p_observed_0_given_true_0: f64,
         p_observed_1_given_true_0: f64,
@@ -460,6 +528,10 @@ impl SingleQubitReadoutModel {
     }
 
     /// Validates the model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when `validate_pair` fails.
     pub fn validate(&self) -> Result<(), ReadoutModelError> {
         for value in [
             self.p_observed_0_given_true_0,
@@ -486,22 +558,26 @@ impl SingleQubitReadoutModel {
     }
 
     /// Returns P(observed=0 | true=0).
-    pub fn p00(&self) -> f64 {
+    #[must_use]
+    pub const fn p00(&self) -> f64 {
         self.p_observed_0_given_true_0
     }
 
     /// Returns P(observed=1 | true=0).
-    pub fn p10(&self) -> f64 {
+    #[must_use]
+    pub const fn p10(&self) -> f64 {
         self.p_observed_1_given_true_0
     }
 
     /// Returns P(observed=0 | true=1).
-    pub fn p01(&self) -> f64 {
+    #[must_use]
+    pub const fn p01(&self) -> f64 {
         self.p_observed_0_given_true_1
     }
 
     /// Returns P(observed=1 | true=1).
-    pub fn p11(&self) -> f64 {
+    #[must_use]
+    pub const fn p11(&self) -> f64 {
         self.p_observed_1_given_true_1
     }
 }
@@ -533,11 +609,16 @@ pub struct LocalReadoutModel {
 
 impl LocalReadoutModel {
     /// Creates an empty local model.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds or replaces calibration for a physical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when `validate` fails.
     pub fn insert(
         &mut self,
         qubit: QubitId,
@@ -549,21 +630,25 @@ impl LocalReadoutModel {
     }
 
     /// Returns the calibration for a qubit.
+    #[must_use]
     pub fn get(&self, qubit: &QubitId) -> Option<&SingleQubitReadoutModel> {
         self.qubits.get(qubit)
     }
 
     /// Returns all calibrated qubits.
-    pub fn qubits(&self) -> &BTreeMap<QubitId, SingleQubitReadoutModel> {
+    #[must_use]
+    pub const fn qubits(&self) -> &BTreeMap<QubitId, SingleQubitReadoutModel> {
         &self.qubits
     }
 
     /// Number of calibrated qubits.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.qubits.len()
     }
 
     /// Whether no qubits are calibrated.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.qubits.is_empty()
     }
@@ -580,11 +665,16 @@ pub struct SparseReadoutModel {
 
 impl SparseReadoutModel {
     /// Creates an empty sparse model.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Inserts a validated transition row.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when `validate` fails.
     pub fn insert(&mut self, row: ReadoutTransitionRow) -> Result<(), ReadoutModelError> {
         row.validate()?;
         self.rows.insert(row.true_outcome.clone(), row);
@@ -592,12 +682,14 @@ impl SparseReadoutModel {
     }
 
     /// Returns a row.
+    #[must_use]
     pub fn row(&self, true_outcome: &ReadoutOutcome) -> Option<&ReadoutTransitionRow> {
         self.rows.get(true_outcome)
     }
 
     /// Returns all rows.
-    pub fn rows(&self) -> &BTreeMap<ReadoutOutcome, ReadoutTransitionRow> {
+    #[must_use]
+    pub const fn rows(&self) -> &BTreeMap<ReadoutOutcome, ReadoutTransitionRow> {
         &self.rows
     }
 }
@@ -618,6 +710,10 @@ pub trait MatrixFreeReadoutModel: Send + Sync + fmt::Debug {
     /// ```
     ///
     /// This is useful for validation and diagnostics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the change cannot be applied.
     fn apply_forward(
         &self,
         true_distribution: &MitigatedDistribution,
@@ -627,6 +723,10 @@ pub trait MatrixFreeReadoutModel: Send + Sync + fmt::Debug {
     ///
     /// Implementations must not return negative probabilities through the
     /// public `MitigatedDistribution` type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the input violates this function's preconditions.
     fn mitigate(
         &self,
         observed: &ObservedDistribution,
@@ -680,17 +780,23 @@ impl Default for ReadoutMitigationOptions {
 
 impl ReadoutMitigationOptions {
     /// Creates default options.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Selects the estimator.
-    pub fn with_estimator(mut self, estimator: ReadoutEstimator) -> Self {
+    #[must_use]
+    pub const fn with_estimator(mut self, estimator: ReadoutEstimator) -> Self {
         self.estimator = estimator;
         self
     }
 
     /// Sets regularization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the value is rejected.
     pub fn with_regularization(mut self, value: f64) -> Result<Self, ReadoutModelError> {
         if !value.is_finite() || value < 0.0 {
             return Err(ReadoutModelError::InvalidRegularization { value });
@@ -701,12 +807,17 @@ impl ReadoutMitigationOptions {
     }
 
     /// Sets the maximum iteration budget.
-    pub fn with_max_iterations(mut self, value: u64) -> Self {
+    #[must_use]
+    pub const fn with_max_iterations(mut self, value: u64) -> Self {
         self.max_iterations = Some(value);
         self
     }
 
     /// Sets convergence tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the value is rejected.
     pub fn with_convergence_tolerance(mut self, value: f64) -> Result<Self, ReadoutModelError> {
         if !value.is_finite() || value <= 0.0 {
             return Err(ReadoutModelError::InvalidTolerance { value });
@@ -717,44 +828,52 @@ impl ReadoutMitigationOptions {
     }
 
     /// Configures model stability enforcement.
-    pub fn with_reject_unstable_models(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn with_reject_unstable_models(mut self, value: bool) -> Self {
         self.reject_unstable_models = value;
         self
     }
 
     /// Configures normalization.
-    pub fn with_normalization(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn with_normalization(mut self, value: bool) -> Self {
         self.normalize_output = value;
         self
     }
 
     /// Selected estimator.
-    pub fn estimator(&self) -> ReadoutEstimator {
+    #[must_use]
+    pub const fn estimator(&self) -> ReadoutEstimator {
         self.estimator
     }
 
     /// Regularization parameter.
-    pub fn regularization(&self) -> Option<f64> {
+    #[must_use]
+    pub const fn regularization(&self) -> Option<f64> {
         self.regularization
     }
 
     /// Iteration budget.
-    pub fn max_iterations(&self) -> Option<u64> {
+    #[must_use]
+    pub const fn max_iterations(&self) -> Option<u64> {
         self.max_iterations
     }
 
     /// Convergence tolerance.
-    pub fn convergence_tolerance(&self) -> f64 {
+    #[must_use]
+    pub const fn convergence_tolerance(&self) -> f64 {
         self.convergence_tolerance
     }
 
     /// Whether unstable models should be rejected.
-    pub fn reject_unstable_models(&self) -> bool {
+    #[must_use]
+    pub const fn reject_unstable_models(&self) -> bool {
         self.reject_unstable_models
     }
 
     /// Whether output normalization is requested.
-    pub fn normalize_output(&self) -> bool {
+    #[must_use]
+    pub const fn normalize_output(&self) -> bool {
         self.normalize_output
     }
 }
@@ -768,7 +887,8 @@ pub struct ReadoutMitigationResult {
 
 impl ReadoutMitigationResult {
     /// Creates a result.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         distribution: MitigatedDistribution,
         diagnostics: ReadoutMitigationDiagnostics,
     ) -> Self {
@@ -779,12 +899,14 @@ impl ReadoutMitigationResult {
     }
 
     /// Returns the mitigated distribution.
-    pub fn distribution(&self) -> &MitigatedDistribution {
+    #[must_use]
+    pub const fn distribution(&self) -> &MitigatedDistribution {
         &self.distribution
     }
 
     /// Returns diagnostics.
-    pub fn diagnostics(&self) -> &ReadoutMitigationDiagnostics {
+    #[must_use]
+    pub const fn diagnostics(&self) -> &ReadoutMitigationDiagnostics {
         &self.diagnostics
     }
 }
@@ -807,6 +929,7 @@ pub struct ReadoutMitigationDiagnostics {
 
 impl ReadoutMitigationDiagnostics {
     /// Creates diagnostics.
+    #[must_use]
     pub fn new(shots: u64) -> Self {
         Self {
             shots,
@@ -815,79 +938,93 @@ impl ReadoutMitigationDiagnostics {
     }
 
     /// Sets model identifier.
+    #[must_use]
     pub fn with_model_id(mut self, id: ReadoutModelId) -> Self {
         self.model_id = Some(id);
         self
     }
 
     /// Sets estimator.
-    pub fn with_estimator(mut self, estimator: ReadoutEstimator) -> Self {
+    #[must_use]
+    pub const fn with_estimator(mut self, estimator: ReadoutEstimator) -> Self {
         self.estimator = Some(estimator);
         self
     }
 
     /// Sets regularization.
-    pub fn with_regularization(mut self, value: Option<f64>) -> Self {
+    #[must_use]
+    pub const fn with_regularization(mut self, value: Option<f64>) -> Self {
         self.regularization = value;
         self
     }
 
     /// Sets condition indicator.
-    pub fn with_condition_indicator(mut self, value: f64) -> Self {
+    #[must_use]
+    pub const fn with_condition_indicator(mut self, value: f64) -> Self {
         self.condition_indicator = Some(value);
         self
     }
 
     /// Sets correction norm.
-    pub fn with_correction_norm(mut self, value: f64) -> Self {
+    #[must_use]
+    pub const fn with_correction_norm(mut self, value: f64) -> Self {
         self.correction_norm = Some(value);
         self
     }
 
     /// Sets residual norm.
-    pub fn with_residual_norm(mut self, value: f64) -> Self {
+    #[must_use]
+    pub const fn with_residual_norm(mut self, value: f64) -> Self {
         self.residual_norm = Some(value);
         self
     }
 
     /// Sets convergence state.
-    pub fn with_converged(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn with_converged(mut self, value: bool) -> Self {
         self.converged = Some(value);
         self
     }
 
     /// Number of shots.
-    pub fn shots(&self) -> u64 {
+    #[must_use]
+    pub const fn shots(&self) -> u64 {
         self.shots
     }
 
     /// Model identifier.
-    pub fn model_id(&self) -> Option<&ReadoutModelId> {
+    #[must_use]
+    pub const fn model_id(&self) -> Option<&ReadoutModelId> {
         self.model_id.as_ref()
     }
 
     /// Estimator.
-    pub fn estimator(&self) -> Option<ReadoutEstimator> {
+    #[must_use]
+    pub const fn estimator(&self) -> Option<ReadoutEstimator> {
         self.estimator
     }
 
     /// Condition indicator.
-    pub fn condition_indicator(&self) -> Option<f64> {
+    #[must_use]
+    pub const fn condition_indicator(&self) -> Option<f64> {
         self.condition_indicator
     }
 
     /// Correction norm.
-    pub fn correction_norm(&self) -> Option<f64> {
+    #[must_use]
+    pub const fn correction_norm(&self) -> Option<f64> {
         self.correction_norm
     }
 
     /// Residual norm.
-    pub fn residual_norm(&self) -> Option<f64> {
+    #[must_use]
+    pub const fn residual_norm(&self) -> Option<f64> {
         self.residual_norm
     }
 
     /// Whether the iterative procedure converged.
-    pub fn converged(&self) -> Option<bool> {
+    #[must_use]
+    pub const fn converged(&self) -> Option<bool> {
         self.converged
     }
 }
@@ -901,11 +1038,16 @@ pub struct ReadoutMitigator;
 
 impl ReadoutMitigator {
     /// Creates a readout mitigator.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Applies readout mitigation using an explicit model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReadoutModelError`] when the input violates this function's preconditions.
     pub fn mitigate(
         &self,
         model: &ReadoutModel,
@@ -933,7 +1075,7 @@ impl ReadoutMitigator {
     /// calibrated qubits do not match. A matrix-free implementation can be
     /// supplied for larger or correlated systems.
     fn mitigate_local(
-        &self,
+        self,
         model: &LocalReadoutModel,
         observed: &ObservedDistribution,
         options: &ReadoutMitigationOptions,
@@ -968,14 +1110,20 @@ impl ReadoutMitigator {
     /// This path avoids materializing the assignment matrix but still works
     /// on the observed support. It is appropriate when the observed support
     /// is manageable.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn mitigate_local_exact_support(
-        &self,
+        self,
         model: &LocalReadoutModel,
         observed: &ObservedDistribution,
         options: &ReadoutMitigationOptions,
     ) -> Result<ReadoutMitigationResult, ReadoutModelError> {
-        let mut corrected = BTreeMap::new();
-
         /*
          * For independent readout channels, direct tensor-product inversion
          * is mathematically straightforward but the support of the complete
@@ -1042,8 +1190,12 @@ impl ReadoutMitigator {
     /// A full implementation for arbitrary register distributions should
     /// preferably be supplied through a matrix-free model. This built-in
     /// path intentionally avoids allocating a 2^n state vector.
-    fn mitigate_local_iterative(
-        &self,
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn mitigate_local_iterative(
+        self,
         _model: &LocalReadoutModel,
         _observed: &ObservedDistribution,
         _options: &ReadoutMitigationOptions,
@@ -1052,8 +1204,12 @@ impl ReadoutMitigator {
     }
 
     /// Mitigates a sparse global model.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn mitigate_sparse(
-        &self,
+        self,
         _model: &SparseReadoutModel,
         _observed: &ObservedDistribution,
         options: &ReadoutMitigationOptions,
@@ -1091,7 +1247,7 @@ fn select_single_qubit(model: &LocalReadoutModel) -> Result<QubitId, ReadoutMode
         return Err(ReadoutModelError::AmbiguousSingleQubitModel);
     }
 
-    Ok(first.clone())
+    Ok(*first)
 }
 
 /// Determines the common classical register width.
@@ -1367,6 +1523,10 @@ impl fmt::Display for ReadoutModelError {
 impl std::error::Error for ReadoutModelError {}
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1406,6 +1566,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn binary_inverse_recovers_known_probability() {
         let true_probability = 0.7;
 

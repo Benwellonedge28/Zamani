@@ -187,8 +187,8 @@ use serde::{Deserialize, Serialize};
 
 use super::model::{
     assess_compatibility, validate_finite, validate_probability, ModelCompatibility, ModelError,
-    ModelHandle, ModelId, ModelKind, ModelRequirements, ModelResult, ModelSchemaId, ModelState,
-    Prediction, PredictionContext, PredictionInput, PredictionOutput, PredictionTarget,
+    ModelHandle, ModelId, ModelKind, ModelRequirements, ModelSchemaId, ModelSchemaVersion,
+    ModelState, Prediction, PredictionContext, PredictionInput, PredictionOutput, PredictionTarget,
     PredictionTask,
 };
 
@@ -203,7 +203,7 @@ pub type PredictorResult<T> = Result<T, PredictorError>;
 ///
 /// Model-specific errors remain represented by `ModelError`. This wrapper
 /// provides predictor-level context without replacing the model contract.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PredictorError {
     /// The predictor has no usable model.
     ModelUnavailable {
@@ -401,7 +401,7 @@ pub struct PredictionRequest {
 impl PredictionRequest {
     /// Creates a request from input and model requirements.
     #[must_use]
-    pub fn new(input: PredictionInput, requirements: ModelRequirements) -> Self {
+    pub const fn new(input: PredictionInput, requirements: ModelRequirements) -> Self {
         Self {
             input,
             requirements,
@@ -475,6 +475,10 @@ impl PredictionResult {
 
     /// Returns whether the result has at least one output.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn has_outputs(&self) -> bool {
         !self.prediction.is_empty()
     }
@@ -500,13 +504,13 @@ impl PredictionBatchResult {
 
     /// Returns the number of results.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.results.len()
     }
 
     /// Returns whether the batch contains no results.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -537,6 +541,14 @@ impl Predictor {
     ///
     /// Model metadata is inspected immediately so callers can discover
     /// malformed model contracts before prediction begins.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] when `validate_model_contract` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new(model: ModelHandle) -> PredictorResult<Self> {
         validate_model_contract(&model)?;
 
@@ -545,7 +557,7 @@ impl Predictor {
 
     /// Returns the model handle.
     #[must_use]
-    pub fn model(&self) -> &ModelHandle {
+    pub const fn model(&self) -> &ModelHandle {
         &self.model
     }
 
@@ -589,6 +601,14 @@ impl Predictor {
     }
 
     /// Checks whether the predictor can currently invoke its model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] in these cases: the predictor has no usable model.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn validate_ready(&self) -> PredictorResult<()> {
         match self.model.state() {
             ModelState::Ready => Ok(()),
@@ -608,6 +628,14 @@ impl Predictor {
     }
 
     /// Performs one fully validated prediction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] when `preflight`, `predict` or `validate_prediction` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict(&self, request: &PredictionRequest) -> PredictorResult<PredictionResult> {
         self.preflight(request)?;
 
@@ -629,6 +657,14 @@ impl Predictor {
     /// model advertises efficient batch prediction, it may implement
     /// `PredictionModel::predict_batch`; otherwise the model contract controls
     /// whether batch prediction is supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] in these cases: batch execution is invalid; or when `validate_ready`, `preflight`, `predict_batch` or `validate_prediction` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict_batch(
         &self,
         requests: &[PredictionRequest],
@@ -667,9 +703,7 @@ impl Predictor {
 
         let mut results = Vec::with_capacity(predictions.len());
 
-        for (index, (request, prediction)) in
-            requests.iter().zip(predictions.into_iter()).enumerate()
-        {
+        for (index, (request, prediction)) in requests.iter().zip(predictions).enumerate() {
             self.validate_prediction(request, &prediction)
                 .map_err(|error| PredictorError::InvalidBatch {
                     index: Some(index),
@@ -691,6 +725,14 @@ impl Predictor {
     ///
     /// This convenience API remains schema-explicit and therefore cannot
     /// silently reinterpret features.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict_input(
         &self,
         input: PredictionInput,
@@ -703,18 +745,35 @@ impl Predictor {
     /// input/output schemas.
     ///
     /// This avoids introducing another schema abstraction into the predictor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict_for_schemas(
         &self,
         input: PredictionInput,
         input_schema: ModelSchemaId,
         output_schema: ModelSchemaId,
     ) -> PredictorResult<PredictionResult> {
-        let requirements = ModelRequirements::new(input_schema, output_schema);
+        let requirements =
+            ModelRequirements::new(input_schema, input.features.schema_version, output_schema);
 
         self.predict_input(input, requirements)
     }
 
     /// Performs a task-specific prediction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict_for_task(
         &self,
         input: PredictionInput,
@@ -727,6 +786,14 @@ impl Predictor {
     }
 
     /// Performs a prediction and requires specific named outputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn predict_required_outputs(
         &self,
         input: PredictionInput,
@@ -740,6 +807,14 @@ impl Predictor {
 
     /// Validates a prediction against a request without executing another
     /// prediction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] in these cases: the prediction does not represent the requested task; or when `validate_prediction_structure`, `validate_prediction_provenance`, `validate_required_outputs` or `validate_prediction_targets` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn validate_prediction(
         &self,
         request: &PredictionRequest,
@@ -766,6 +841,14 @@ impl Predictor {
     }
 
     /// Validates a request before model invocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredictorError`] in these cases: the model does not satisfy the caller's requirements; the prediction does not represent the requested task; or when `validate_ready`, `validate_request_structure`, `validate_input_against_model` or `validate_determinism` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn preflight(&self, request: &PredictionRequest) -> PredictorResult<()> {
         self.validate_ready()?;
 
@@ -807,6 +890,14 @@ impl Predictor {
 /// This is deliberately stricter than simply checking whether the model is
 /// currently ready. A model with invalid metadata must not enter the normal
 /// prediction path.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the model returned an invalid prediction.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_model_contract(model: &ModelHandle) -> PredictorResult<()> {
     let metadata = model.metadata();
 
@@ -845,8 +936,16 @@ pub fn validate_model_contract(model: &ModelHandle) -> PredictorResult<()> {
 // =============================================================================
 
 /// Validates structural properties of a prediction request.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the supplied prediction input is invalid; or when `validate_feature_values` or `validate_required_output_names` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_request_structure(request: &PredictionRequest) -> PredictorResult<()> {
-    if request.input.features.schema.as_str().trim().is_empty() {
+    if request.input.features.schema_id.as_str().trim().is_empty() {
         return Err(PredictorError::InvalidInput {
             reason: "feature schema must not be empty".to_owned(),
         });
@@ -860,6 +959,14 @@ pub fn validate_request_structure(request: &PredictionRequest) -> PredictorResul
 }
 
 /// Validates feature values before they enter a model.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the supplied prediction input is invalid; or when `validate_finite` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_feature_values(values: &[f64]) -> PredictorResult<()> {
     for (index, value) in values.iter().copied().enumerate() {
         validate_finite(value, &format!("feature at index {index}")).map_err(|error| {
@@ -876,6 +983,14 @@ pub fn validate_feature_values(values: &[f64]) -> PredictorResult<()> {
 ///
 /// Names are treated as stable semantic identifiers. Empty and duplicate names
 /// are rejected because they make output interpretation ambiguous.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the supplied prediction input is invalid.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_required_output_names(names: &[String]) -> PredictorResult<()> {
     for (index, name) in names.iter().enumerate() {
         if name.trim().is_empty() {
@@ -895,15 +1010,23 @@ pub fn validate_required_output_names(names: &[String]) -> PredictorResult<()> {
 }
 
 /// Validates input schema and deterministic requirements against the model.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the supplied prediction input is invalid; or when `validate_feature_values` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_input_against_model(
     metadata: &super::model::ModelMetadata,
     request: &PredictionRequest,
 ) -> PredictorResult<()> {
-    if metadata.input_schema != request.input.features.schema {
+    if metadata.input_schema != request.input.features.schema_id {
         return Err(PredictorError::InvalidInput {
             reason: format!(
                 "feature schema `{}` does not match model input schema `{}`",
-                request.input.features.schema.as_str(),
+                request.input.features.schema_id.as_str(),
                 metadata.input_schema.as_str()
             ),
         });
@@ -937,6 +1060,14 @@ pub fn validate_input_against_model(
 /// Validates deterministic execution requirements.
 ///
 /// Deterministic mode is never silently downgraded.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: deterministic execution was requested but cannot be guaranteed.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_determinism(
     metadata: &super::model::ModelMetadata,
     context: &PredictionContext,
@@ -962,6 +1093,14 @@ pub fn validate_determinism(
 // =============================================================================
 
 /// Validates the structural integrity of a prediction.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the model returned an invalid prediction; or when `validate_probability` or `validate_finite` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_prediction_structure(prediction: &Prediction) -> PredictorResult<()> {
     if prediction.outputs.is_empty() {
         return Err(PredictorError::InvalidPrediction {
@@ -1013,6 +1152,14 @@ pub fn validate_prediction_structure(prediction: &Prediction) -> PredictorResult
 }
 
 /// Validates prediction provenance against the model and request context.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the model returned an invalid prediction.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_prediction_provenance(
     metadata: &super::model::ModelMetadata,
     context: &PredictionContext,
@@ -1082,6 +1229,14 @@ pub fn validate_prediction_provenance(
 }
 
 /// Ensures every required output is present.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the model returned an invalid prediction.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_required_outputs(
     required_outputs: &[String],
     prediction: &Prediction,
@@ -1098,6 +1253,14 @@ pub fn validate_required_outputs(
 }
 
 /// Validates semantic ranges declared by prediction targets.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the model returned an invalid prediction.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_prediction_targets(prediction: &Prediction) -> PredictorResult<()> {
     for output in &prediction.outputs {
         match output.target {
@@ -1140,6 +1303,7 @@ pub fn validate_prediction_targets(prediction: &Prediction) -> PredictorResult<(
 /// Returns a named numeric prediction if present.
 ///
 /// This helper deliberately does not make a decision about recovery or policy.
+#[must_use]
 pub fn output_value<'a>(
     prediction: &'a Prediction,
     output_name: &str,
@@ -1149,6 +1313,14 @@ pub fn output_value<'a>(
 
 /// Extracts a probability output after verifying that its semantic target is
 /// actually `PredictionTarget::Probability`.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the model returned an invalid prediction; the prediction output does not satisfy the requested target; or when `output` or `validate_probability` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn probability_output(prediction: &Prediction, output_name: &str) -> PredictorResult<f64> {
     let output =
         prediction
@@ -1177,12 +1349,14 @@ pub fn probability_output(prediction: &Prediction, output_name: &str) -> Predict
 /// Extracts a confidence value when one exists.
 ///
 /// No default confidence is invented when the model did not provide one.
-pub fn prediction_confidence(prediction: &Prediction) -> Option<f64> {
+#[must_use]
+pub const fn prediction_confidence(prediction: &Prediction) -> Option<f64> {
     prediction.confidence
 }
 
 /// Extracts output-specific confidence without manufacturing a confidence
 /// value.
+#[must_use]
 pub fn output_confidence(prediction: &Prediction, output_name: &str) -> Option<f64> {
     prediction
         .output(output_name)
@@ -1197,6 +1371,14 @@ pub fn output_confidence(prediction: &Prediction, output_name: &str) -> Option<f
 ///
 /// This helper is intentionally advisory. It does not rank models and does not
 /// authorize any resilience action.
+///
+/// # Errors
+///
+/// Returns a [`PredictorError`] in these cases: the prediction does not represent the requested task.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn validate_task(model: &ModelHandle, expected_task: &PredictionTask) -> PredictorResult<()> {
     if model.metadata().task != *expected_task {
         return Err(PredictorError::TaskMismatch {
@@ -1212,14 +1394,16 @@ pub fn validate_task(model: &ModelHandle, expected_task: &PredictionTask) -> Pre
 ///
 /// This helper does not introduce hardware-specific limits.
 #[must_use]
-pub fn requirements_for_task(
+pub const fn requirements_for_task(
     input_schema: ModelSchemaId,
+    input_schema_version: ModelSchemaVersion,
     output_schema: ModelSchemaId,
     task: PredictionTask,
     deterministic: bool,
     uncertainty_required: bool,
 ) -> (ModelRequirements, PredictionTask) {
-    let mut requirements = ModelRequirements::new(input_schema, output_schema);
+    let mut requirements =
+        ModelRequirements::new(input_schema, input_schema_version, output_schema);
 
     if deterministic {
         requirements = requirements.require_deterministic();
@@ -1237,14 +1421,50 @@ pub fn requirements_for_task(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::learning::features::{
+        FeatureDefinition, FeatureId, FeatureSchema, FeatureType, FeatureVector,
+        MissingValuePolicy, Normalization,
+    };
+    use crate::quantum::resilience::learning::model::ModelResult;
     use crate::quantum::resilience::learning::model::{
-        FeatureVector, ModelCapabilities, ModelMetadata, ModelSchemaId, ModelVersion,
+        ModelCapabilities, ModelMetadata, ModelSchemaId, ModelVersion, PredictionModel,
     };
 
     fn schema(value: &str) -> ModelSchemaId {
         ModelSchemaId::new(value).expect("valid schema")
+    }
+
+    fn feature_schema(id: &str) -> FeatureSchema {
+        FeatureSchema::new(
+            schema(id),
+            ModelSchemaVersion::new(1, 0),
+            "Failure-probability input".to_owned(),
+            vec![FeatureDefinition {
+                id: FeatureId::new("failure_probability").expect("valid feature id"),
+                description: "Observed failure probability".to_owned(),
+                feature_type: FeatureType::Probability,
+                unit: None,
+                required: true,
+                missing_value: MissingValuePolicy::Reject,
+                normalization: Normalization::None,
+                minimum: None,
+                maximum: None,
+                source_key: None,
+                deterministic: true,
+            }],
+            true,
+        )
+        .expect("valid feature schema")
+    }
+
+    fn features(id: &str, value: f64) -> FeatureVector {
+        FeatureVector::new(&feature_schema(id), vec![value], false).expect("valid features")
     }
 
     fn metadata() -> ModelMetadata {
@@ -1288,10 +1508,10 @@ mod tests {
         fn predict(&self, input: &PredictionInput) -> ModelResult<Prediction> {
             self.validate_ready()?;
 
-            if input.features.schema != self.metadata.input_schema {
+            if input.features.schema_id != self.metadata.input_schema {
                 return Err(ModelError::SchemaMismatch {
                     expected: self.metadata.input_schema.clone(),
-                    actual: input.features.schema.clone(),
+                    actual: input.features.schema_id.clone(),
                 });
             }
 
@@ -1302,10 +1522,7 @@ mod tests {
 
             Prediction::new(
                 vec![output],
-                super::super::model::PredictionProvenance::from_metadata(
-                    &self.metadata,
-                    &input.context,
-                ),
+                super::super::model::PredictionProvenance::from_metadata(&self.metadata, input),
             )
         }
     }
@@ -1320,14 +1537,15 @@ mod tests {
     }
 
     fn input(value: f64) -> PredictionInput {
-        PredictionInput::new(
-            FeatureVector::new(schema("features.v1"), vec![value]).expect("valid features"),
-            PredictionContext::default(),
-        )
+        PredictionInput::new(features("features.v1", value), PredictionContext::default())
     }
 
     fn requirements() -> ModelRequirements {
-        ModelRequirements::new(schema("features.v1"), schema("prediction.failure.v1"))
+        ModelRequirements::new(
+            schema("features.v1"),
+            ModelSchemaVersion::new(1, 0),
+            schema("prediction.failure.v1"),
+        )
     }
 
     #[test]
@@ -1365,10 +1583,8 @@ mod tests {
     fn predictor_rejects_wrong_feature_schema() {
         let predictor = predictor();
 
-        let bad_input = PredictionInput::new(
-            FeatureVector::new(schema("features.v2"), vec![0.2]).expect("valid features"),
-            PredictionContext::default(),
-        );
+        let bad_input =
+            PredictionInput::new(features("features.v2", 0.2), PredictionContext::default());
 
         let request = PredictionRequest::new(bad_input, requirements());
 
@@ -1376,6 +1592,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn deterministic_mode_is_enforced() {
         let predictor = predictor();
 
@@ -1383,10 +1603,7 @@ mod tests {
         context.deterministic = true;
 
         let request = PredictionRequest::new(
-            PredictionInput::new(
-                FeatureVector::new(schema("features.v1"), vec![0.2]).expect("valid features"),
-                context,
-            ),
+            PredictionInput::new(features("features.v1", 0.2), context),
             requirements().require_deterministic(),
         );
 
@@ -1400,7 +1617,8 @@ mod tests {
     fn predictor_rejects_non_finite_feature() {
         let predictor = predictor();
 
-        let bad_features = FeatureVector::new(schema("features.v1"), vec![f64::NAN]);
+        let bad_features =
+            FeatureVector::new(&feature_schema("features.v1"), vec![f64::NAN], false);
 
         assert!(bad_features.is_err());
 
@@ -1504,10 +1722,7 @@ mod tests {
 
         let prediction = Prediction::new(
             vec![output],
-            super::super::model::PredictionProvenance::from_metadata(
-                &metadata(),
-                &PredictionContext::default(),
-            ),
+            super::super::model::PredictionProvenance::from_metadata(&metadata(), &input(0.5)),
         )
         .expect("valid prediction");
 
@@ -1530,6 +1745,7 @@ mod tests {
     fn task_requirements_can_be_constructed_without_hardware_assumptions() {
         let (requirements, task) = requirements_for_task(
             schema("features.v1"),
+            ModelSchemaVersion::new(1, 0),
             schema("prediction.failure.v1"),
             PredictionTask::FailureProbability,
             true,
