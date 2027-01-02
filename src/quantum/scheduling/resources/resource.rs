@@ -231,7 +231,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 /// additional built-in categories without making downstream code assume that
 /// today's list is complete.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceKind {
     /// A logical quantum bit resource.
     LogicalQubit,
@@ -291,6 +291,7 @@ pub enum ResourceKind {
     Composite,
 
     /// A target-specific resource class not known to the generic scheduler.
+    #[default]
     Custom,
 }
 
@@ -340,17 +341,8 @@ impl ResourceKind {
     pub const fn is_classical(self) -> bool {
         matches!(
             self,
-            Self::ClassicalProcessor
-                | Self::ClassicalMemory
-                | Self::Compute
-                | Self::Memory
+            Self::ClassicalProcessor | Self::ClassicalMemory | Self::Compute | Self::Memory
         )
-    }
-}
-
-impl Default for ResourceKind {
-    fn default() -> Self {
-        Self::Custom
     }
 }
 
@@ -380,9 +372,10 @@ impl fmt::Display for ResourceKind {
 /// - one network;
 /// - a global execution domain.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceScope {
     /// Resource local to one quantum processing unit.
+    #[default]
     Device,
 
     /// Resource local to one module/chiplet.
@@ -417,12 +410,6 @@ impl ResourceScope {
             Self::Global => "global",
             Self::Custom => "custom",
         }
-    }
-}
-
-impl Default for ResourceScope {
-    fn default() -> Self {
-        Self::Device
     }
 }
 
@@ -513,12 +500,10 @@ impl ResourceCapacity {
     pub const fn checked_add(self, other: Self) -> Option<Self> {
         match (self, other) {
             (Self::Unlimited, _) | (_, Self::Unlimited) => Some(Self::Unlimited),
-            (Self::Finite(left), Self::Finite(right)) => {
-                match left.checked_add(right) {
-                    Some(value) => Some(Self::Finite(value)),
-                    None => None,
-                }
-            }
+            (Self::Finite(left), Self::Finite(right)) => match left.checked_add(right) {
+                Some(value) => Some(Self::Finite(value)),
+                None => None,
+            },
         }
     }
 
@@ -636,9 +621,10 @@ impl fmt::Display for ResourceQuantity {
 /// Operation-specific quantities are represented separately by
 /// `ResourceRequirement`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceSharing {
     /// Only one compatible use may occupy the resource at a time.
+    #[default]
     Exclusive,
 
     /// Multiple operations may use the resource subject to its capacity.
@@ -680,12 +666,6 @@ impl ResourceSharing {
     }
 }
 
-impl Default for ResourceSharing {
-    fn default() -> Self {
-        Self::Exclusive
-    }
-}
-
 impl fmt::Display for ResourceSharing {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -701,7 +681,7 @@ impl fmt::Display for ResourceSharing {
 /// This is deliberately backed by the canonical quantum IR identities.
 ///
 /// The scheduling resource model does not invent a second `QubitId`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceAffinity {
     /// Resource belongs to a logical qubit.
     LogicalQubit(QubitId),
@@ -710,6 +690,7 @@ pub enum ResourceAffinity {
     PhysicalQubit(PhysicalQubitId),
 
     /// Resource has no qubit-specific affinity.
+    #[default]
     None,
 }
 
@@ -769,12 +750,6 @@ impl ResourceAffinity {
     }
 }
 
-impl Default for ResourceAffinity {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 // =============================================================================
 // Resource lifecycle
 // =============================================================================
@@ -787,9 +762,10 @@ impl Default for ResourceAffinity {
 /// A resource can therefore be globally `Available` while temporarily blocked
 /// by a reservation or calibration window.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceState {
     /// Resource may be used subject to scheduling constraints.
+    #[default]
     Available,
 
     /// Resource is currently reserved or occupied.
@@ -838,12 +814,6 @@ impl ResourceState {
     }
 }
 
-impl Default for ResourceState {
-    fn default() -> Self {
-        Self::Available
-    }
-}
-
 impl fmt::Display for ResourceState {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -859,9 +829,10 @@ impl fmt::Display for ResourceState {
 /// Ownership is not authentication or authorization. It tells the scheduler
 /// which execution domain owns the resource so that distributed scheduling can
 /// distinguish local from remote resources.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceOwnership {
     /// Resource belongs to the local scheduling domain.
+    #[default]
     Local,
 
     /// Resource belongs to another execution domain.
@@ -874,55 +845,13 @@ pub enum ResourceOwnership {
     External,
 }
 
-impl Default for ResourceOwnership {
-    fn default() -> Self {
-        Self::Local
-    }
-}
-
 // =============================================================================
 // Resource identifier reference
 // =============================================================================
 
-/// Lightweight resource identity wrapper used by resource requirements.
-///
-/// The underlying identity remains the canonical IR `ResourceId`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ResourceRef {
-    id: ResourceId,
-}
-
-impl ResourceRef {
-    /// Creates a resource reference from the canonical IR resource identity.
-    #[must_use]
-    pub const fn new(id: ResourceId) -> Self {
-        Self { id }
-    }
-
-    /// Returns the canonical resource identity.
-    #[must_use]
-    pub const fn id(self) -> ResourceId {
-        self.id
-    }
-}
-
-impl From<ResourceId> for ResourceRef {
-    fn from(id: ResourceId) -> Self {
-        Self::new(id)
-    }
-}
-
-impl From<ResourceRef> for ResourceId {
-    fn from(resource: ResourceRef) -> Self {
-        resource.id()
-    }
-}
-
-impl fmt::Display for ResourceRef {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.id.fmt(formatter)
-    }
-}
+/// Resource references are shared with the scheduler-wide types so that
+/// requirements and reservations name resources with one type.
+pub use crate::quantum::scheduling::types::ResourceRef;
 
 // =============================================================================
 // Resource requirement mode
@@ -930,9 +859,10 @@ impl fmt::Display for ResourceRef {
 
 /// Defines how an operation uses a resource.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceUse {
     /// Resource must be occupied exclusively for the operation interval.
+    #[default]
     Exclusive,
 
     /// Resource may be shared subject to capacity.
@@ -961,12 +891,6 @@ impl ResourceUse {
             Self::Consume => "consume",
             Self::Observe => "observe",
         }
-    }
-}
-
-impl Default for ResourceUse {
-    fn default() -> Self {
-        Self::Exclusive
     }
 }
 
@@ -1017,10 +941,7 @@ impl ResourceRequirement {
 
     /// Creates an exclusive requirement with an explicit quantity.
     #[must_use]
-    pub const fn exclusive_units(
-        resource: ResourceRef,
-        quantity: ResourceQuantity,
-    ) -> Self {
+    pub const fn exclusive_units(resource: ResourceRef, quantity: ResourceQuantity) -> Self {
         Self {
             resource,
             quantity,
@@ -1030,10 +951,7 @@ impl ResourceRequirement {
 
     /// Creates a shared requirement.
     #[must_use]
-    pub const fn shared(
-        resource: ResourceRef,
-        quantity: ResourceQuantity,
-    ) -> Self {
+    pub const fn shared(resource: ResourceRef, quantity: ResourceQuantity) -> Self {
         Self {
             resource,
             quantity,
@@ -1043,10 +961,7 @@ impl ResourceRequirement {
 
     /// Creates a consumable requirement.
     #[must_use]
-    pub const fn consumable(
-        resource: ResourceRef,
-        quantity: ResourceQuantity,
-    ) -> Self {
+    pub const fn consumable(resource: ResourceRef, quantity: ResourceQuantity) -> Self {
         Self {
             resource,
             quantity,
@@ -1137,6 +1052,10 @@ pub struct Resource {
 impl Resource {
     /// Creates a resource with explicit semantic properties.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub const fn new(
         id: ResourceId,
         kind: ResourceKind,
@@ -1267,15 +1186,13 @@ impl Resource {
     /// Returns whether this resource is bound to a logical qubit.
     #[must_use]
     pub const fn is_logical_qubit_resource(&self) -> bool {
-        matches!(self.kind, ResourceKind::LogicalQubit)
-            && self.affinity.is_logical_qubit()
+        matches!(self.kind, ResourceKind::LogicalQubit) && self.affinity.is_logical_qubit()
     }
 
     /// Returns whether this resource is bound to a physical qubit.
     #[must_use]
     pub const fn is_physical_qubit_resource(&self) -> bool {
-        matches!(self.kind, ResourceKind::PhysicalQubit)
-            && self.affinity.is_physical_qubit()
+        matches!(self.kind, ResourceKind::PhysicalQubit) && self.affinity.is_physical_qubit()
     }
 }
 
@@ -1413,6 +1330,10 @@ impl ResourceBuilder {
 /// describes resource-level properties that a scheduler may need when deciding
 /// whether an operation can use the resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ResourceCapability {
     /// Whether the resource may participate in concurrent scheduling.
     pub concurrent: bool,
@@ -1430,6 +1351,10 @@ pub struct ResourceCapability {
 impl ResourceCapability {
     /// Creates a capability descriptor.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         concurrent: bool,
         remote: bool,
@@ -1498,12 +1423,8 @@ impl fmt::Display for ResourceValidationError {
             Self::MissingPhysicalQubitAffinity => {
                 "physical-qubit resource requires physical-qubit affinity"
             }
-            Self::MismatchedQubitAffinity => {
-                "qubit resource has mismatched qubit affinity"
-            }
-            Self::ZeroConsumableCapacity => {
-                "consumable resource cannot have zero capacity"
-            }
+            Self::MismatchedQubitAffinity => "qubit resource has mismatched qubit affinity",
+            Self::ZeroConsumableCapacity => "consumable resource cannot have zero capacity",
             Self::InvalidExclusiveCapacity => {
                 "exclusive resource must have capacity one or unlimited capacity"
             }
@@ -1523,21 +1444,21 @@ impl Resource {
     ///
     /// This method does not validate target-specific constraints. Those belong
     /// to hardware compatibility and target validation.
-    pub fn validate(&self) -> Result<(), ResourceValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceValidationError`] in these cases: A logical-qubit resource lacks logical-qubit affinity; A physical-qubit resource lacks physical-qubit affinity; A qubit resource has the wrong affinity kind; A consumable resource cannot expose zero capacity; an exclusive resource cannot expose a capacity other than one.
+    pub const fn validate(&self) -> Result<(), ResourceValidationError> {
         match self.kind {
             ResourceKind::LogicalQubit => {
                 if !self.affinity.is_logical_qubit() {
-                    return Err(
-                        ResourceValidationError::MissingLogicalQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MissingLogicalQubitAffinity);
                 }
             }
 
             ResourceKind::PhysicalQubit => {
                 if !self.affinity.is_physical_qubit() {
-                    return Err(
-                        ResourceValidationError::MissingPhysicalQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MissingPhysicalQubitAffinity);
                 }
             }
 
@@ -1545,9 +1466,7 @@ impl Resource {
                 if self.affinity.is_logical_qubit()
                     && !matches!(self.kind, ResourceKind::QuantumMemory)
                 {
-                    return Err(
-                        ResourceValidationError::MismatchedQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MismatchedQubitAffinity);
                 }
 
                 if self.affinity.is_physical_qubit()
@@ -1562,25 +1481,19 @@ impl Resource {
                             | ResourceKind::Ancilla
                     )
                 {
-                    return Err(
-                        ResourceValidationError::MismatchedQubitAffinity,
-                    );
+                    return Err(ResourceValidationError::MismatchedQubitAffinity);
                 }
             }
         }
 
-        if matches!(self.sharing, ResourceSharing::Consumable)
-            && self.capacity.is_zero()
-        {
+        if matches!(self.sharing, ResourceSharing::Consumable) && self.capacity.is_zero() {
             return Err(ResourceValidationError::ZeroConsumableCapacity);
         }
 
         if matches!(self.sharing, ResourceSharing::Exclusive) {
             if let ResourceCapacity::Finite(capacity) = self.capacity {
                 if capacity != 1 {
-                    return Err(
-                        ResourceValidationError::InvalidExclusiveCapacity,
-                    );
+                    return Err(ResourceValidationError::InvalidExclusiveCapacity);
                 }
             }
         }
@@ -1591,7 +1504,11 @@ impl Resource {
 
 impl ResourceRequirement {
     /// Validates the static semantic consistency of this requirement.
-    pub fn validate(&self) -> Result<(), ResourceValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceValidationError`] in these cases: A requirement quantity cannot be zero for a capacity-consuming mode.
+    pub const fn validate(&self) -> Result<(), ResourceValidationError> {
         if self.use_mode.consumes_capacity() && self.quantity.is_zero() {
             return Err(ResourceValidationError::ZeroRequirementQuantity);
         }
@@ -1661,15 +1578,11 @@ impl Resource {
             return ResourceRelation::Same;
         }
 
-        if self.affinity == other.affinity
-            && !self.affinity.is_none()
-        {
+        if self.affinity == other.affinity && !self.affinity.is_none() {
             return ResourceRelation::Aliased;
         }
 
-        if self.kind == other.kind
-            && self.scope == other.scope
-            && self.ownership == other.ownership
+        if self.kind == other.kind && self.scope == other.scope && self.ownership == other.ownership
         {
             return ResourceRelation::Independent;
         }
@@ -1693,9 +1606,7 @@ pub const fn resource_id(resource: &Resource) -> ResourceId {
 
 /// Returns the canonical resource identity from a requirement.
 #[must_use]
-pub const fn requirement_resource_id(
-    requirement: ResourceRequirement,
-) -> ResourceId {
+pub const fn requirement_resource_id(requirement: ResourceRequirement) -> ResourceId {
     requirement.resource().id()
 }
 
@@ -1739,83 +1650,52 @@ mod tests {
         let left = ResourceCapacity::unlimited();
         let right = ResourceCapacity::finite(u128::MAX);
 
-        assert_eq!(
-            left.checked_add(right),
-            Some(ResourceCapacity::Unlimited)
-        );
+        assert_eq!(left.checked_add(right), Some(ResourceCapacity::Unlimited));
     }
 
     #[test]
     fn quantity_checked_arithmetic_does_not_wrap() {
         let value = ResourceQuantity::new(u128::MAX);
 
-        assert_eq!(
-            value.checked_add(ResourceQuantity::ONE),
-            None
-        );
+        assert_eq!(value.checked_add(ResourceQuantity::ONE), None);
     }
 
     #[test]
     fn exclusive_unit_resource_is_valid() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
-        assert_eq!(
-            resource.capacity(),
-            ResourceCapacity::Finite(1)
-        );
+        assert_eq!(resource.capacity(), ResourceCapacity::Finite(1));
 
-        assert_eq!(
-            resource.sharing(),
-            ResourceSharing::Exclusive
-        );
+        assert_eq!(resource.sharing(), ResourceSharing::Exclusive);
 
         assert!(resource.validate().is_ok());
     }
 
     #[test]
     fn logical_qubit_resource_requires_logical_affinity() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::LogicalQubit,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::LogicalQubit);
 
         assert_eq!(
             resource.validate(),
-            Err(
-                ResourceValidationError::MissingLogicalQubitAffinity
-            )
+            Err(ResourceValidationError::MissingLogicalQubitAffinity)
         );
     }
 
     #[test]
     fn physical_qubit_resource_requires_physical_affinity() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::PhysicalQubit,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::PhysicalQubit);
 
         assert_eq!(
             resource.validate(),
-            Err(
-                ResourceValidationError::MissingPhysicalQubitAffinity
-            )
+            Err(ResourceValidationError::MissingPhysicalQubitAffinity)
         );
     }
 
     #[test]
     fn observation_does_not_require_capacity() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::MeasurementChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::MeasurementChannel);
 
-        let requirement =
-            ResourceRequirement::observe(ResourceRef::new(
-                resource.id(),
-            ));
+        let requirement = ResourceRequirement::observe(ResourceRef::new(resource.id()));
 
         assert!(requirement.validate().is_ok());
         assert!(!requirement.consumes_capacity());
@@ -1824,18 +1704,13 @@ mod tests {
 
     #[test]
     fn shared_resource_can_expose_multiple_units() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(7),
-            ResourceKind::MeasurementChannel,
-        )
-        .finite_capacity(8)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(7), ResourceKind::MeasurementChannel)
+            .finite_capacity(8)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
-        let requirement = ResourceRequirement::shared(
-            ResourceRef::new(resource.id()),
-            ResourceQuantity::new(4),
-        );
+        let requirement =
+            ResourceRequirement::shared(ResourceRef::new(resource.id()), ResourceQuantity::new(4));
 
         assert!(resource.validate().is_ok());
         assert!(requirement.validate().is_ok());
@@ -1845,18 +1720,13 @@ mod tests {
 
     #[test]
     fn too_large_requirement_is_rejected_by_static_capacity() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(7),
-            ResourceKind::MeasurementChannel,
-        )
-        .finite_capacity(4)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(7), ResourceKind::MeasurementChannel)
+            .finite_capacity(4)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
-        let requirement = ResourceRequirement::shared(
-            ResourceRef::new(resource.id()),
-            ResourceQuantity::new(5),
-        );
+        let requirement =
+            ResourceRequirement::shared(ResourceRef::new(resource.id()), ResourceQuantity::new(5));
 
         assert!(!resource.can_satisfy(requirement));
     }
@@ -1865,93 +1735,58 @@ mod tests {
     fn physical_qubit_affinity_is_canonical() {
         let qubit = PhysicalQubitId::new(11);
 
-        let resource = ResourceBuilder::new(
-            ResourceId::new(100),
-            ResourceKind::PhysicalQubit,
-        )
-        .physical_qubit(qubit)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(100), ResourceKind::PhysicalQubit)
+            .physical_qubit(qubit)
+            .build();
 
         assert!(resource.validate().is_ok());
-        assert_eq!(
-            resource.affinity().physical_qubit(),
-            Some(qubit)
-        );
+        assert_eq!(resource.affinity().physical_qubit(), Some(qubit));
     }
 
     #[test]
     fn logical_qubit_affinity_is_canonical() {
         let qubit = QubitId::new(11);
 
-        let resource = ResourceBuilder::new(
-            ResourceId::new(100),
-            ResourceKind::LogicalQubit,
-        )
-        .logical_qubit(qubit)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(100), ResourceKind::LogicalQubit)
+            .logical_qubit(qubit)
+            .build();
 
         assert!(resource.validate().is_ok());
-        assert_eq!(
-            resource.affinity().logical_qubit(),
-            Some(qubit)
-        );
+        assert_eq!(resource.affinity().logical_qubit(), Some(qubit));
     }
 
     #[test]
     fn same_resource_has_same_relation() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
-        assert_eq!(
-            resource.relation_to(&resource),
-            ResourceRelation::Same
-        );
+        assert_eq!(resource.relation_to(&resource), ResourceRelation::Same);
     }
 
     #[test]
     fn different_resources_are_not_identical() {
-        let left = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let left = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
-        let right = Resource::unit(
-            ResourceId::new(2),
-            ResourceKind::ControlChannel,
-        );
+        let right = Resource::unit(ResourceId::new(2), ResourceKind::ControlChannel);
 
-        assert_eq!(
-            left.relation_to(&right),
-            ResourceRelation::Independent
-        );
+        assert_eq!(left.relation_to(&right), ResourceRelation::Independent);
     }
 
     #[test]
     fn resource_requirement_uses_canonical_resource_id() {
         let resource_id = ResourceId::new(42);
-        let requirement =
-            ResourceRequirement::exclusive(ResourceRef::new(resource_id));
+        let requirement = ResourceRequirement::exclusive(ResourceRef::new(resource_id));
 
-        assert_eq!(
-            requirement_resource_id(requirement),
-            resource_id
-        );
+        assert_eq!(requirement_resource_id(requirement), resource_id);
     }
 
     #[test]
     fn capability_is_derived_without_global_state() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(1),
-            ResourceKind::MeasurementChannel,
-        )
-        .finite_capacity(8)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(1), ResourceKind::MeasurementChannel)
+            .finite_capacity(8)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
-        let capability =
-            ResourceCapability::from_resource(&resource);
+        let capability = ResourceCapability::from_resource(&resource);
 
         assert!(capability.concurrent);
         assert!(capability.divisible);
@@ -1961,10 +1796,7 @@ mod tests {
 
     #[test]
     fn resource_state_available_is_detected() {
-        let resource = Resource::unit(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        );
+        let resource = Resource::unit(ResourceId::new(1), ResourceKind::ControlChannel);
 
         assert!(resource.is_available());
         assert!(!resource.state().is_unavailable());
@@ -1972,19 +1804,14 @@ mod tests {
 
     #[test]
     fn zero_capacity_is_valid_for_non_consumable_resource() {
-        let resource = ResourceBuilder::new(
-            ResourceId::new(1),
-            ResourceKind::ControlChannel,
-        )
-        .finite_capacity(0)
-        .sharing(ResourceSharing::Shared)
-        .build();
+        let resource = ResourceBuilder::new(ResourceId::new(1), ResourceKind::ControlChannel)
+            .finite_capacity(0)
+            .sharing(ResourceSharing::Shared)
+            .build();
 
         assert!(resource.validate().is_ok());
 
-        let requirement = ResourceRequirement::observe(
-            ResourceRef::new(resource.id()),
-        );
+        let requirement = ResourceRequirement::observe(ResourceRef::new(resource.id()));
 
         assert!(resource.can_satisfy(requirement));
     }

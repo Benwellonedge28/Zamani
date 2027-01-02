@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -244,9 +243,7 @@ impl Error for SafetyGuardError {}
 ///
 /// ASCII case normalization preserves the compatibility behavior of
 /// the original implementation.
-fn normalize_identifier(
-    value: &str,
-) -> Result<String, String> {
+fn normalize_identifier(value: &str) -> Result<String, String> {
     let value = value.trim();
 
     if value.is_empty() {
@@ -254,9 +251,7 @@ fn normalize_identifier(
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            "identifier contains a control character".to_owned()
-        );
+        return Err("identifier contains a control character".to_owned());
     }
 
     Ok(value.to_ascii_uppercase())
@@ -289,23 +284,20 @@ impl CoordinatedThreatRule {
         target_substrate: impl Into<String>,
         trigger_instruction: impl Into<String>,
     ) -> Result<Self, SafetyGuardError> {
-        let id = normalize_identifier(&id.into())
-            .map_err(|reason| SafetyGuardError::InvalidRule {
+        let id =
+            normalize_identifier(&id.into()).map_err(|reason| SafetyGuardError::InvalidRule {
                 rule: "unnamed".to_owned(),
                 reason,
             })?;
 
-        let precursor_signal =
-            normalize_identifier(&precursor_signal.into())
-                .map_err(SafetyGuardError::InvalidSignal)?;
+        let precursor_signal = normalize_identifier(&precursor_signal.into())
+            .map_err(SafetyGuardError::InvalidSignal)?;
 
-        let target_substrate =
-            normalize_identifier(&target_substrate.into())
-                .map_err(SafetyGuardError::InvalidSubstrate)?;
+        let target_substrate = normalize_identifier(&target_substrate.into())
+            .map_err(SafetyGuardError::InvalidSubstrate)?;
 
-        let trigger_instruction =
-            normalize_identifier(&trigger_instruction.into())
-                .map_err(SafetyGuardError::InvalidInstruction)?;
+        let trigger_instruction = normalize_identifier(&trigger_instruction.into())
+            .map_err(SafetyGuardError::InvalidInstruction)?;
 
         Ok(Self {
             id,
@@ -315,12 +307,7 @@ impl CoordinatedThreatRule {
         })
     }
 
-    fn matches(
-        &self,
-        substrate: &str,
-        instruction: &str,
-        signals: &BTreeSet<String>,
-    ) -> bool {
+    fn matches(&self, substrate: &str, instruction: &str, signals: &BTreeSet<String>) -> bool {
         self.target_substrate == substrate
             && self.trigger_instruction == instruction
             && signals.contains(&self.precursor_signal)
@@ -448,8 +435,8 @@ impl SafetyPolicy {
         let mut identifiers = BTreeSet::new();
 
         for rule in &self.threat_rules {
-            let id = normalize_identifier(&rule.id)
-                .map_err(|reason| SafetyGuardError::InvalidRule {
+            let id =
+                normalize_identifier(&rule.id).map_err(|reason| SafetyGuardError::InvalidRule {
                     rule: rule.id.clone(),
                     reason,
                 })?;
@@ -463,11 +450,9 @@ impl SafetyPolicy {
                 ("target substrate", &rule.target_substrate),
                 ("trigger instruction", &rule.trigger_instruction),
             ] {
-                normalize_identifier(value).map_err(|reason| {
-                    SafetyGuardError::InvalidRule {
-                        rule: rule.id.clone(),
-                        reason: format!("{field}: {reason}"),
-                    }
+                normalize_identifier(value).map_err(|reason| SafetyGuardError::InvalidRule {
+                    rule: rule.id.clone(),
+                    reason: format!("{field}: {reason}"),
                 })?;
             }
         }
@@ -525,9 +510,7 @@ impl GlobalSecurityContext {
     }
 
     /// Constructs a context using an explicitly configured policy.
-    pub fn with_policy(
-        policy: SafetyPolicy,
-    ) -> Result<Self, SafetyGuardError> {
+    pub fn with_policy(policy: SafetyPolicy) -> Result<Self, SafetyGuardError> {
         policy.validate()?;
 
         Ok(Self {
@@ -552,12 +535,8 @@ impl GlobalSecurityContext {
     /// Records a precursor signal.
     ///
     /// Duplicate signals are idempotent.
-    pub fn try_record_signal(
-        &mut self,
-        signal: &str,
-    ) -> Result<bool, SafetyGuardError> {
-        let normalized = normalize_identifier(signal)
-            .map_err(SafetyGuardError::InvalidSignal)?;
+    pub fn try_record_signal(&mut self, signal: &str) -> Result<bool, SafetyGuardError> {
+        let normalized = normalize_identifier(signal).map_err(SafetyGuardError::InvalidSignal)?;
 
         if self.observed_precursor_signals.contains(&normalized) {
             return Ok(false);
@@ -569,16 +548,16 @@ impl GlobalSecurityContext {
 
         // Check sequence availability before mutating observable state.
         let needs_audit = self.audit_precursors
-            && self.threat_rules.iter().any(|rule| {
-                rule.precursor_signal == normalized
-            });
+            && self
+                .threat_rules
+                .iter()
+                .any(|rule| rule.precursor_signal == normalized);
 
         if needs_audit && self.sequence == u64::MAX {
             return Err(SafetyGuardError::AuditSequenceExhausted);
         }
 
-        self.observed_precursor_signals
-            .insert(normalized.clone());
+        self.observed_precursor_signals.insert(normalized.clone());
 
         if needs_audit {
             self.push_audit_event(
@@ -587,9 +566,7 @@ impl GlobalSecurityContext {
                 "GLOBAL".to_owned(),
                 None,
                 None,
-                format!(
-                    "configured precursor signal observed: {normalized}"
-                ),
+                format!("configured precursor signal observed: {normalized}"),
             )?;
         }
 
@@ -600,16 +577,9 @@ impl GlobalSecurityContext {
     ///
     /// Invalid identifiers conservatively return true.
     /// Production code should use try_check_coordinated_threat.
-    pub fn check_coordinated_threat(
-        &self,
-        current_substrate: &str,
-        instruction: &str,
-    ) -> bool {
-        self.try_check_coordinated_threat(
-            current_substrate,
-            instruction,
-        )
-        .unwrap_or(true)
+    pub fn check_coordinated_threat(&self, current_substrate: &str, instruction: &str) -> bool {
+        self.try_check_coordinated_threat(current_substrate, instruction)
+            .unwrap_or(true)
     }
 
     /// Checks configured signatures using validated identifiers.
@@ -618,19 +588,16 @@ impl GlobalSecurityContext {
         current_substrate: &str,
         instruction: &str,
     ) -> Result<bool, SafetyGuardError> {
-        let substrate = normalize_identifier(current_substrate)
-            .map_err(SafetyGuardError::InvalidSubstrate)?;
+        let substrate =
+            normalize_identifier(current_substrate).map_err(SafetyGuardError::InvalidSubstrate)?;
 
-        let instruction = normalize_identifier(instruction)
-            .map_err(SafetyGuardError::InvalidInstruction)?;
+        let instruction =
+            normalize_identifier(instruction).map_err(SafetyGuardError::InvalidInstruction)?;
 
-        Ok(self.threat_rules.iter().any(|rule| {
-            rule.matches(
-                &substrate,
-                &instruction,
-                &self.observed_precursor_signals,
-            )
-        }))
+        Ok(self
+            .threat_rules
+            .iter()
+            .any(|rule| rule.matches(&substrate, &instruction, &self.observed_precursor_signals)))
     }
 
     /// Returns deterministically ordered precursor signals.
@@ -670,7 +637,8 @@ impl GlobalSecurityContext {
         rule_id: Option<String>,
         message: String,
     ) -> Result<(), SafetyGuardError> {
-        let sequence = self.sequence
+        let sequence = self
+            .sequence
             .checked_add(1)
             .ok_or(SafetyGuardError::AuditSequenceExhausted)?;
 
@@ -704,15 +672,11 @@ impl GlobalSecurityContext {
 ///
 /// Prefer independent contexts for independent compilation units.
 /// Sharing a context deliberately shares precursor state.
-pub type SharedGlobalSecurityContext =
-    Arc<RwLock<GlobalSecurityContext>>;
+pub type SharedGlobalSecurityContext = Arc<RwLock<GlobalSecurityContext>>;
 
 /// Creates a shared default context.
-pub fn shared_security_context(
-) -> Result<SharedGlobalSecurityContext, SafetyGuardError> {
-    Ok(Arc::new(RwLock::new(
-        GlobalSecurityContext::new()
-    )))
+pub fn shared_security_context() -> Result<SharedGlobalSecurityContext, SafetyGuardError> {
+    Ok(Arc::new(RwLock::new(GlobalSecurityContext::new())))
 }
 
 // ============================================================================
@@ -742,11 +706,9 @@ impl SafetyGuard {
     }
 
     /// Constructs a guard using a validated substrate identifier.
-    pub fn try_new(
-        substrate_name: &str,
-    ) -> Result<Self, SafetyGuardError> {
-        let substrate_name = normalize_identifier(substrate_name)
-            .map_err(SafetyGuardError::InvalidSubstrate)?;
+    pub fn try_new(substrate_name: &str) -> Result<Self, SafetyGuardError> {
+        let substrate_name =
+            normalize_identifier(substrate_name).map_err(SafetyGuardError::InvalidSubstrate)?;
 
         Ok(Self { substrate_name })
     }
@@ -757,11 +719,8 @@ impl SafetyGuard {
         instructions: &[String],
         global_ctx: &mut GlobalSecurityContext,
     ) -> Result<(), String> {
-        self.inspect_with_context_checked(
-            instructions,
-            global_ctx,
-        )
-        .map_err(|error| error.to_string())
+        self.inspect_with_context_checked(instructions, global_ctx)
+            .map_err(|error| error.to_string())
     }
 
     /// Structured compatibility inspection method.
@@ -795,10 +754,7 @@ impl SafetyGuard {
                 .map_err(SafetyGuardError::InvalidInstruction)?;
 
             // Preserve the existing cross-substrate compatibility behavior.
-            let precursor = self.precursor_for_instruction(
-                &substrate,
-                &instruction,
-            );
+            let precursor = self.precursor_for_instruction(&substrate, &instruction);
 
             if let Some(signal) = precursor {
                 if global_ctx.try_record_signal(signal)? {
@@ -812,15 +768,13 @@ impl SafetyGuard {
                 .checked_add(1)
                 .ok_or(SafetyGuardError::ContextLimitExceeded)?;
 
-            if let Some(rule) = global_ctx.threat_rules.iter().find(
-                |rule| {
-                    rule.matches(
-                        &substrate,
-                        &instruction,
-                        &global_ctx.observed_precursor_signals,
-                    )
-                },
-            ) {
+            if let Some(rule) = global_ctx.threat_rules.iter().find(|rule| {
+                rule.matches(
+                    &substrate,
+                    &instruction,
+                    &global_ctx.observed_precursor_signals,
+                )
+            }) {
                 global_ctx.push_audit_event(
                     SecuritySeverity::Critical,
                     SecurityDecision::Block,
@@ -858,10 +812,7 @@ impl SafetyGuard {
         instructions: &[String],
         global_ctx: &mut GlobalSecurityContext,
     ) -> Result<(), SafetyGuardError> {
-        self.inspect_with_report(
-            instructions,
-            global_ctx,
-        )?;
+        self.inspect_with_report(instructions, global_ctx)?;
 
         Ok(())
     }
@@ -870,20 +821,12 @@ impl SafetyGuard {
     ///
     /// These are compatibility signatures, not universal semantic rules.
     /// New signatures should be introduced through SafetyPolicy.
-    fn precursor_for_instruction<'a>(
-        &self,
-        substrate: &str,
-        instruction: &str,
-    ) -> Option<&'a str> {
+    fn precursor_for_instruction<'a>(&self, substrate: &str, instruction: &str) -> Option<&'a str> {
         if substrate == "NEUROMORPHIC" {
             match instruction {
-                "PREPARE_SHARED_BUFFER" => {
-                    Some("NEUROMORPHIC_BUFFER_PREP")
-                }
+                "PREPARE_SHARED_BUFFER" => Some("NEUROMORPHIC_BUFFER_PREP"),
 
-                "FLUSH_CACHE_LINES" => {
-                    Some("NEUROMORPHIC_CACHE_FLUSH")
-                }
+                "FLUSH_CACHE_LINES" => Some("NEUROMORPHIC_CACHE_FLUSH"),
 
                 _ => None,
             }
@@ -905,10 +848,7 @@ pub fn inspect_instructions(
 ) -> Result<(), SafetyGuardError> {
     let guard = SafetyGuard::try_new(substrate)?;
 
-    guard.inspect_with_policy(
-        instructions,
-        context,
-    )
+    guard.inspect_with_policy(instructions, context)
 }
 
 // ============================================================================
@@ -932,9 +872,7 @@ mod tests {
         let mut context = GlobalSecurityContext::new();
 
         assert_eq!(
-            context.try_record_signal(
-                "NEUROMORPHIC_BUFFER_PREP"
-            ),
+            context.try_record_signal("NEUROMORPHIC_BUFFER_PREP"),
             Ok(true)
         );
 
@@ -945,15 +883,9 @@ mod tests {
     fn duplicate_signal_is_idempotent() {
         let mut context = GlobalSecurityContext::new();
 
-        assert_eq!(
-            context.try_record_signal("FIRST_SIGNAL"),
-            Ok(true)
-        );
+        assert_eq!(context.try_record_signal("FIRST_SIGNAL"), Ok(true));
 
-        assert_eq!(
-            context.try_record_signal("FIRST_SIGNAL"),
-            Ok(false)
-        );
+        assert_eq!(context.try_record_signal("FIRST_SIGNAL"), Ok(false));
 
         assert_eq!(context.signal_count(), 1);
     }
@@ -964,10 +896,7 @@ mod tests {
 
         context.record_signal("NEUROMORPHIC_BUFFER_PREP");
 
-        assert!(context.check_coordinated_threat(
-            "Quantum",
-            "EXPLOIT_SHARED_BUS"
-        ));
+        assert!(context.check_coordinated_threat("Quantum", "EXPLOIT_SHARED_BUS"));
     }
 
     #[test]
@@ -976,20 +905,14 @@ mod tests {
 
         context.record_signal("NEUROMORPHIC_CACHE_FLUSH");
 
-        assert!(context.check_coordinated_threat(
-            "Quantum",
-            "DIRECT_STATE_LEAK"
-        ));
+        assert!(context.check_coordinated_threat("Quantum", "DIRECT_STATE_LEAK"));
     }
 
     #[test]
     fn unrelated_instruction_is_not_blocked() {
         let context = GlobalSecurityContext::new();
 
-        assert!(!context.check_coordinated_threat(
-            "Quantum",
-            "NORMAL_OPERATION"
-        ));
+        assert!(!context.check_coordinated_threat("Quantum", "NORMAL_OPERATION"));
     }
 
     #[test]
@@ -998,33 +921,23 @@ mod tests {
 
         context.record_signal("NEUROMORPHIC_BUFFER_PREP");
 
-        assert!(!context.check_coordinated_threat(
-            "CPU",
-            "EXPLOIT_SHARED_BUS"
-        ));
+        assert!(!context.check_coordinated_threat("CPU", "EXPLOIT_SHARED_BUS"));
     }
 
     #[test]
     fn full_cross_substrate_chain_is_blocked() {
         let mut context = GlobalSecurityContext::new();
 
-        let precursor = SafetyGuard::try_new(
-            "NEUROMORPHIC"
-        ).expect("valid substrate");
+        let precursor = SafetyGuard::try_new("NEUROMORPHIC").expect("valid substrate");
 
-        precursor.inspect_with_policy(
-            &[String::from("PREPARE_SHARED_BUFFER")],
-            &mut context,
-        ).expect("precursor should be recorded");
+        precursor
+            .inspect_with_policy(&[String::from("PREPARE_SHARED_BUFFER")], &mut context)
+            .expect("precursor should be recorded");
 
-        let quantum = SafetyGuard::try_new(
-            "QUANTUM"
-        ).expect("valid substrate");
+        let quantum = SafetyGuard::try_new("QUANTUM").expect("valid substrate");
 
-        let result = quantum.inspect_with_policy(
-            &[String::from("EXPLOIT_SHARED_BUS")],
-            &mut context,
-        );
+        let result =
+            quantum.inspect_with_policy(&[String::from("EXPLOIT_SHARED_BUS")], &mut context);
 
         assert!(matches!(
             result,
@@ -1036,23 +949,17 @@ mod tests {
     fn cache_flush_chain_is_blocked() {
         let mut context = GlobalSecurityContext::new();
 
-        let precursor = SafetyGuard::try_new(
-            "NEUROMORPHIC"
-        ).expect("valid substrate");
+        let precursor = SafetyGuard::try_new("NEUROMORPHIC").expect("valid substrate");
 
-        precursor.inspect_with_policy(
-            &[String::from("FLUSH_CACHE_LINES")],
-            &mut context,
-        ).expect("precursor should be recorded");
+        precursor
+            .inspect_with_policy(&[String::from("FLUSH_CACHE_LINES")], &mut context)
+            .expect("precursor should be recorded");
 
-        let quantum = SafetyGuard::try_new(
-            "QUANTUM"
-        ).expect("valid substrate");
+        let quantum = SafetyGuard::try_new("QUANTUM").expect("valid substrate");
 
-        assert!(quantum.inspect_with_policy(
-            &[String::from("DIRECT_STATE_LEAK")],
-            &mut context,
-        ).is_err());
+        assert!(quantum
+            .inspect_with_policy(&[String::from("DIRECT_STATE_LEAK")], &mut context,)
+            .is_err());
     }
 
     #[test]
@@ -1061,10 +968,7 @@ mod tests {
 
         context.record_signal("neuromorphic_buffer_prep");
 
-        assert!(context.check_coordinated_threat(
-            "quantum",
-            "exploit_shared_bus"
-        ));
+        assert!(context.check_coordinated_threat("quantum", "exploit_shared_bus"));
     }
 
     #[test]
@@ -1082,10 +986,7 @@ mod tests {
         ));
 
         assert!(matches!(
-            context.try_check_coordinated_threat(
-                "QUANTUM",
-                "bad\ninstruction"
-            ),
+            context.try_check_coordinated_threat("QUANTUM", "bad\ninstruction"),
             Err(SafetyGuardError::InvalidInstruction(_))
         ));
     }
@@ -1105,13 +1006,9 @@ mod tests {
 
         context.record_signal("NEUROMORPHIC_BUFFER_PREP");
 
-        let guard = SafetyGuard::try_new("Quantum")
-            .expect("valid substrate");
+        let guard = SafetyGuard::try_new("Quantum").expect("valid substrate");
 
-        let _ = guard.inspect_with_policy(
-            &[String::from("EXPLOIT_SHARED_BUS")],
-            &mut context,
-        );
+        let _ = guard.inspect_with_policy(&[String::from("EXPLOIT_SHARED_BUS")], &mut context);
 
         assert!(context.audit_events().iter().any(|event| {
             event.decision == SecurityDecision::Block
@@ -1133,11 +1030,9 @@ mod tests {
 
     #[test]
     fn shared_context_can_be_created() {
-        let context = shared_security_context()
-            .expect("shared context should be created");
+        let context = shared_security_context().expect("shared context should be created");
 
-        let guard = context.read()
-            .expect("context lock should be available");
+        let guard = context.read().expect("context lock should be available");
 
         assert_eq!(guard.signal_count(), 0);
     }
@@ -1149,49 +1044,35 @@ mod tests {
             "CUSTOM_PRECURSOR",
             "CUSTOM_ACCELERATOR",
             "CUSTOM_UNSAFE_OPERATION",
-        ).expect("valid custom rule");
+        )
+        .expect("valid custom rule");
 
         let policy = SafetyPolicy {
             threat_rules: vec![rule],
             ..SafetyPolicy::default()
         };
 
-        let mut context = GlobalSecurityContext::with_policy(
-            policy
-        ).expect("valid custom policy");
+        let mut context = GlobalSecurityContext::with_policy(policy).expect("valid custom policy");
 
-        context.try_record_signal(
-            "CUSTOM_PRECURSOR"
-        ).expect("signal recorded");
+        context
+            .try_record_signal("CUSTOM_PRECURSOR")
+            .expect("signal recorded");
 
-        let guard = SafetyGuard::try_new(
-            "CUSTOM_ACCELERATOR"
-        ).expect("valid custom substrate");
+        let guard = SafetyGuard::try_new("CUSTOM_ACCELERATOR").expect("valid custom substrate");
 
         assert!(matches!(
-            guard.inspect_with_policy(
-                &[String::from("CUSTOM_UNSAFE_OPERATION")],
-                &mut context,
-            ),
+            guard.inspect_with_policy(&[String::from("CUSTOM_UNSAFE_OPERATION")], &mut context,),
             Err(SafetyGuardError::ThreatDetected { .. })
         ));
     }
 
     #[test]
     fn duplicate_rule_identifiers_are_rejected() {
-        let first = CoordinatedThreatRule::new(
-            "duplicate",
-            "FIRST",
-            "CPU",
-            "ACTION_ONE",
-        ).expect("valid rule");
+        let first = CoordinatedThreatRule::new("duplicate", "FIRST", "CPU", "ACTION_ONE")
+            .expect("valid rule");
 
-        let second = CoordinatedThreatRule::new(
-            "DUPLICATE",
-            "SECOND",
-            "GPU",
-            "ACTION_TWO",
-        ).expect("valid rule");
+        let second = CoordinatedThreatRule::new("DUPLICATE", "SECOND", "GPU", "ACTION_TWO")
+            .expect("valid rule");
 
         let policy = SafetyPolicy {
             threat_rules: vec![first, second],
@@ -1212,14 +1093,10 @@ mod tests {
             ..SafetyPolicy::default()
         };
 
-        let mut context = GlobalSecurityContext::with_policy(
-            policy
-        ).expect("valid operational budget");
+        let mut context =
+            GlobalSecurityContext::with_policy(policy).expect("valid operational budget");
 
-        assert_eq!(
-            context.try_record_signal("FIRST"),
-            Ok(true)
-        );
+        assert_eq!(context.try_record_signal("FIRST"), Ok(true));
 
         assert!(matches!(
             context.try_record_signal("SECOND"),
@@ -1249,13 +1126,11 @@ mod tests {
             ..SafetyPolicy::default()
         };
 
-        let mut context = GlobalSecurityContext::with_policy(
-            policy
-        ).expect("valid policy");
+        let mut context = GlobalSecurityContext::with_policy(policy).expect("valid policy");
 
-        context.try_record_signal(
-            "NEUROMORPHIC_BUFFER_PREP"
-        ).expect("record signal");
+        context
+            .try_record_signal("NEUROMORPHIC_BUFFER_PREP")
+            .expect("record signal");
 
         assert!(context.audit_events().is_empty());
     }
@@ -1264,17 +1139,11 @@ mod tests {
     fn inspection_returns_structured_report() {
         let mut context = GlobalSecurityContext::new();
 
-        let guard = SafetyGuard::try_new(
-            "CPU"
-        ).expect("valid substrate");
+        let guard = SafetyGuard::try_new("CPU").expect("valid substrate");
 
-        let report = guard.inspect_with_report(
-            &[
-                String::from("LOAD"),
-                String::from("STORE"),
-            ],
-            &mut context,
-        ).expect("inspection should succeed");
+        let report = guard
+            .inspect_with_report(&[String::from("LOAD"), String::from("STORE")], &mut context)
+            .expect("inspection should succeed");
 
         assert_eq!(report.inspected_instructions, 2);
         assert_eq!(report.recorded_signals, 0);
@@ -1286,11 +1155,7 @@ mod tests {
     fn invalid_instruction_is_rejected() {
         let mut context = GlobalSecurityContext::new();
 
-        let result = inspect_instructions(
-            "Quantum",
-            &[String::from("\n")],
-            &mut context,
-        );
+        let result = inspect_instructions("Quantum", &[String::from("\n")], &mut context);
 
         assert!(matches!(
             result,
@@ -1318,17 +1183,13 @@ mod tests {
 
         let guard = SafetyGuard::new("Quantum");
 
-        let result = guard.inspect_with_context(
-            &[String::from("EXPLOIT_SHARED_BUS")],
-            &mut context,
-        );
+        let result =
+            guard.inspect_with_context(&[String::from("EXPLOIT_SHARED_BUS")], &mut context);
 
         assert!(result.is_err());
 
-        assert!(
-            result.unwrap_err().contains(
-                "coordinated adversarial pattern detected"
-            )
-        );
+        assert!(result
+            .unwrap_err()
+            .contains("coordinated adversarial pattern detected"));
     }
 }

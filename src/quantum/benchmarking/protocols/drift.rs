@@ -321,14 +321,10 @@ pub enum DriftError {
     InvalidMetricId,
 
     /// Metric value is not finite.
-    NonFiniteValue {
-        index: usize,
-    },
+    NonFiniteValue { index: usize },
 
     /// Timestamp is invalid.
-    InvalidTimestamp {
-        index: usize,
-    },
+    InvalidTimestamp { index: usize },
 
     /// Timestamps are not strictly increasing.
     NonMonotonicTimestamp {
@@ -340,38 +336,22 @@ pub enum DriftError {
     EmptySamples,
 
     /// Too many samples were supplied.
-    SampleLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    SampleLimitExceeded { requested: usize, maximum: usize },
 
     /// Too many metadata fields were supplied.
-    MetadataLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    MetadataLimitExceeded { requested: usize, maximum: usize },
 
     /// Baseline window is invalid.
-    InvalidBaselineWindow {
-        value: usize,
-    },
+    InvalidBaselineWindow { value: usize },
 
     /// EWMA lambda is invalid.
-    InvalidEwmaLambda {
-        value: f64,
-    },
+    InvalidEwmaLambda { value: f64 },
 
     /// CUSUM parameter is invalid.
-    InvalidCusumParameter {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidCusumParameter { field: &'static str, value: f64 },
 
     /// Drift threshold is invalid.
-    InvalidThreshold {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidThreshold { field: &'static str, value: f64 },
 
     /// Insufficient observations for requested analysis.
     InsufficientSamples {
@@ -381,9 +361,7 @@ pub enum DriftError {
     },
 
     /// Numerical computation produced a non-finite value.
-    NumericalFailure {
-        statistic: &'static str,
-    },
+    NumericalFailure { statistic: &'static str },
 
     /// Timestamp conversion overflowed.
     TimestampOverflow,
@@ -399,14 +377,10 @@ pub enum DriftError {
 impl fmt::Display for DriftError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyMetricId => {
-                formatter.write_str("drift metric identifier cannot be empty")
-            }
+            Self::EmptyMetricId => formatter.write_str("drift metric identifier cannot be empty"),
 
             Self::InvalidMetricId => {
-                formatter.write_str(
-                    "drift metric identifier contains unsupported characters",
-                )
+                formatter.write_str("drift metric identifier contains unsupported characters")
             }
 
             Self::NonFiniteValue { index } => {
@@ -438,20 +412,14 @@ impl fmt::Display for DriftError {
                 formatter.write_str("drift analysis requires at least one sample")
             }
 
-            Self::SampleLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::SampleLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "drift sample count {requested} exceeds maximum {maximum}"
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "drift metadata field count {requested} exceeds maximum {maximum}"
@@ -507,19 +475,13 @@ impl fmt::Display for DriftError {
                 )
             }
 
-            Self::TimestampOverflow => {
-                formatter.write_str("timestamp conversion overflowed")
-            }
+            Self::TimestampOverflow => formatter.write_str("timestamp conversion overflowed"),
 
             Self::ZeroBaselineForRelativeChange => {
-                formatter.write_str(
-                    "relative change cannot be calculated from a zero baseline",
-                )
+                formatter.write_str("relative change cannot be calculated from a zero baseline")
             }
 
-            Self::InvalidSampleQuality => {
-                formatter.write_str("invalid drift sample quality")
-            }
+            Self::InvalidSampleQuality => formatter.write_str("invalid drift sample quality"),
         }
     }
 }
@@ -534,7 +496,7 @@ impl Error for DriftError {}
 ///
 /// This does not affect the raw measured values. It only affects interpretation
 /// of the detected drift direction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MetricDirection {
     /// Higher values normally represent better performance.
     HigherIsBetter,
@@ -543,17 +505,13 @@ pub enum MetricDirection {
     LowerIsBetter,
 
     /// No universal quality direction exists.
+    #[default]
     Neutral,
-}
-
-impl Default for MetricDirection {
-    fn default() -> Self {
-        Self::Neutral
-    }
 }
 
 impl MetricDirection {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HigherIsBetter => "higher_is_better",
@@ -593,7 +551,8 @@ pub enum MetricUnit {
 
 impl MetricUnit {
     /// Stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Dimensionless => "dimensionless",
             Self::Probability => "probability",
@@ -627,6 +586,7 @@ pub enum SampleQuality {
 
 impl SampleQuality {
     /// Returns whether this observation is numerically usable.
+    #[must_use]
     pub const fn is_usable(self, include_flagged: bool) -> bool {
         match self {
             Self::Valid => true,
@@ -652,11 +612,13 @@ pub struct DriftTimestamp {
 
 impl DriftTimestamp {
     /// Creates a timestamp from nanoseconds since Unix epoch.
+    #[must_use]
     pub const fn from_unix_nanos(unix_ns: u128) -> Self {
         Self { unix_ns }
     }
 
     /// Returns the underlying nanosecond timestamp.
+    #[must_use]
     pub const fn as_unix_nanos(self) -> u128 {
         self.unix_ns
     }
@@ -665,6 +627,10 @@ impl DriftTimestamp {
     ///
     /// This helper is intended for live acquisition adapters. Deterministic
     /// tests and replay should supply explicit timestamps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: timestamp conversion overflowed; or when `duration_since` fails.
     pub fn now() -> Result<Self, DriftError> {
         let duration = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -678,10 +644,15 @@ impl DriftTimestamp {
     /// Returns elapsed seconds between two timestamps.
     ///
     /// The caller must provide `later >= earlier`.
-    pub fn elapsed_seconds(
-        later: Self,
-        earlier: Self,
-    ) -> Result<f64, DriftError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: timestamp is invalid; an internal statistical computation became invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn elapsed_seconds(later: Self, earlier: Self) -> Result<f64, DriftError> {
         if later < earlier {
             return Err(DriftError::InvalidTimestamp { index: 0 });
         }
@@ -736,7 +707,11 @@ pub struct DriftSample {
 
 impl DriftSample {
     /// Creates a valid sample.
-    pub fn new(timestamp: DriftTimestamp, value: f64) -> Result<Self, DriftError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: an observation contains a non-finite number.
+    pub const fn new(timestamp: DriftTimestamp, value: f64) -> Result<Self, DriftError> {
         if !value.is_finite() {
             return Err(DriftError::NonFiniteValue { index: 0 });
         }
@@ -761,10 +736,11 @@ impl DriftSample {
     }
 
     /// Attaches uncertainty.
-    pub fn with_uncertainty(
-        mut self,
-        uncertainty: f64,
-    ) -> Result<Self, DriftError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: an observation contains a non-finite number.
+    pub fn with_uncertainty(mut self, uncertainty: f64) -> Result<Self, DriftError> {
         if !uncertainty.is_finite() || uncertainty < 0.0 {
             return Err(DriftError::NonFiniteValue { index: 0 });
         }
@@ -795,6 +771,10 @@ impl DriftSample {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: too many metadata fields were supplied.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -818,22 +798,17 @@ impl DriftSample {
 // =============================================================================
 
 /// Strategy used to establish the reference behavior.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BaselineStrategy {
     /// Use the first valid/eligible observation.
     FirstSample,
 
     /// Use the arithmetic mean of the first N eligible observations.
+    #[default]
     InitialMean,
 
     /// Use the median of the first N eligible observations.
     InitialMedian,
-}
-
-impl Default for BaselineStrategy {
-    fn default() -> Self {
-        Self::InitialMean
-    }
 }
 
 // =============================================================================
@@ -913,6 +888,10 @@ impl Default for DriftConfig {
 
 impl DriftConfig {
     /// Creates a production configuration for one metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] when `validate` fails.
     pub fn production(
         metric_id: impl Into<String>,
         unit: MetricUnit,
@@ -931,6 +910,10 @@ impl DriftConfig {
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: baseline window is invalid; too many samples were supplied; EWMA lambda is invalid; CUSUM parameter is invalid; drift threshold is invalid; or when `validate_metric_id` fails.
     pub fn validate(&self) -> Result<(), DriftError> {
         validate_metric_id(&self.metric_id)?;
 
@@ -947,10 +930,7 @@ impl DriftConfig {
             });
         }
 
-        if !self.ewma_lambda.is_finite()
-            || self.ewma_lambda <= 0.0
-            || self.ewma_lambda > 1.0
-        {
+        if !self.ewma_lambda.is_finite() || self.ewma_lambda <= 0.0 || self.ewma_lambda > 1.0 {
             return Err(DriftError::InvalidEwmaLambda {
                 value: self.ewma_lambda,
             });
@@ -970,18 +950,14 @@ impl DriftConfig {
             });
         }
 
-        if !self.absolute_drift_threshold.is_finite()
-            || self.absolute_drift_threshold < 0.0
-        {
+        if !self.absolute_drift_threshold.is_finite() || self.absolute_drift_threshold < 0.0 {
             return Err(DriftError::InvalidThreshold {
                 field: "absolute_drift_threshold",
                 value: self.absolute_drift_threshold,
             });
         }
 
-        if !self.relative_drift_threshold.is_finite()
-            || self.relative_drift_threshold < 0.0
-        {
+        if !self.relative_drift_threshold.is_finite() || self.relative_drift_threshold < 0.0 {
             return Err(DriftError::InvalidThreshold {
                 field: "relative_drift_threshold",
                 value: self.relative_drift_threshold,
@@ -1027,16 +1003,19 @@ pub struct LinearTrend {
 
 impl LinearTrend {
     /// Returns whether the trend is increasing.
+    #[must_use]
     pub fn is_increasing(self) -> bool {
         self.slope_per_second > EPSILON
     }
 
     /// Returns whether the trend is decreasing.
+    #[must_use]
     pub fn is_decreasing(self) -> bool {
         self.slope_per_second < -EPSILON
     }
 
     /// Returns whether the trend is effectively flat.
+    #[must_use]
     pub fn is_flat(self) -> bool {
         self.slope_per_second.abs() <= EPSILON
     }
@@ -1093,9 +1072,9 @@ pub struct CusumResult {
 
 impl CusumResult {
     /// Returns whether any CUSUM alarm was triggered.
-    pub fn alarmed(self) -> bool {
-        self.first_positive_alarm.is_some()
-            || self.first_negative_alarm.is_some()
+    #[must_use]
+    pub const fn alarmed(self) -> bool {
+        self.first_positive_alarm.is_some() || self.first_negative_alarm.is_some()
     }
 }
 
@@ -1121,6 +1100,7 @@ pub enum DriftDirection {
 
 impl DriftDirection {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stable => "stable",
@@ -1153,6 +1133,7 @@ pub enum DriftSeverity {
 
 impl DriftSeverity {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -1285,48 +1266,44 @@ pub struct DriftResult {
 
 impl DriftResult {
     /// Returns true when the metric is trending upward.
+    #[must_use]
     pub fn is_increasing(&self) -> bool {
         self.direction == DriftDirection::Increasing
     }
 
     /// Returns true when the metric is trending downward.
+    #[must_use]
     pub fn is_decreasing(&self) -> bool {
         self.direction == DriftDirection::Decreasing
     }
 
     /// Returns true when at least one detector generated an event.
-    pub fn has_events(&self) -> bool {
+    #[must_use]
+    pub const fn has_events(&self) -> bool {
         !self.events.is_empty()
     }
 
     /// Returns whether the observed drift represents degradation according to
     /// the metric's direction semantics.
+    #[must_use]
     pub fn is_degradation(&self) -> bool {
         match self.metric_direction {
-            MetricDirection::HigherIsBetter => {
-                self.direction == DriftDirection::Decreasing
-            }
+            MetricDirection::HigherIsBetter => self.direction == DriftDirection::Decreasing,
 
-            MetricDirection::LowerIsBetter => {
-                self.direction == DriftDirection::Increasing
-            }
+            MetricDirection::LowerIsBetter => self.direction == DriftDirection::Increasing,
 
             MetricDirection::Neutral => false,
-
         }
     }
 
     /// Returns whether the observed drift represents improvement according to
     /// the metric's direction semantics.
+    #[must_use]
     pub fn is_improvement(&self) -> bool {
         match self.metric_direction {
-            MetricDirection::HigherIsBetter => {
-                self.direction == DriftDirection::Increasing
-            }
+            MetricDirection::HigherIsBetter => self.direction == DriftDirection::Increasing,
 
-            MetricDirection::LowerIsBetter => {
-                self.direction == DriftDirection::Decreasing
-            }
+            MetricDirection::LowerIsBetter => self.direction == DriftDirection::Decreasing,
 
             MetricDirection::Neutral => false,
         }
@@ -1346,6 +1323,10 @@ pub struct DriftBenchmark {
 
 impl DriftBenchmark {
     /// Creates a validated drift benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] when `validate` fails.
     pub fn new(config: DriftConfig) -> Result<Self, DriftError> {
         config.validate()?;
 
@@ -1353,16 +1334,18 @@ impl DriftBenchmark {
     }
 
     /// Analyzes a complete ordered time series.
-    pub fn analyze(
-        &self,
-        samples: &[DriftSample],
-    ) -> Result<DriftResult, DriftError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DriftError`] in these cases: insufficient observations for requested analysis; no samples were supplied; or when `validate_samples`, `calculate_baseline`, `last` or `calculate_linear_trend` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    pub fn analyze(&self, samples: &[DriftSample]) -> Result<DriftResult, DriftError> {
         validate_samples(samples, self.config.max_samples)?;
 
-        let usable = collect_usable_samples(
-            samples,
-            self.config.include_flagged_samples,
-        );
+        let usable = collect_usable_samples(samples, self.config.include_flagged_samples);
 
         if usable.is_empty() {
             return Err(DriftError::InsufficientSamples {
@@ -1378,20 +1361,15 @@ impl DriftBenchmark {
             self.config.baseline_window,
         )?;
 
-        let latest = usable
-            .last()
-            .ok_or(DriftError::EmptySamples)?;
+        let latest = usable.last().ok_or(DriftError::EmptySamples)?;
 
         let absolute_change = latest.value - baseline;
 
-        let relative_change =
-            calculate_relative_change(baseline, latest.value);
+        let relative_change = calculate_relative_change(baseline, latest.value);
 
-        let maximum_absolute_excursion =
-            maximum_absolute_excursion(&usable, baseline);
+        let maximum_absolute_excursion = maximum_absolute_excursion(&usable, baseline);
 
-        let maximum_relative_excursion =
-            maximum_relative_excursion(&usable, baseline);
+        let maximum_relative_excursion = maximum_relative_excursion(&usable, baseline);
 
         let trend = if usable.len() >= MIN_TREND_SAMPLES {
             Some(calculate_linear_trend(&usable)?)
@@ -1400,10 +1378,7 @@ impl DriftBenchmark {
         };
 
         let ewma = if usable.len() >= MIN_CHANGE_DETECTION_SAMPLES {
-            Some(calculate_ewma(
-                &usable,
-                self.config.ewma_lambda,
-            )?)
+            Some(calculate_ewma(&usable, self.config.ewma_lambda)?)
         } else {
             None
         };
@@ -1428,11 +1403,8 @@ impl DriftBenchmark {
             None
         };
 
-        let direction = determine_direction(
-            absolute_change,
-            trend.as_ref(),
-            maximum_absolute_excursion,
-        );
+        let direction =
+            determine_direction(absolute_change, trend.as_ref(), maximum_absolute_excursion);
 
         let mut events = Vec::new();
 
@@ -1445,18 +1417,12 @@ impl DriftBenchmark {
         );
 
         if let Some(cusum_result) = cusum {
-            append_cusum_events(
-                &usable,
-                baseline,
-                cusum_result,
-                &mut events,
-            );
+            append_cusum_events(&usable, baseline, cusum_result, &mut events);
         }
 
         if let Some(trend_result) = trend {
             if self.config.slope_threshold > 0.0
-                && trend_result.slope_per_second.abs()
-                    >= self.config.slope_threshold
+                && trend_result.slope_per_second.abs() >= self.config.slope_threshold
             {
                 let trend_direction = if trend_result.slope_per_second > 0.0 {
                     DriftDirection::Increasing
@@ -1513,9 +1479,7 @@ impl DriftBenchmark {
             );
         }
 
-        if flagged_sample_count(samples) > 0
-            && !self.config.include_flagged_samples
-        {
+        if flagged_sample_count(samples) > 0 && !self.config.include_flagged_samples {
             warnings.push(
                 "upstream-flagged observations were retained but \
                  excluded from numerical analysis"
@@ -1567,6 +1531,10 @@ impl DriftBenchmark {
 }
 
 /// Convenience function for production-default drift analysis.
+///
+/// # Errors
+///
+/// Returns a [`DriftError`] when the analysis input is invalid.
 pub fn analyze_drift(
     config: DriftConfig,
     samples: &[DriftSample],
@@ -1596,10 +1564,7 @@ fn validate_metric_id(metric_id: &str) -> Result<(), DriftError> {
     Ok(())
 }
 
-fn validate_samples(
-    samples: &[DriftSample],
-    maximum: usize,
-) -> Result<(), DriftError> {
+fn validate_samples(samples: &[DriftSample], maximum: usize) -> Result<(), DriftError> {
     if samples.is_empty() {
         return Err(DriftError::EmptySamples);
     }
@@ -1645,10 +1610,7 @@ fn validate_samples(
     Ok(())
 }
 
-fn collect_usable_samples<'a>(
-    samples: &'a [DriftSample],
-    include_flagged: bool,
-) -> Vec<&'a DriftSample> {
+fn collect_usable_samples(samples: &[DriftSample], include_flagged: bool) -> Vec<&DriftSample> {
     samples
         .iter()
         .filter(|sample| sample.quality.is_usable(include_flagged))
@@ -1666,6 +1628,10 @@ fn flagged_sample_count(samples: &[DriftSample]) -> usize {
 // Baseline calculations
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_baseline(
     samples: &[&DriftSample],
     strategy: BaselineStrategy,
@@ -1677,14 +1643,13 @@ fn calculate_baseline(
 
     let count = match strategy {
         BaselineStrategy::FirstSample => 1,
-        BaselineStrategy::InitialMean
-        | BaselineStrategy::InitialMedian => samples.len().min(window),
+        BaselineStrategy::InitialMean | BaselineStrategy::InitialMedian => {
+            samples.len().min(window)
+        }
     };
 
     if count == 0 {
-        return Err(DriftError::InvalidBaselineWindow {
-            value: window,
-        });
+        return Err(DriftError::InvalidBaselineWindow { value: window });
     }
 
     let values: Vec<f64> = samples
@@ -1701,9 +1666,7 @@ fn calculate_baseline(
             sum / values.len() as f64
         }
 
-        BaselineStrategy::InitialMedian => {
-            median(&values)?
-        }
+        BaselineStrategy::InitialMedian => median(&values)?,
     };
 
     if !result.is_finite() {
@@ -1719,10 +1682,7 @@ fn calculate_baseline(
 // Change calculations
 // =============================================================================
 
-fn calculate_relative_change(
-    baseline: f64,
-    value: f64,
-) -> Option<f64> {
+fn calculate_relative_change(baseline: f64, value: f64) -> Option<f64> {
     if baseline.abs() <= EPSILON {
         None
     } else {
@@ -1730,20 +1690,14 @@ fn calculate_relative_change(
     }
 }
 
-fn maximum_absolute_excursion(
-    samples: &[&DriftSample],
-    baseline: f64,
-) -> f64 {
+fn maximum_absolute_excursion(samples: &[&DriftSample], baseline: f64) -> f64 {
     samples
         .iter()
         .map(|sample| (sample.value - baseline).abs())
         .fold(0.0, f64::max)
 }
 
-fn maximum_relative_excursion(
-    samples: &[&DriftSample],
-    baseline: f64,
-) -> Option<f64> {
+fn maximum_relative_excursion(samples: &[&DriftSample], baseline: f64) -> Option<f64> {
     if baseline.abs() <= EPSILON {
         return None;
     }
@@ -1751,9 +1705,7 @@ fn maximum_relative_excursion(
     Some(
         samples
             .iter()
-            .map(|sample| {
-                ((sample.value - baseline) / baseline).abs()
-            })
+            .map(|sample| ((sample.value - baseline) / baseline).abs())
             .fold(0.0, f64::max),
     )
 }
@@ -1762,9 +1714,15 @@ fn maximum_relative_excursion(
 // Linear regression
 // =============================================================================
 
-fn calculate_linear_trend(
-    samples: &[&DriftSample],
-) -> Result<LinearTrend, DriftError> {
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn calculate_linear_trend(samples: &[&DriftSample]) -> Result<LinearTrend, DriftError> {
     if samples.len() < MIN_TREND_SAMPLES {
         return Err(DriftError::InsufficientSamples {
             available: samples.len(),
@@ -1779,10 +1737,7 @@ fn calculate_linear_trend(
         .iter()
         .map(|sample| {
             Ok((
-                DriftTimestamp::elapsed_seconds(
-                    sample.timestamp,
-                    origin,
-                )?,
+                DriftTimestamp::elapsed_seconds(sample.timestamp, origin)?,
                 sample.value,
             ))
         })
@@ -1831,15 +1786,9 @@ fn calculate_linear_trend(
         Some((1.0 - ss_residual / ss_total).clamp(0.0, 1.0))
     };
 
-    let duration_seconds = points
-        .last()
-        .map(|point| point.0)
-        .unwrap_or(0.0);
+    let duration_seconds = points.last().map_or(0.0, |point| point.0);
 
-    if !slope.is_finite()
-        || !intercept.is_finite()
-        || !duration_seconds.is_finite()
-    {
+    if !slope.is_finite() || !intercept.is_finite() || !duration_seconds.is_finite() {
         return Err(DriftError::NumericalFailure {
             statistic: "linear_trend",
         });
@@ -1858,9 +1807,11 @@ fn calculate_linear_trend(
 // Standard deviation
 // =============================================================================
 
-fn calculate_standard_deviation(
-    values: &[f64],
-) -> Result<f64, DriftError> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn calculate_standard_deviation(values: &[f64]) -> Result<f64, DriftError> {
     if values.is_empty() {
         return Err(DriftError::InsufficientSamples {
             available: 0,
@@ -1869,8 +1820,7 @@ fn calculate_standard_deviation(
         });
     }
 
-    let mean =
-        values.iter().copied().sum::<f64>() / values.len() as f64;
+    let mean = values.iter().copied().sum::<f64>() / values.len() as f64;
 
     let variance = values
         .iter()
@@ -1899,10 +1849,11 @@ fn calculate_standard_deviation(
 // EWMA
 // =============================================================================
 
-fn calculate_ewma(
-    samples: &[&DriftSample],
-    lambda: f64,
-) -> Result<EwmaResult, DriftError> {
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+fn calculate_ewma(samples: &[&DriftSample], lambda: f64) -> Result<EwmaResult, DriftError> {
     if samples.len() < MIN_CHANGE_DETECTION_SAMPLES {
         return Err(DriftError::InsufficientSamples {
             available: samples.len(),
@@ -1918,8 +1869,7 @@ fn calculate_ewma(
     let mut max_negative = 0.0;
 
     for sample in samples.iter().skip(1) {
-        ewma =
-            lambda * sample.value + (1.0 - lambda) * ewma;
+        ewma = lambda * sample.value + (1.0 - lambda) * ewma;
 
         let excursion = ewma - initial;
 
@@ -1933,9 +1883,7 @@ fn calculate_ewma(
     }
 
     if !ewma.is_finite() {
-        return Err(DriftError::NumericalFailure {
-            statistic: "EWMA",
-        });
+        return Err(DriftError::NumericalFailure { statistic: "EWMA" });
     }
 
     Ok(EwmaResult {
@@ -1985,24 +1933,21 @@ fn calculate_cusum(
     let mut positive = 0.0;
     let mut negative = 0.0;
 
-    let mut maximum_positive = 0.0;
-    let mut maximum_negative = 0.0;
+    let mut maximum_positive = 0.0_f64;
+    let mut maximum_negative = 0.0_f64;
 
     let mut first_positive_alarm = None;
     let mut first_negative_alarm = None;
 
     for (index, sample) in samples.iter().enumerate().skip(1) {
-        let standardized =
-            (sample.value - baseline) / scale;
+        let standardized = (sample.value - baseline) / scale;
 
         positive = (positive + standardized - k).max(0.0);
         negative = (negative - standardized - k).max(0.0);
 
-        maximum_positive =
-            maximum_positive.max(positive);
+        maximum_positive = maximum_positive.max(positive);
 
-        maximum_negative =
-            maximum_negative.max(negative);
+        maximum_negative = maximum_negative.max(negative);
 
         if positive >= h && first_positive_alarm.is_none() {
             first_positive_alarm = Some(index);
@@ -2013,12 +1958,8 @@ fn calculate_cusum(
         }
     }
 
-    if !maximum_positive.is_finite()
-        || !maximum_negative.is_finite()
-    {
-        return Err(DriftError::NumericalFailure {
-            statistic: "CUSUM",
-        });
+    if !maximum_positive.is_finite() || !maximum_negative.is_finite() {
+        return Err(DriftError::NumericalFailure { statistic: "CUSUM" });
     }
 
     Ok(CusumResult {
@@ -2072,34 +2013,27 @@ fn append_threshold_events(
     events: &mut Vec<DriftEvent>,
 ) {
     for (index, sample) in samples.iter().enumerate() {
-        let absolute_change =
-            sample.value - baseline;
+        let absolute_change = sample.value - baseline;
 
         let absolute_trigger =
-            absolute_threshold > 0.0
-                && absolute_change.abs() >= absolute_threshold;
+            absolute_threshold > 0.0 && absolute_change.abs() >= absolute_threshold;
 
-        let relative_change =
-            calculate_relative_change(baseline, sample.value);
+        let relative_change = calculate_relative_change(baseline, sample.value);
 
-        let relative_trigger =
-            relative_threshold > 0.0
-                && relative_change
-                    .map(|value| value.abs() >= relative_threshold)
-                    .unwrap_or(false);
+        let relative_trigger = relative_threshold > 0.0
+            && relative_change.is_some_and(|value| value.abs() >= relative_threshold);
 
         if !absolute_trigger && !relative_trigger {
             continue;
         }
 
-        let direction =
-            if absolute_change > EPSILON {
-                DriftDirection::Increasing
-            } else if absolute_change < -EPSILON {
-                DriftDirection::Decreasing
-            } else {
-                DriftDirection::Stable
-            };
+        let direction = if absolute_change > EPSILON {
+            DriftDirection::Increasing
+        } else if absolute_change < -EPSILON {
+            DriftDirection::Decreasing
+        } else {
+            DriftDirection::Stable
+        };
 
         let detector = match (absolute_trigger, relative_trigger) {
             (true, true) => "absolute_and_relative_threshold",
@@ -2134,8 +2068,7 @@ fn append_cusum_events(
 ) {
     if let Some(index) = cusum.first_positive_alarm {
         if let Some(sample) = samples.get(index) {
-            let absolute_change =
-                sample.value - baseline;
+            let absolute_change = sample.value - baseline;
 
             events.push(DriftEvent {
                 sample_index: index,
@@ -2146,18 +2079,14 @@ fn append_cusum_events(
                 value: sample.value,
                 baseline,
                 absolute_change,
-                relative_change: calculate_relative_change(
-                    baseline,
-                    sample.value,
-                ),
+                relative_change: calculate_relative_change(baseline, sample.value),
             });
         }
     }
 
     if let Some(index) = cusum.first_negative_alarm {
         if let Some(sample) = samples.get(index) {
-            let absolute_change =
-                sample.value - baseline;
+            let absolute_change = sample.value - baseline;
 
             events.push(DriftEvent {
                 sample_index: index,
@@ -2168,10 +2097,7 @@ fn append_cusum_events(
                 value: sample.value,
                 baseline,
                 absolute_change,
-                relative_change: calculate_relative_change(
-                    baseline,
-                    sample.value,
-                ),
+                relative_change: calculate_relative_change(baseline, sample.value),
             });
         }
     }
@@ -2188,28 +2114,37 @@ fn calculate_severity(
     relative_threshold: f64,
 ) -> DriftSeverity {
     if events.is_empty() {
-        if maximum_absolute_excursion > EPSILON {
+        // Without detector events, an excursion is only worth reporting once
+        // it reaches half the absolute threshold; smaller wobble is noise.
+        let informational_floor = if absolute_threshold > 0.0 {
+            0.5 * absolute_threshold
+        } else {
+            EPSILON
+        };
+
+        if maximum_absolute_excursion >= informational_floor && maximum_absolute_excursion > EPSILON
+        {
             return DriftSeverity::Informational;
         }
 
         return DriftSeverity::None;
     }
 
-    if events.iter().any(|event| {
-        event.severity == DriftSeverity::Critical
-    }) {
+    if events
+        .iter()
+        .any(|event| event.severity == DriftSeverity::Critical)
+    {
         return DriftSeverity::Critical;
     }
 
-    let strong_absolute = absolute_threshold > 0.0
-        && maximum_absolute_excursion
-            >= 2.0 * absolute_threshold;
+    let strong_absolute =
+        absolute_threshold > 0.0 && maximum_absolute_excursion >= 2.0 * absolute_threshold;
 
     let strong_relative = if relative_threshold > 0.0 {
         events.iter().any(|event| {
-            event.relative_change
-                .map(|change| change.abs() >= 2.0 * relative_threshold)
-                .unwrap_or(false)
+            event
+                .relative_change
+                .is_some_and(|change| change.abs() >= 2.0 * relative_threshold)
         })
     } else {
         false
@@ -2226,9 +2161,11 @@ fn calculate_severity(
 // Metadata extraction
 // =============================================================================
 
-fn collect_backend_ids(
-    samples: &[DriftSample],
-) -> Vec<String> {
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
+fn collect_backend_ids(samples: &[DriftSample]) -> Vec<String> {
     let mut values = BTreeMap::<String, ()>::new();
 
     for sample in samples {
@@ -2240,9 +2177,11 @@ fn collect_backend_ids(
     values.into_keys().collect()
 }
 
-fn collect_calibration_ids(
-    samples: &[DriftSample],
-) -> Vec<String> {
+#[allow(
+    clippy::zero_sized_map_values,
+    reason = "the map is used as an ordered key set with the same API as its sibling maps"
+)]
+fn collect_calibration_ids(samples: &[DriftSample]) -> Vec<String> {
     let mut values = BTreeMap::<String, ()>::new();
 
     for sample in samples {
@@ -2269,15 +2208,12 @@ fn median(values: &[f64]) -> Result<f64, DriftError> {
 
     let mut sorted = values.to_vec();
 
-    sorted.sort_by(|left, right| {
-        left.partial_cmp(right)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    sorted.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
 
     let middle = sorted.len() / 2;
 
-    let result = if sorted.len() % 2 == 0 {
-        (sorted[middle - 1] + sorted[middle]) / 2.0
+    let result = if sorted.len().is_multiple_of(2) {
+        f64::midpoint(sorted[middle - 1], sorted[middle])
     } else {
         sorted[middle]
     };
@@ -2300,17 +2236,11 @@ mod tests {
     use super::*;
 
     fn timestamp(seconds: u64) -> DriftTimestamp {
-        DriftTimestamp::from_unix_nanos(
-            seconds as u128 * 1_000_000_000,
-        )
+        DriftTimestamp::from_unix_nanos(u128::from(seconds) * 1_000_000_000)
     }
 
-    fn sample(
-        seconds: u64,
-        value: f64,
-    ) -> DriftSample {
-        DriftSample::new(timestamp(seconds), value)
-            .expect("test sample must be valid")
+    fn sample(seconds: u64, value: f64) -> DriftSample {
+        DriftSample::new(timestamp(seconds), value).expect("test sample must be valid")
     }
 
     fn production_config() -> DriftConfig {
@@ -2343,25 +2273,18 @@ mod tests {
         let mut config = production_config();
         config.metric_id = String::new();
 
-        assert_eq!(
-            config.validate(),
-            Err(DriftError::EmptyMetricId)
-        );
+        assert_eq!(config.validate(), Err(DriftError::EmptyMetricId));
     }
 
     #[test]
     fn non_monotonic_timestamps_are_rejected() {
         let config = production_config();
 
-        let samples = vec![
-            sample(2, 0.1),
-            sample(1, 0.2),
-        ];
+        let samples = vec![sample(2, 0.1), sample(1, 0.2)];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples);
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples);
 
         assert!(matches!(
             result,
@@ -2384,11 +2307,10 @@ mod tests {
             sample(5, 0.0101),
         ];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert!(!result.drift_detected);
         assert_eq!(result.severity, DriftSeverity::None);
@@ -2409,17 +2331,13 @@ mod tests {
             sample(5, 0.025),
         ];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert!(result.drift_detected);
-        assert_eq!(
-            result.direction,
-            DriftDirection::Increasing
-        );
+        assert_eq!(result.direction, DriftDirection::Increasing);
         assert!(result.is_degradation());
     }
 
@@ -2437,17 +2355,13 @@ mod tests {
             sample(5, 0.008),
         ];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert!(result.drift_detected);
-        assert_eq!(
-            result.direction,
-            DriftDirection::Decreasing
-        );
+        assert_eq!(result.direction, DriftDirection::Decreasing);
         assert!(result.is_improvement());
     }
 
@@ -2455,52 +2369,37 @@ mod tests {
     fn flagged_samples_are_retained_but_can_be_excluded() {
         let config = production_config();
 
-        let flagged = sample(2, 100.0)
-            .with_quality(SampleQuality::Flagged);
+        let flagged = sample(2, 100.0).with_quality(SampleQuality::Flagged);
 
-        let samples = vec![
-            sample(1, 0.01),
-            flagged,
-            sample(3, 0.011),
-        ];
+        let samples = vec![sample(1, 0.01), flagged, sample(3, 0.011)];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert_eq!(result.total_samples, 3);
         assert_eq!(result.flagged_samples, 1);
         assert_eq!(result.valid_samples, 2);
         assert_eq!(result.invalid_samples, 0);
-        assert!(
-            result
-                .warnings
-                .iter()
-                .any(|warning| warning.contains("flagged"))
-        );
+        assert!(result
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("flagged")));
     }
 
     #[test]
     fn invalid_samples_are_excluded_without_being_silently_deleted() {
         let config = production_config();
 
-        let invalid =
-            sample(2, 0.5)
-                .with_quality(SampleQuality::Invalid);
+        let invalid = sample(2, 0.5).with_quality(SampleQuality::Invalid);
 
-        let samples = vec![
-            sample(1, 0.01),
-            invalid,
-            sample(3, 0.011),
-        ];
+        let samples = vec![sample(1, 0.01), invalid, sample(3, 0.011)];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert_eq!(result.total_samples, 3);
         assert_eq!(result.invalid_samples, 1);
@@ -2509,34 +2408,26 @@ mod tests {
 
     #[test]
     fn linear_trend_has_positive_slope() {
-        let samples = vec![
+        let samples = [
             sample(1, 1.0),
             sample(2, 2.0),
             sample(3, 3.0),
             sample(4, 4.0),
         ];
 
-        let references: Vec<&DriftSample> =
-            samples.iter().collect();
+        let references: Vec<&DriftSample> = samples.iter().collect();
 
-        let trend =
-            calculate_linear_trend(&references)
-                .expect("trend must succeed");
+        let trend = calculate_linear_trend(&references).expect("trend must succeed");
 
         assert!(trend.slope_per_second > 0.0);
-        assert!(
-            trend.r_squared
-                .expect("r squared must exist")
-                > 0.99
-        );
+        assert!(trend.r_squared.expect("r squared must exist") > 0.99);
     }
 
     #[test]
     fn median_baseline_is_robust_to_initial_outlier() {
         let mut config = production_config();
 
-        config.baseline_strategy =
-            BaselineStrategy::InitialMedian;
+        config.baseline_strategy = BaselineStrategy::InitialMedian;
         config.baseline_window = 3;
 
         let samples = vec![
@@ -2546,57 +2437,42 @@ mod tests {
             sample(4, 1.0),
         ];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert!((result.baseline - 1.0).abs() < EPSILON);
     }
 
     #[test]
     fn relative_change_is_none_for_zero_baseline() {
-        assert_eq!(
-            calculate_relative_change(0.0, 1.0),
-            None
-        );
+        assert_eq!(calculate_relative_change(0.0, 1.0), None);
     }
 
     #[test]
     fn relative_change_is_correct() {
-        let change =
-            calculate_relative_change(10.0, 12.0)
-                .expect("baseline is non-zero");
+        let change = calculate_relative_change(10.0, 12.0).expect("baseline is non-zero");
 
         assert!((change - 0.2).abs() < EPSILON);
     }
 
     #[test]
     fn ewma_is_deterministic() {
-        let samples = vec![
-            sample(1, 1.0),
-            sample(2, 2.0),
-            sample(3, 3.0),
-        ];
+        let samples = [sample(1, 1.0), sample(2, 2.0), sample(3, 3.0)];
 
-        let references: Vec<&DriftSample> =
-            samples.iter().collect();
+        let references: Vec<&DriftSample> = samples.iter().collect();
 
-        let first =
-            calculate_ewma(&references, 0.2)
-                .expect("EWMA must succeed");
+        let first = calculate_ewma(&references, 0.2).expect("EWMA must succeed");
 
-        let second =
-            calculate_ewma(&references, 0.2)
-                .expect("EWMA must succeed");
+        let second = calculate_ewma(&references, 0.2).expect("EWMA must succeed");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn cusum_detects_strong_increase() {
-        let samples = vec![
+        let samples = [
             sample(1, 0.0),
             sample(2, 0.0),
             sample(3, 0.0),
@@ -2605,18 +2481,9 @@ mod tests {
             sample(6, 10.0),
         ];
 
-        let references: Vec<&DriftSample> =
-            samples.iter().collect();
+        let references: Vec<&DriftSample> = samples.iter().collect();
 
-        let result =
-            calculate_cusum(
-                &references,
-                0.0,
-                1.0,
-                0.5,
-                5.0,
-            )
-            .expect("CUSUM must succeed");
+        let result = calculate_cusum(&references, 0.0, 1.0, 0.5, 5.0).expect("CUSUM must succeed");
 
         assert!(result.first_positive_alarm.is_some());
         assert!(result.alarmed());
@@ -2626,67 +2493,50 @@ mod tests {
     fn zero_baseline_produces_warning_not_failure() {
         let mut config = production_config();
 
-        config.baseline_strategy =
-            BaselineStrategy::FirstSample;
+        config.baseline_strategy = BaselineStrategy::FirstSample;
 
-        let samples = vec![
-            sample(1, 0.0),
-            sample(2, 0.1),
-            sample(3, 0.2),
-        ];
+        let samples = vec![sample(1, 0.0), sample(2, 0.1), sample(3, 0.2)];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert!(result.relative_change.is_none());
 
-        assert!(
-            result
-                .warnings
-                .iter()
-                .any(|warning| warning.contains("zero"))
-        );
+        assert!(result
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("zero")));
     }
 
     #[test]
     fn backend_and_calibration_provenance_is_preserved() {
-        let first =
-            sample(1, 0.01)
-                .with_backend_id("simulator")
-                .with_calibration_id("cal-001");
+        let first = sample(1, 0.01)
+            .with_backend_id("simulator")
+            .with_calibration_id("cal-001");
 
-        let second =
-            sample(2, 0.02)
-                .with_backend_id("qpu-1")
-                .with_calibration_id("cal-002");
+        let second = sample(2, 0.02)
+            .with_backend_id("qpu-1")
+            .with_calibration_id("cal-002");
 
         let samples = vec![first, second];
 
         let config = production_config();
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert_eq!(
             result.backend_ids,
-            vec![
-                "qpu-1".to_string(),
-                "simulator".to_string()
-            ]
+            vec!["qpu-1".to_string(), "simulator".to_string()]
         );
 
         assert_eq!(
             result.calibration_ids,
-            vec![
-                "cal-001".to_string(),
-                "cal-002".to_string()
-            ]
+            vec!["cal-001".to_string(), "cal-002".to_string()]
         );
     }
 
@@ -2695,16 +2545,11 @@ mod tests {
         let mut config = production_config();
         config.max_samples = 2;
 
-        let samples = vec![
-            sample(1, 1.0),
-            sample(2, 1.0),
-            sample(3, 1.0),
-        ];
+        let samples = vec![sample(1, 1.0), sample(2, 1.0), sample(3, 1.0)];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples);
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples);
 
         assert!(matches!(
             result,
@@ -2739,21 +2584,15 @@ mod tests {
     fn direction_semantics_are_correct() {
         let mut config = production_config();
 
-        config.direction =
-            MetricDirection::HigherIsBetter;
+        config.direction = MetricDirection::HigherIsBetter;
         config.absolute_drift_threshold = 0.001;
 
-        let samples = vec![
-            sample(1, 1.0),
-            sample(2, 0.9),
-            sample(3, 0.8),
-        ];
+        let samples = vec![sample(1, 1.0), sample(2, 0.9), sample(3, 0.8)];
 
-        let result =
-            DriftBenchmark::new(config)
-                .expect("configuration must be valid")
-                .analyze(&samples)
-                .expect("analysis must succeed");
+        let result = DriftBenchmark::new(config)
+            .expect("configuration must be valid")
+            .analyze(&samples)
+            .expect("analysis must succeed");
 
         assert!(result.is_degradation());
         assert!(!result.is_improvement());

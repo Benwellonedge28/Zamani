@@ -405,12 +405,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::type_expr::{
-    TypeExpr,
-    TypeExprError,
-    TypeParameterName,
-    TypeValidationPolicy,
-};
+use super::type_expr::{TypeExpr, TypeExprError, TypeParameterName, TypeValidationPolicy};
 
 /// A source-level generic type parameter.
 ///
@@ -467,7 +462,7 @@ impl TypeParameter {
 
     /// Creates a type parameter from an existing canonical parameter name.
     #[must_use]
-    pub fn from_name(name: TypeParameterName) -> Self {
+    pub const fn from_name(name: TypeParameterName) -> Self {
         Self {
             name,
             bounds: Vec::new(),
@@ -476,13 +471,13 @@ impl TypeParameter {
 
     /// Creates a type parameter from a canonical parameter name and bounds.
     #[must_use]
-    pub fn from_parts(name: TypeParameterName, bounds: Vec<TypeExpr>) -> Self {
+    pub const fn from_parts(name: TypeParameterName, bounds: Vec<TypeExpr>) -> Self {
         Self { name, bounds }
     }
 
     /// Returns the source-level parameter name.
     #[must_use]
-    pub fn name(&self) -> &TypeParameterName {
+    pub const fn name(&self) -> &TypeParameterName {
         &self.name
     }
 
@@ -500,19 +495,19 @@ impl TypeParameter {
 
     /// Returns the number of bounds.
     #[must_use]
-    pub fn bound_count(&self) -> usize {
+    pub const fn bound_count(&self) -> usize {
         self.bounds.len()
     }
 
     /// Returns whether the parameter has no bounds.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.bounds.is_empty()
     }
 
     /// Returns whether the parameter has one or more bounds.
     #[must_use]
-    pub fn is_bounded(&self) -> bool {
+    pub const fn is_bounded(&self) -> bool {
         !self.bounds.is_empty()
     }
 
@@ -576,6 +571,10 @@ impl TypeParameter {
     ///
     /// The default policy imposes no artificial collection or identifier
     /// limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -584,10 +583,11 @@ impl TypeParameter {
     ///
     /// Policy limits are security/resource controls and are never part of
     /// Zamani's language semantics.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] in these cases: a configured collection limit was exceeded; or when `validate_parameter_name` or `validate_with_policy` fails.
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         validate_parameter_name(&self.name, policy)?;
 
         if let Some(maximum) = policy.max_collection_items {
@@ -676,7 +676,7 @@ impl From<TypeParameterName> for TypeParameter {
 
 impl From<TypeParameter> for TypeExpr {
     fn from(parameter: TypeParameter) -> Self {
-        TypeExpr::GenericParameter(parameter.name)
+        Self::GenericParameter(parameter.name)
     }
 }
 
@@ -736,10 +736,7 @@ mod tests {
     fn constructs_bounded_parameter() {
         let parameter = TypeParameter::with_bounds(
             "T",
-            vec![
-                TypeExpr::name("Numeric"),
-                TypeExpr::name("Ordered"),
-            ],
+            vec![TypeExpr::name("Numeric"), TypeExpr::name("Ordered")],
         );
 
         assert_eq!(parameter.name_str(), "T");
@@ -781,10 +778,7 @@ mod tests {
 
     #[test]
     fn conversion_discards_declaration_bounds_from_type_reference() {
-        let parameter = TypeParameter::with_bounds(
-            "T",
-            vec![TypeExpr::name("Numeric")],
-        );
+        let parameter = TypeParameter::with_bounds("T", vec![TypeExpr::name("Numeric")]);
 
         assert_eq!(
             TypeExpr::from(&parameter),
@@ -794,10 +788,7 @@ mod tests {
 
     #[test]
     fn validates_valid_parameter() {
-        let parameter = TypeParameter::with_bounds(
-            "T",
-            vec![TypeExpr::name("Numeric")],
-        );
+        let parameter = TypeParameter::with_bounds("T", vec![TypeExpr::name("Numeric")]);
 
         assert!(parameter.validate().is_ok());
     }
@@ -806,23 +797,14 @@ mod tests {
     fn rejects_empty_parameter_name() {
         let parameter = TypeParameter::new("");
 
-        assert_eq!(
-            parameter.validate(),
-            Err(TypeExprError::EmptyName)
-        );
+        assert_eq!(parameter.validate(), Err(TypeExprError::EmptyName));
     }
 
     #[test]
     fn rejects_empty_bound_name() {
-        let parameter = TypeParameter::with_bounds(
-            "T",
-            vec![TypeExpr::name("")],
-        );
+        let parameter = TypeParameter::with_bounds("T", vec![TypeExpr::name("")]);
 
-        assert_eq!(
-            parameter.validate(),
-            Err(TypeExprError::EmptyName)
-        );
+        assert_eq!(parameter.validate(), Err(TypeExprError::EmptyName));
     }
 
     #[test]
@@ -845,13 +827,8 @@ mod tests {
 
     #[test]
     fn respects_bound_collection_policy() {
-        let parameter = TypeParameter::with_bounds(
-            "T",
-            vec![
-                TypeExpr::name("A"),
-                TypeExpr::name("B"),
-            ],
-        );
+        let parameter =
+            TypeParameter::with_bounds("T", vec![TypeExpr::name("A"), TypeExpr::name("B")]);
 
         let policy = TypeValidationPolicy {
             max_collection_items: Some(1),
@@ -877,10 +854,7 @@ mod tests {
             )],
         );
 
-        assert_eq!(
-            parameter.validate(),
-            Err(TypeExprError::EmptyName)
-        );
+        assert_eq!(parameter.validate(), Err(TypeExprError::EmptyName));
     }
 
     #[test]
@@ -888,10 +862,7 @@ mod tests {
         let unbounded = TypeParameter::new("T");
         assert!(!unbounded.requires_inference());
 
-        let bounded = TypeParameter::with_bounds(
-            "T",
-            vec![TypeExpr::Infer],
-        );
+        let bounded = TypeParameter::with_bounds("T", vec![TypeExpr::Infer]);
 
         assert!(bounded.requires_inference());
     }
@@ -913,28 +884,16 @@ mod tests {
     fn source_formatting_is_deterministic() {
         let parameter = TypeParameter::with_bounds(
             "T",
-            vec![
-                TypeExpr::name("Numeric"),
-                TypeExpr::name("Ordered"),
-            ],
+            vec![TypeExpr::name("Numeric"), TypeExpr::name("Ordered")],
         );
 
-        assert_eq!(
-            parameter.to_source_string(),
-            "T extends Numeric + Ordered"
-        );
-        assert_eq!(
-            parameter.to_string(),
-            "T extends Numeric + Ordered"
-        );
+        assert_eq!(parameter.to_source_string(), "T extends Numeric + Ordered");
+        assert_eq!(parameter.to_string(), "T extends Numeric + Ordered");
     }
 
     #[test]
     fn into_parts_preserves_structure() {
-        let parameter = TypeParameter::with_bounds(
-            "T",
-            vec![TypeExpr::name("Numeric")],
-        );
+        let parameter = TypeParameter::with_bounds("T", vec![TypeExpr::name("Numeric")]);
 
         let (name, bounds) = parameter.into_parts();
 
@@ -946,15 +905,9 @@ mod tests {
     fn equality_and_hashing_are_structural() {
         use std::collections::HashSet;
 
-        let first = TypeParameter::with_bounds(
-            "T",
-            vec![TypeExpr::name("Numeric")],
-        );
+        let first = TypeParameter::with_bounds("T", vec![TypeExpr::name("Numeric")]);
 
-        let second = TypeParameter::with_bounds(
-            "T",
-            vec![TypeExpr::name("Numeric")],
-        );
+        let second = TypeParameter::with_bounds("T", vec![TypeExpr::name("Numeric")]);
 
         assert_eq!(first, second);
 
@@ -966,10 +919,7 @@ mod tests {
 
     #[test]
     fn no_machine_specific_information_is_represented() {
-        let parameter = TypeParameter::with_bounds(
-            "Q",
-            vec![TypeExpr::name("QuantumResource")],
-        );
+        let parameter = TypeParameter::with_bounds("Q", vec![TypeExpr::name("QuantumResource")]);
 
         assert_eq!(parameter.name_str(), "Q");
         assert_eq!(

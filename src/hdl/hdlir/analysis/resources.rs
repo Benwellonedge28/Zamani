@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -398,9 +397,7 @@ impl ResourceAnalysisReport {
             matches!(
                 finding.kind,
                 ResourceAnalysisFindingKind::MemoryEstimateOverflow { .. }
-                    | ResourceAnalysisFindingKind::ResourceAggregateOverflow {
-                        ..
-                    }
+                    | ResourceAnalysisFindingKind::ResourceAggregateOverflow { .. }
             )
         })
     }
@@ -428,6 +425,10 @@ impl ResourceAnalysisReport {
 /// `completion` is set to `Incomplete`. Callers must not treat the report as
 /// complete or use partial aggregates as exact totals.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_resources(
     memories: &HdlirMemoryTable,
     facts: &[ResourceFact],
@@ -439,11 +440,9 @@ pub fn analyze_resources(
         if let Err(reason) = tick(
             &mut report.memories_examined,
             budget.max_memories,
-            |limit, inspected| {
-                ResourceAnalysisIncompleteReason::MemoryBudgetExceeded {
-                    limit,
-                    inspected,
-                }
+            |limit, inspected| ResourceAnalysisIncompleteReason::MemoryBudgetExceeded {
+                limit,
+                inspected,
             },
         ) {
             report.completion = ResourceAnalysisCompletion::Incomplete(reason);
@@ -460,11 +459,9 @@ pub fn analyze_resources(
             if let Err(reason) = tick(
                 &mut report.dimensions_examined,
                 budget.max_dimensions,
-                |limit, inspected| {
-                    ResourceAnalysisIncompleteReason::DimensionBudgetExceeded {
-                        limit,
-                        inspected,
-                    }
+                |limit, inspected| ResourceAnalysisIncompleteReason::DimensionBudgetExceeded {
+                    limit,
+                    inspected,
                 },
             ) {
                 report.completion = ResourceAnalysisCompletion::Incomplete(reason);
@@ -474,14 +471,11 @@ pub fn analyze_resources(
             match dimension {
                 MemoryDepth::Known(extent) => {
                     if let Some(current) = element_count {
-                        match current.checked_mul(extent.get()) {
-                            Some(product) => element_count = Some(product),
-                            None => {
-                                element_count = None;
-                                uncertainty = Some(
-                                    MemoryEstimateUncertainty::ArithmeticOverflow,
-                                );
-                            }
+                        if let Some(product) = current.checked_mul(extent.get()) {
+                            element_count = Some(product);
+                        } else {
+                            element_count = None;
+                            uncertainty = Some(MemoryEstimateUncertainty::ArithmeticOverflow);
                         }
                     }
                 }
@@ -491,9 +485,7 @@ pub fn analyze_resources(
                 | MemoryDepth::Unresolved(_) => {
                     element_count = None;
                     if uncertainty.is_none() {
-                        uncertainty = Some(
-                            MemoryEstimateUncertainty::SymbolicDimension,
-                        );
+                        uncertainty = Some(MemoryEstimateUncertainty::SymbolicDimension);
                     }
                 }
             }
@@ -501,9 +493,7 @@ pub fn analyze_resources(
 
         let element_bits = match memory_type.element_type() {
             SignalType::Logic(logic) => logic.width().as_known(),
-            SignalType::Clock
-            | SignalType::Reset
-            | SignalType::Named(_) => None,
+            SignalType::Clock | SignalType::Reset | SignalType::Named(_) => None,
         };
 
         if element_bits.is_none() && uncertainty.is_none() {
@@ -511,30 +501,24 @@ pub fn analyze_resources(
         }
 
         let storage_bits = match (element_count, element_bits) {
-            (Some(elements), Some(bits)) => match elements.checked_mul(bits) {
-                Some(total) => Some(total),
-                None => {
-                    uncertainty =
-                        Some(MemoryEstimateUncertainty::ArithmeticOverflow);
-                    None
-                }
-            },
+            (Some(elements), Some(bits)) => elements.checked_mul(bits).or_else(|| {
+                uncertainty = Some(MemoryEstimateUncertainty::ArithmeticOverflow);
+                None
+            }),
             _ => None,
         };
 
         if matches!(
             uncertainty,
             Some(MemoryEstimateUncertainty::ArithmeticOverflow)
+        ) && !record_finding(
+            &mut report,
+            budget,
+            ResourceAnalysisFindingKind::MemoryEstimateOverflow {
+                memory_id: memory_id_text.clone(),
+            },
         ) {
-            if !record_finding(
-                &mut report,
-                budget,
-                ResourceAnalysisFindingKind::MemoryEstimateOverflow {
-                    memory_id: memory_id_text.clone(),
-                },
-            ) {
-                return report;
-            }
+            return report;
         }
 
         report.memory_estimates.push(MemoryStorageEstimate {
@@ -550,11 +534,9 @@ pub fn analyze_resources(
         if let Err(reason) = tick(
             &mut report.facts_examined,
             budget.max_facts,
-            |limit, inspected| {
-                ResourceAnalysisIncompleteReason::FactBudgetExceeded {
-                    limit,
-                    inspected,
-                }
+            |limit, inspected| ResourceAnalysisIncompleteReason::FactBudgetExceeded {
+                limit,
+                inspected,
             },
         ) {
             report.completion = ResourceAnalysisCompletion::Incomplete(reason);
@@ -610,13 +592,10 @@ pub fn analyze_resources(
             ResourceQuantity::Symbolic(_) | ResourceQuantity::Unavailable => {
                 aggregate.complete = false;
 
-                let Some(next) =
-                    aggregate.unresolved_contributions.checked_add(1)
-                else {
-                    report.completion =
-                        ResourceAnalysisCompletion::Incomplete(
-                            ResourceAnalysisIncompleteReason::CounterOverflow,
-                        );
+                let Some(next) = aggregate.unresolved_contributions.checked_add(1) else {
+                    report.completion = ResourceAnalysisCompletion::Incomplete(
+                        ResourceAnalysisIncompleteReason::CounterOverflow,
+                    );
                     return report;
                 };
 
@@ -642,10 +621,7 @@ pub fn analyze_resources(
         if !record_finding(
             &mut report,
             budget,
-            ResourceAnalysisFindingKind::ResourceAggregateIncomplete {
-                metric,
-                unit,
-            },
+            ResourceAnalysisFindingKind::ResourceAggregateIncomplete { metric, unit },
         ) {
             return report;
         }
@@ -679,13 +655,12 @@ fn record_finding(
 ) -> bool {
     if let Some(limit) = budget.max_findings {
         if report.findings_retained >= limit {
-            report.completion =
-                ResourceAnalysisCompletion::Incomplete(
-                    ResourceAnalysisIncompleteReason::FindingBudgetExceeded {
-                        limit,
-                        retained: report.findings_retained,
-                    },
-                );
+            report.completion = ResourceAnalysisCompletion::Incomplete(
+                ResourceAnalysisIncompleteReason::FindingBudgetExceeded {
+                    limit,
+                    retained: report.findings_retained,
+                },
+            );
             return false;
         }
     }
@@ -709,11 +684,7 @@ mod tests {
     #[test]
     fn empty_inputs_produce_a_complete_empty_report() {
         let memories = HdlirMemoryTable::new();
-        let report = analyze_resources(
-            &memories,
-            &[],
-            ResourceAnalysisBudget::unbounded(),
-        );
+        let report = analyze_resources(&memories, &[], ResourceAnalysisBudget::unbounded());
 
         assert!(report.is_complete());
         assert!(report.memory_estimates.is_empty());
@@ -739,22 +710,12 @@ mod tests {
     #[test]
     fn resource_fact_requires_a_metric_and_unit() {
         assert_eq!(
-            ResourceFact::new(
-                " ",
-                "bits",
-                ResourceQuantity::Known(8),
-                None,
-            ),
+            ResourceFact::new(" ", "bits", ResourceQuantity::Known(8), None,),
             Err(ResourceAnalysisInputError::EmptyMetric),
         );
 
         assert_eq!(
-            ResourceFact::new(
-                "storage",
-                " ",
-                ResourceQuantity::Known(8),
-                None,
-            ),
+            ResourceFact::new("storage", " ", ResourceQuantity::Known(8), None,),
             Err(ResourceAnalysisInputError::EmptyUnit),
         );
     }
@@ -779,11 +740,7 @@ mod tests {
             .expect("valid fact"),
         ];
 
-        let report = analyze_resources(
-            &memories,
-            &facts,
-            ResourceAnalysisBudget::unbounded(),
-        );
+        let report = analyze_resources(&memories, &facts, ResourceAnalysisBudget::unbounded());
 
         assert!(report.is_complete());
         let aggregate = report

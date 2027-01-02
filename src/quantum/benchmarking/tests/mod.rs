@@ -203,7 +203,7 @@
 //! The existing `volume_estimator.rs` deliberately owns the mathematical QV
 //! estimation layer and does not execute circuits or communicate with
 //! hardware. This test boundary preserves that architectural separation.
-//! 
+//!
 //!
 //! # Numerical correctness
 //!
@@ -340,7 +340,7 @@
 //!
 //! This is particularly important because the QV estimator's production
 //! contract explicitly separates diagnostics from mathematical estimation.
-//! 
+//!
 //!
 //! # Rust compatibility
 //!
@@ -472,7 +472,7 @@
 //!
 //! The existing statistics suite already follows this separation and uses
 //! deterministic synthetic observations rather than quantum hardware.
-//! 
+//!
 //!
 //! ## reproducibility_tests.rs
 //!
@@ -562,7 +562,7 @@
 //!
 //! The test directory therefore has explicit coverage boundaries for the
 //! principal production benchmarking domains already represented in the
-//! repository. 
+//! repository.
 //!
 //! # Future suite extensions
 //!
@@ -762,10 +762,13 @@ const TEST_SUITE_SCHEMA_VERSION: u32 = 1;
 /// This test deliberately does not instantiate any benchmark implementation.
 /// Its purpose is to ensure that test-boundary metadata remains valid.
 #[test]
+#[allow(
+    clippy::assertions_on_constants,
+    reason = "checks configuration constants when the tests run"
+)]
 fn test_suite_identity_is_stable() {
     assert_eq!(
-        TEST_SUITE_ID,
-        "zamani.quantum.benchmarking.tests",
+        TEST_SUITE_ID, "zamani.quantum.benchmarking.tests",
         "benchmarking test-suite identity must remain stable"
     );
 
@@ -779,6 +782,10 @@ fn test_suite_identity_is_stable() {
 ///
 /// The body intentionally contains no runtime side effects.
 #[test]
+#[allow(
+    clippy::assertions_on_constants,
+    reason = "checks configuration constants when the tests run"
+)]
 fn test_suite_is_test_only() {
     // If this module is being compiled, `cfg(test)` is active by definition.
     //
@@ -800,8 +807,7 @@ fn required_test_suite_count_is_registered() {
     const REGISTERED_SUITES: usize = 10;
 
     assert_eq!(
-        REGISTERED_SUITES,
-        10,
+        REGISTERED_SUITES, 10,
         "the required benchmarking test-suite registration set changed"
     );
 }
@@ -815,17 +821,29 @@ fn required_test_suite_count_is_registered() {
 ///
 /// Individual test files should prefer their own scientifically justified
 /// tolerance when the expected numerical error differs from the default.
-pub(crate) const DEFAULT_FLOAT_TOLERANCE: f64 = 1.0e-12;
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub const DEFAULT_FLOAT_TOLERANCE: f64 = 1.0e-12;
 
 /// Test-only tolerance for statistical calculations involving several
 /// floating-point operations.
-pub(crate) const DEFAULT_STATISTICAL_TOLERANCE: f64 = 1.0e-9;
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub const DEFAULT_STATISTICAL_TOLERANCE: f64 = 1.0e-9;
 
 /// Assert that a floating-point result is finite.
 ///
 /// This helper is intentionally test-only and does not belong in the
 /// production metric API.
-pub(crate) fn assert_finite(value: f64) {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub fn assert_finite(value: f64) {
     assert!(
         value.is_finite(),
         "benchmark test expected a finite value, got {value:?}"
@@ -836,7 +854,11 @@ pub(crate) fn assert_finite(value: f64) {
 ///
 /// Probability validation belongs to production code; this helper is merely a
 /// concise assertion for test expectations.
-pub(crate) fn assert_probability(value: f64) {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub fn assert_probability(value: f64) {
     assert_finite(value);
 
     assert!(
@@ -849,7 +871,11 @@ pub(crate) fn assert_probability(value: f64) {
 ///
 /// This avoids repeatedly reimplementing unsafe floating-point comparisons
 /// throughout test modules.
-pub(crate) fn assert_approx_eq(left: f64, right: f64, tolerance: f64) {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub fn assert_approx_eq(left: f64, right: f64, tolerance: f64) {
     assert!(
         left.is_finite(),
         "left-hand floating-point value is not finite: {left:?}"
@@ -876,13 +902,21 @@ pub(crate) fn assert_approx_eq(left: f64, right: f64, tolerance: f64) {
 
 /// Assert that two finite floating-point values are approximately equal using
 /// the standard benchmarking test tolerance.
-pub(crate) fn assert_approximately_equal(left: f64, right: f64) {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub fn assert_approximately_equal(left: f64, right: f64) {
     assert_approx_eq(left, right, DEFAULT_FLOAT_TOLERANCE);
 }
 
 /// Assert that two finite statistical values are approximately equal using
 /// the looser statistical tolerance.
-pub(crate) fn assert_statistically_equal(left: f64, right: f64) {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub fn assert_statistically_equal(left: f64, right: f64) {
     assert_approx_eq(left, right, DEFAULT_STATISTICAL_TOLERANCE);
 }
 
@@ -896,14 +930,22 @@ pub(crate) fn assert_statistically_equal(left: f64, right: f64) {
 /// Protocol-specific tests should use a seed that is meaningful to the
 /// protocol and should document it locally. This constant exists only to
 /// prevent tests from inventing environment-derived seeds.
-pub(crate) const DETERMINISTIC_TEST_SEED: u64 = 0x5A4D_4E49_4245_4E43;
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub const DETERMINISTIC_TEST_SEED: u64 = 0x5A4D_4E49_4245_4E43;
 
 /// Returns the canonical deterministic fixture seed.
 ///
 /// A function is used instead of mutable global state so every invocation
 /// returns exactly the same value.
 #[inline]
-pub(crate) const fn deterministic_test_seed() -> u64 {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub const fn deterministic_test_seed() -> u64 {
     DETERMINISTIC_TEST_SEED
 }
 
@@ -919,7 +961,11 @@ pub(crate) const fn deterministic_test_seed() -> u64 {
 /// Hardware tests must be implemented as separately opt-in test targets and
 /// must never be enabled by this function.
 #[inline]
-pub(crate) const fn local_deterministic_execution_required() -> bool {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub const fn local_deterministic_execution_required() -> bool {
     true
 }
 
@@ -930,7 +976,11 @@ pub(crate) const fn local_deterministic_execution_required() -> bool {
 /// limits must remain authoritative. This value exists to prevent ordinary
 /// unit tests from accidentally becoming expensive benchmark executions.
 #[inline]
-pub(crate) const fn ordinary_fixture_limit() -> usize {
+#[allow(
+    dead_code,
+    reason = "a shared suite helper; not every suite file needs it"
+)]
+pub const fn ordinary_fixture_limit() -> usize {
     1_000
 }
 

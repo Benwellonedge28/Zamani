@@ -556,9 +556,9 @@ hdlPortDeclarationList
  */
 
 hdlPortDirection
-    : K_INPUT
-    | K_OUTPUT
-    | K_INOUT
+    : INPUT
+    | OUTPUT
+    | INOUT
     ;
 
 
@@ -587,9 +587,9 @@ hdlPortDirection
  */
 
 hdlPortMode
-    : K_CONST
-    | K_MUT
-    | K_REF
+    : CONST
+    | MUT
+    | REF
     ;
 
 
@@ -624,7 +624,7 @@ hdlPortName
 
 hdlPortType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 
